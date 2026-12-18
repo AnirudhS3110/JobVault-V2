@@ -46,6 +46,8 @@ Manual entry must remain available when extraction fails.
 
 #### Restricted websites (V1 decision)
 
+**Changed on 2026-12-18 (`docs/DECISIONS.md` Y):** an optional fallback reader, off by default, may read LinkedIn job and post pages and pages that `robots.txt` disallows. The rules below describe the default, with it off. Logins and CAPTCHAs are never bypassed either way.
+
 Automatic extraction respects the restrictions of the websites it visits:
 - **LinkedIn is not extracted automatically in V1.** A URL on `linkedin.com` (any subdomain) is rejected immediately with a clear "site restricted" message that explains automatic extraction is unavailable and offers manual entry. The system never opens LinkedIn pages.
 - **Other websites:** the site's `robots.txt` is checked before the page is opened, and disallowed pages are not extracted. A configurable list of known restricted domains is also applied, and redirects are re-checked against both.

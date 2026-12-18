@@ -344,6 +344,7 @@ Not yet exercised, but binding on upcoming work:
 These decisions were agreed before any extraction code was written, so the implementation could be checked against them. They are now implemented; where building it changed how a decision is carried out, that is recorded under **J10** at the end of this section. `docs/PROJECT_STATUS.md` says exactly what was verified and how.
 
 ### J1. Restricted sites: LinkedIn is not extracted automatically in V1
+- **Amended 2026-12-18 by section Y (User):** still the default, but `LINKEDIN_EXTRACTION_ENABLED` now admits LinkedIn job and post pages through Crawl4AI.
 - **Source:** User (2026-12-15).
 - **Detail:**
   - A URL on `linkedin.com` or any of its subdomains is rejected before anything is created: the API answers `422 SITE_RESTRICTED`, creates no `ExtractionTask`, queues nothing and never starts a browser. The message says automatic extraction is unavailable for that site and points the user to manual entry.
@@ -355,6 +356,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Rule:** do not weaken this to improve extraction coverage.
 
 ### J2. robots.txt is respected for every other site; failure to establish permission fails closed
+- **Amended 2026-12-18 by section Y (User):** this still governs Playwright. With `CRAWL4AI_ENABLED`, a page robots.txt does not allow is read by the fallback instead, which also does not use the honest user agent.
 - **Source:** User; mechanics Assistant (approved).
 - **Detail:** before the worker opens a page it reads `robots.txt` for the page's origin, for the first URL and for every main-frame redirect hop (a disallowed iframe navigation is only aborted). Matching follows RFC 9309: `User-agent` groups with our token `JobVaultBot` (else `*`), `Allow`/`Disallow`, `*` and `$`, longest match wins, `Allow` wins a tie. Our own small parser, so the fail-closed rules stay under our control.
   - `200` and parsed: apply the rules.
@@ -1004,3 +1006,39 @@ The frontend and API are hosted on one parent domain over https (`app.example.co
 
 ### X5. Checked
 `tsc --noEmit`, `eslint .` and `tsc -p tsconfig.build.json` are clean. **Not done, by the user's decision:** no new tests were written for these changes and the test suite was not run after them, so existing tests and the new behaviour have not been exercised.
+
+---
+
+## Y. Crawl4AI fallback reader and LinkedIn (2026-12-18)
+
+Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and with them off nothing changes.
+
+### Y1. A self-hosted Crawl4AI container reads what Playwright cannot
+- **Source:** User. Chosen over pasted text, a browser extension and paid data providers (cost).
+- **Detail:** one attempt, after `ACCESS_RESTRICTED`, `NAVIGATION_FAILED`, `PAGE_TIMEOUT` or `NOTHING_EXTRACTED`. Never for `URL_BLOCKED`, `UNSUPPORTED_CONTENT` or a restricted domain. `EXTRACTION_BLOCKED_DOMAINS` wins over everything, so an operator can still block any site, LinkedIn included. If both readers fail, the task reports the second failure. A container that is down is not retried (Assistant), so a task stays inside the 5-minute limit.
+
+### Y2. The fallback ignores robots.txt, for every site
+- **Source:** User (offered "keep robots.txt" as the recommended option and chose "ignore"). Reverses J2 for the fallback.
+
+### Y3. Accepted risks
+- **Source:** User.
+- LinkedIn's robots.txt and User Agreement forbid automated access. In hiQ v. LinkedIn the contract claim was decided against the scraper in 2022 and ended in a permanent injunction. Other sites may have similar terms.
+- A site may block the server's IP address.
+- **The browser identity is not honest.** Crawl4AI's default user agent is an ordinary Chrome one. Tried on one LinkedIn job page on 2026-12-18: `JobVaultBot/1.0` got HTTP 429 on 3 of 3 requests, the default got 200 on 3 of 4. A post loaded with either. The default is kept because job pages do not work without it.
+- **LinkedIn refuses some requests anyway:** 3 of 10 different job pages got HTTP 429, not in a row (`docs/TEST_RESULTS.md`). The user then enters the job by hand. Measured from a home connection; a cloud host may do worse.
+- `CLAUDE.md` says never to bypass website access restrictions. Reading a page again after a 403, or against robots.txt, is in tension with that rule; the user chose it knowingly. Still never done: signing in, cookies, stealth modes, proxy rotation, CAPTCHA solving.
+
+### Y4. LinkedIn pages
+- **Source:** User (LinkedIn jobs and posts); details Assistant.
+- **Detail:** accepted URLs are listed in `docs/ARCHITECTURE.md`. Country hosts such as `in.linkedin.com` are accepted because LinkedIn sends visitors there. `lnkd.in` stays restricted.
+- `linkedin-extractor.ts` exists because real pages broke the general parser: they have no JobPosting data, and their embedded sign-in form and reCAPTCHA field made every readable page look like a login wall. It depends on LinkedIn's class names, so a redesign will show up as `ACCESS_RESTRICTED`.
+- A post gives a description only. Its title and company come from Gemini if configured, otherwise the user fills them in; the author is not assumed to be the employer.
+
+### Y5. SSRF: Crawl4AI's own pinning proxy instead of ours
+- **Source:** Assistant. **This replaces the approved plan's design**, which routed the container through our guarded proxy: Crawl4AI 0.9 rejects a proxy set per request (HTTP 400).
+- **Detail:** Crawl4AI 0.9 and later pins addresses itself, with the same rule as J6. The worker therefore refuses older versions, resolves the host first (every address must be public) and checks the final URL. The container has its own Docker network and a loopback-only port.
+- **Verified:** a page in the container's browser that requested a server on the host, which the container can otherwise reach, caused no request to arrive (`crawl4ai.integration.test.ts`).
+- **Weaker than J6:** on intermediate redirects and subresources our denylist, port rule and byte cap do not apply.
+
+### Y6. The token
+- **Source:** Assistant. `CRAWL4AI_API_TOKEN` needs at least 32 characters and lives only in `server/.env`; a short one or the placeholder stops the worker from starting.

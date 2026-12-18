@@ -13,6 +13,7 @@ The system contains:
 - Separate Node.js extraction worker.
 - Playwright and Chromium.
 - Optional Gemini API integration.
+- Optional self-hosted Crawl4AI container, the worker's fallback page reader (section 5).
 
 ![JobVault architecture: the React client, the Express API, MongoDB, the Redis queue and the separate extraction worker with Playwright, headless Chrome and optional Gemini](architecture-flow.png)
 
@@ -29,7 +30,7 @@ The Express API handles:
 
 The extraction worker handles:
 - Receiving extraction jobs from BullMQ.
-- Opening publicly accessible pages with Playwright.
+- Opening publicly accessible pages with Playwright, and with Crawl4AI when Playwright cannot read them (if enabled).
 - Extracting metadata and page content.
 - Structuring information.
 - Optional Gemini-assisted extraction.
@@ -121,13 +122,45 @@ Do not create a published Job automatically when extraction finishes.
 
 Restrictions are enforced in layers; a failure at any layer ends the task and the user is pointed to manual entry.
 
-1. **API:** URL syntax (http/https, ports 80 and 443, no credentials), literal private or loopback addresses and the **domain denylist**. A restricted domain such as LinkedIn is answered `422 SITE_RESTRICTED` and no task is created or queued.
-2. **Worker, stage `URL_VALIDATED`:** the same checks again, DNS resolution (every address must be public) and the **robots.txt** check for the page's origin. Anything that cannot be established reliably fails closed as `SITE_RESTRICTED`.
+1. **API:** URL syntax (http/https, ports 80 and 443, no credentials), literal private or loopback addresses and the **domain denylist**. A restricted domain is answered `422 SITE_RESTRICTED` and no task is created or queued. LinkedIn is restricted unless `LINKEDIN_EXTRACTION_ENABLED` is on, and then only job pages and public posts are accepted (see "Crawl4AI fallback").
+2. **Worker, stage `URL_VALIDATED`:** the same checks again, DNS resolution (every address must be public) and the **robots.txt** check for the page's origin. Anything that cannot be established reliably fails closed as `SITE_RESTRICTED`, unless the Crawl4AI fallback is enabled: robots.txt then decides only whether Playwright may open the page.
 3. **Worker, stage `OPENING_PAGE`:** Chromium reaches the network only through a local pinning proxy that resolves each host, validates the address and connects to that exact address. Every request is also checked in Playwright routing: denylist, scheme, redirect count, and robots.txt for main-frame navigations. A redirect to a restricted or non-public destination is blocked and the final URL is validated again.
    *As built:* Playwright does not run request handlers for the redirect legs of a navigation, so the page fetcher follows main-frame redirects itself (automatic redirects off) and authorizes every hop before it is requested; the browser is then sent to the last validated URL (`docs/DECISIONS.md` J10). Subresources and iframes are checked against the URL guard only, and images, media and fonts are never loaded.
-4. **After navigation:** login walls, CAPTCHAs and HTTP 401/403/429/999 fail the task as `ACCESS_RESTRICTED`. Nothing is bypassed.
+4. **After navigation:** login walls, CAPTCHAs and HTTP 401/403/429/999 fail the attempt as `ACCESS_RESTRICTED`. With the fallback enabled the page is tried once more through Crawl4AI; if it is still walled, the task fails. Login walls and CAPTCHAs are never solved or signed in to.
 
 Manual job creation (`POST /api/jobs`) does not go through any of this, so it keeps working for every URL.
+
+### Crawl4AI fallback (optional, off by default)
+
+Decided by the user on 2026-12-18; it reverses J1 and J2 in `docs/DECISIONS.md` (see section Y there for the accepted risks).
+
+```
+                       ExtractionTask (URL)
+                               |
+                   URL guard + denylist ---- refused ----> FAILED (final, no fallback)
+                               |
+              LinkedIn job or post? ---- yes --------------------+
+                               | no                              |
+                          robots.txt ---- not allowed -----------+
+                               | allowed                         |
+                          Playwright ---- cannot read it --------+
+                     (our guarded proxy)                         |
+                               | ok                              v
+                               |                   Crawl4AI container, one attempt
+                               |                     (its own pinning proxy)
+                               |                                 |
+                               +----------------+----------------+
+                                                v
+                       same parser -> optional Gemini -> Zod -> draft
+```
+
+- **What it is.** A self-hosted `unclecode/crawl4ai` container (0.9 or later) that the worker calls over HTTP (`POST /crawl`, bearer token). It only returns HTML. Parsing, Gemini and validation stay in the worker. The API never calls it.
+- **When it is used.** Once per attempt, after Playwright ends in `ACCESS_RESTRICTED`, `NAVIGATION_FAILED`, `PAGE_TIMEOUT` or `NOTHING_EXTRACTED`, or when robots.txt does not allow the page. LinkedIn goes straight to it.
+- **When it is never used.** For a refused URL (`URL_BLOCKED`: private address, bad scheme or port) or a domain in `EXTRACTION_BLOCKED_DOMAINS`, including when Playwright was redirected to one.
+- **LinkedIn.** Only job pages (`/jobs/view/...`, or a job list with `?currentJobId=`), `/posts/...` and `/feed/update/urn:li:activity:<digits>`, over https on `linkedin.com`, `www` or a two-letter country host, reduced to one canonical URL. Every other LinkedIn page and `lnkd.in` stay restricted. These pages have their own small reader (`linkedin-extractor.ts`) instead of the general parser, because they always embed a sign-in form and comments; a page showing neither a job nor a post is `ACCESS_RESTRICTED`.
+- **SSRF.** The container does its own networking, so our guarded proxy does not see its traffic, and Crawl4AI refuses a proxy set per request. Protection is therefore layered differently: (1) the worker applies the URL guard and resolves the host, requiring every address to be public, before handing the URL over; (2) from 0.9 on, Crawl4AI sends all browser traffic, including redirects and subresources, through its own pinning proxy, which refuses non-public addresses and connects to the address it checked, so the worker refuses to use an older version; (3) the container runs on its own Docker network, away from Redis, with its port on loopback only; (4) the final URL goes through the URL guard before the HTML is used. Not covered by the container: our denylist and port rule on intermediate redirects and subresources, and the per-task byte cap (the worker caps the response size instead).
+- **Limits.** No cookies, accounts, stealth modes, proxy rotation or CAPTCHA solving. One Crawl4AI request at a time per worker, never retried. Unlike Playwright, which identifies itself as `JobVaultBot/1.0`, Crawl4AI presents its default Chrome user agent.
+- **Switches.** `CRAWL4AI_ENABLED` (worker) and `LINKEDIN_EXTRACTION_ENABLED` (API and worker). With both off the worker behaves exactly as before.
 
 ### Extraction Stages
 
@@ -145,7 +178,7 @@ Do not display fabricated percentage progress.
 
 Use a hybrid extraction strategy:
 
-1. Playwright retrieves publicly accessible page content.
+1. Playwright, or the Crawl4AI fallback, retrieves publicly accessible page content.
 2. Parse metadata, JSON-LD and relevant DOM content.
 3. Optionally send suitable content to Gemini for structured extraction.
 4. Validate the output using Zod.
@@ -213,7 +246,8 @@ Use:
 - Set browser navigation and execution timeouts.
 - Limit extraction concurrency and resource usage.
 - Keep credentials out of logs and queue payloads.
-- Do not extract from restricted websites: reject LinkedIn and other denylisted domains, honour robots.txt, and fail closed when permission cannot be established (see "Where URL and domain restrictions apply" in section 5).
+- Do not extract from denylisted domains. Playwright honours robots.txt and fails closed when permission cannot be established. The optional Crawl4AI fallback does not consult robots.txt, by the user's decision (section 5, `docs/DECISIONS.md` Y).
+- Keep the Crawl4AI container on loopback, on its own network, with a long random token, at version 0.9 or later.
 - Connect to validated IP addresses only (a pinning proxy), so DNS rebinding cannot redirect a checked host name to an internal address.
 - Never bypass authentication, CAPTCHAs, access controls or rate limits.
 

@@ -214,3 +214,21 @@ Changed: `server/src/app.ts`, `server/src/server.ts`, new `middlewares/csrf.midd
 - **Task:** add rate limiting and a CSRF guard; settle the cookie decision for deployment.
 - **Found:** the code compiles, lints and builds. Nothing about runtime behaviour has been exercised.
 - **Verify yourself:** (1) sign in and use the app at `http://localhost:5173`, because writes from any other origin now get 403; (2) send 31 requests to `/api/auth/me` within 15 minutes and expect 429; (3) run `npm --prefix server test` once to confirm the existing suite still passes.
+
+---
+
+## Crawl4AI fallback and LinkedIn   (2026-12-18, run by Claude Code on the user's Windows 11 machine)
+
+Crawl4AI 0.9.6 in Docker, home internet connection. Design and risks: `docs/DECISIONS.md` Y.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Typecheck, lint, build configuration | PASS | exit 0 each |
+| Server suite | PASS, with known noise | 39 files, 1070 passed, 2 expected failures. Vitest also reports `MongoClientClosedError` unhandled errors from `app.test.ts`; a clean checkout of `d05a87b` reports the same |
+| Opt-in `crawl4ai.integration.test.ts` | PASS | reads a public page; wrong token is `WORKER_ERROR`; a page in the container's browser could not reach a server on the host (0 requests arrived) |
+| Pipeline (processor, real Playwright and Crawl4AI, in-memory MongoDB, no Gemini) | PASS | normal site read by Playwright; robots-disallowed page and LinkedIn job and post read by Crawl4AI; both refused with the fallback off; a host resolving to a private address is `URL_BLOCKED` |
+| Whole app in the browser, LinkedIn link | PASS, reported by the user | not observed by Claude Code |
+
+**10 different LinkedIn job pages, one after another, no retries: 7 read, 3 refused (HTTP 429).** The refusals were requests 1, 2 and 5; 6 to 10 all succeeded, so it does not look like a simple rate limit. Each took 3 to 4 seconds. The sample is small.
+
+**Not tested:** a deployed host, sustained load, and LinkedIn posts with Gemini filling in the title and company.

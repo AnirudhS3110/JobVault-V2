@@ -365,8 +365,8 @@ The task object (never contains the user id or raw page content):
 
 | `error.code` | Meaning |
 |---|---|
-| `SITE_RESTRICTED` | The site is on the restricted list (for example LinkedIn), `robots.txt` disallows the page, or permission could not be established reliably (fail closed), including after a redirect |
-| `ACCESS_RESTRICTED` | The page needs sign-in, shows a CAPTCHA or answered 401, 403, 429 or 999. Nothing is bypassed |
+| `SITE_RESTRICTED` | The site is on the restricted list, including after a redirect. Also, when the Crawl4AI fallback is off: `robots.txt` disallows the page, or permission could not be established reliably (fail closed) |
+| `ACCESS_RESTRICTED` | The page needs sign-in, shows a CAPTCHA or answered 401, 403, 429 or 999 (with the Crawl4AI fallback on, to that as well). No sign-in or CAPTCHA is attempted |
 | `URL_BLOCKED` | The address, or a redirect target, is not public (loopback, private, link-local, unsafe scheme or port) |
 | `PAGE_TIMEOUT`, `NAVIGATION_FAILED` | The page could not be loaded in time |
 | `UNSUPPORTED_CONTENT` | The URL is not an HTML page (a PDF or download, for example) |
@@ -375,7 +375,7 @@ The task object (never contains the user id or raw page content):
 
 #### `POST /api/extractions`
 
-Body: `{ "url": "<http(s) URL>" }` and nothing else. Checks the URL syntax, literal addresses and the restricted-domain list, then creates the task and queues it. The task stores the URL in canonical form with the fragment (`#...`) removed. Hostnames are resolved and validated later, by the worker, on every request (the API does not resolve DNS). Responds `202` with `{ "data": { "task": { ... } } }` (status `QUEUED`). If the user already has an unfinished task for the same URL, nothing new is created and that task is returned with `200`.
+Body: `{ "url": "<http(s) URL>" }` and nothing else. Checks the URL syntax, literal addresses and the restricted-domain list, then creates the task and queues it. The task stores the URL in canonical form with the fragment (`#...`) removed; a LinkedIn URL also loses its tracking parameters. Hostnames are resolved and validated later, by the worker, on every request (the API does not resolve DNS). Responds `202` with `{ "data": { "task": { ... } } }` (status `QUEUED`). If the user already has an unfinished task for the same URL, nothing new is created and that task is returned with `200`.
 
 Errors:
 
@@ -383,7 +383,7 @@ Errors:
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Body is not `{ url }` or the URL is malformed |
 | 400 | `URL_NOT_ALLOWED` | Loopback, private or link-local address, a port other than 80 or 443, an unsafe scheme, embedded credentials |
-| 422 | `SITE_RESTRICTED` | Restricted domain such as LinkedIn. No task is created. `details` is `{ "manualEntry": true }`: the client should offer the manual form with the URL prefilled |
+| 422 | `SITE_RESTRICTED` | Restricted domain. This includes LinkedIn, except job and post pages when `LINKEDIN_EXTRACTION_ENABLED=true`. No task is created. `details` is `{ "manualEntry": true }`: the client should offer the manual form with the URL prefilled |
 | 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`), or has already created 20 tasks that have not yet expired, that is, in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`). Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
 | 503 | `EXTRACTION_UNAVAILABLE` | The queue is unavailable (for example Redis is down) |
 

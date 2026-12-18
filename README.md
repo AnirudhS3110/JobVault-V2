@@ -9,7 +9,7 @@ Two things in one place:
 
 Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone or keep it private, then follow your own application for it from Saved to Offer.
 
-> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (861 server tests, 792 client tests) and a written test plan.
+> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (1,070 server tests, 792 client tests) and a written test plan.
 
 ## Contents
 
@@ -58,7 +58,7 @@ The numbered steps are explained under [Application architecture](#application-a
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **My contributions** | See, edit and delete the jobs you added. |
 | **Dashboard** | Saved jobs, applications, interviews and jobs contributed, all counted from your real records. |
-| **Respectful extraction** | Pages are read only if `robots.txt` allows it. Login walls and CAPTCHAs are never bypassed. LinkedIn is not read automatically (see [Known limitations](#known-limitations)). |
+| **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. An optional fallback reader lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
 
 A shared job and a person's application to it are stored separately, so one user's status never appears on a job that others can see.
 
@@ -70,7 +70,7 @@ A shared job and a person's application to it are stored separately, so one user
 | Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, Cheerio for parsing, optional Gemini (`@google/genai`) for structured extraction |
 | Frontend (`client/`) | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, Axios |
 | Testing | Vitest and Supertest (backend); Vitest, Testing Library, MSW and axe (frontend) |
-| Infrastructure | Docker (Redis for local development), Git and GitHub |
+| Infrastructure | Docker (Redis for local development, optional Crawl4AI fallback reader), Git and GitHub |
 
 ## Application architecture
 
@@ -172,6 +172,12 @@ cd server
 npx playwright install chromium
 ```
 
+**6. Crawl4AI fallback (optional, off by default).** A self-hosted container that reads pages Playwright cannot, including LinkedIn job and post pages. Read the LinkedIn note under [Known limitations](#known-limitations) first. In `server/.env` set `CRAWL4AI_ENABLED=true`, `LINKEDIN_EXTRACTION_ENABLED=true` (if you want LinkedIn) and a random `CRAWL4AI_API_TOKEN` of at least 32 characters. Then, from the repository root, start the container, and restart the API and the worker (they read `.env` only when they start):
+
+```bash
+docker compose --env-file server/.env --profile crawl4ai up -d crawl4ai
+```
+
 Without Redis, everything except extraction still works, and manual job entry is always available.
 
 ## Running the application
@@ -267,7 +273,7 @@ Explore lists the public jobs shared by the community and can be searched by tit
 
 | Suite | Size | Notes |
 |---|---|---|
-| Server | 861 tests in 34 files | Vitest and Supertest against the real Express app and an in-memory MongoDB, with a stand-in for Google |
+| Server | 1,070 tests in 39 files | Vitest and Supertest against the real Express app and an in-memory MongoDB, with a stand-in for Google |
 | Client | 792 tests in 74 files | Vitest, Testing Library, MSW (mocked API) and axe accessibility checks. 740 in 70 files before the tracker table (see [AI development experience](#ai-development-experience-code0)) |
 | Integration (opt-in) | 24 tests in 4 files | Real Redis, real Chromium against a local fixture site, and Gemini |
 
@@ -281,7 +287,7 @@ That run is from before the tracker table (2026-12-17). After it, `tsc -b` and `
 
 Version 1 has these limits on purpose.
 
-- **LinkedIn is not extracted automatically.** LinkedIn does not allow automated page reading, and JobVault does not bypass access restrictions. A LinkedIn URL is rejected with a clear message and the job can be added by hand. Other sites are read only if their `robots.txt` allows it.
+- **LinkedIn needs the optional Crawl4AI fallback.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, the fallback ignores `robots.txt` on every site, and LinkedIn refused 3 of 10 job pages in a test and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
 - **Extraction depends on the site.** Pages behind a login or CAPTCHA, or with little structured data, may produce partial results. The user always reviews them first.
 - **Polling, not real-time.** The client asks for the extraction status repeatedly. This is simple, but every poll is a request.
 - **No communities yet.** A job is either public or private. Community sharing is planned for Version 2.
@@ -292,7 +298,7 @@ Version 1 has these limits on purpose.
 **Version 2**
 
 - **Communities.** Create a community, become its admin, appoint moderators, and invite people or accept join requests. Add community-only job visibility so a group of friends can share jobs privately.
-- **LinkedIn and other restricted sites.** Find an approach that respects each site's rules, for example AI-assisted extraction from content the user provides.
+- **LinkedIn within its rules.** Replace the Crawl4AI route with one that respects each site's terms, for example AI-assisted extraction from content the user provides.
 - **WebSockets instead of polling.** Push the extraction result to the browser and cut the repeated status requests.
 - **Also planned:** notifications, expired-job detection, resume parsing, **AI powered job recommendations in Explore page** and a browser extension.
 
