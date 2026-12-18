@@ -1,4 +1,4 @@
-# JobVault(V1)
+# JobVault(V2)
 
 A community-powered organizer for job opportunities and a tracker for your job applications.
 
