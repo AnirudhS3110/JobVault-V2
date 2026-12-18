@@ -182,7 +182,7 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'extractors.ts', 'gemini.client.ts', 'gemini.transport.ts', 'extraction.data.ts'];
+    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'extractors.ts', 'gemini.client.ts', 'gemini.transport.ts', 'extraction.data.ts'];
     for (const file of files) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
@@ -444,5 +444,183 @@ describe('retries and duplicate delivery', () => {
     await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'TASK_TIMEOUT', extractedData: null });
+  });
+});
+
+describe('Crawl4AI fallback', () => {
+  const LINKEDIN = 'https://www.linkedin.com/jobs/view/4500977840';
+  const linkedInPage: FetchedPage = {
+    html: html('<h1 class="topcard__title">Intern</h1><a class="topcard__org-name-link">Acme</a><form><input type="password"></form>'),
+    finalUrl: LINKEDIN,
+    status: 200,
+  };
+  const emptyPage = html('<div id="root"></div>').replace('<title>Careers</title>', '');
+
+  /** A rig whose fallback is a second, separate rig's fetcher. */
+  function withFallback(
+    primary: Parameters<typeof rig>[0] = {},
+    second: Parameters<typeof rig>[0] = {},
+    linkedIn = true,
+  ): { r: Rig; fallbackFetched: string[]; deps: ProcessorDeps } {
+    const r = rig(primary);
+    const other = rig(second);
+    return {
+      r,
+      fallbackFetched: other.fetched,
+      deps: { ...r.deps, fallback: { fetcher: other.deps.fetcher, linkedIn } },
+    };
+  }
+
+  it('is not used when Playwright reads the page', async () => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback();
+
+    await processExtractionTask(id, deps);
+
+    expect((await stored(id)).status).toBe('COMPLETED');
+    expect(fallbackFetched).toEqual([]);
+  });
+
+  it.each([
+    ['a bot wall', { page: { html: '', finalUrl: URL_OK, status: 403 } }],
+    ['a CAPTCHA', { page: { html: html('<div class="g-recaptcha"></div>'), finalUrl: URL_OK, status: 200 } }],
+    ['a load error', { fetchError: new PageFetchError('NAVIGATION_FAILED') }],
+    ['a timeout', { fetchError: new PageFetchError('PAGE_TIMEOUT') }],
+    ['an empty page', { page: { html: emptyPage, finalUrl: URL_OK, status: 200 } }],
+  ])('reads the page once more after %s', async (_name, primary) => {
+    const id = await newTask();
+    const { r, deps, fallbackFetched } = withFallback(primary);
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', errorCode: null, extractedData: { company: 'Acme Corp' } });
+    expect(fallbackFetched).toEqual([URL_OK]);
+    expect(r.events.filter((event) => event.stage === 'OPENING_PAGE')).toEqual([
+      expect.objectContaining({ fetcher: 'playwright' }),
+      expect.objectContaining({ fetcher: 'crawl4ai' }),
+    ]);
+  });
+
+  it('ends with the second failure when both readers fail', async () => {
+    const id = await newTask();
+    const { deps } = withFallback(
+      { fetchError: new PageFetchError('PAGE_TIMEOUT') },
+      { page: { html: '', finalUrl: URL_OK, status: 429 } },
+    );
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'ACCESS_RESTRICTED' });
+  });
+
+  it.each(['DISALLOWED_BY_ROBOTS', 'UNVERIFIABLE'] as const)(
+    'skips Playwright and asks robots.txt only once when it answers %s',
+    async (reason) => {
+      const id = await newTask();
+      const { r, deps, fallbackFetched } = withFallback({ robots: () => ({ allowed: false, reason }) });
+
+      await processExtractionTask(id, deps);
+
+      expect((await stored(id)).status).toBe('COMPLETED');
+      expect(r.fetched).toEqual([]);
+      expect(r.robotsCalls).toEqual([URL_OK]);
+      expect(fallbackFetched).toEqual([URL_OK]);
+    },
+  );
+
+  it('is used when robots.txt refuses a redirect hop', async () => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback({
+      hops: ['https://other.example.org/x'],
+      robots: (url) => (url === URL_OK ? { allowed: true } : { allowed: false, reason: 'DISALLOWED_BY_ROBOTS' }),
+    });
+
+    await processExtractionTask(id, deps);
+
+    expect(fallbackFetched).toEqual([URL_OK]);
+  });
+
+  it.each([
+    ['a private address', { robots: () => ({ allowed: false, reason: 'URL_NOT_ALLOWED' }) as const }, 'URL_BLOCKED'],
+    ['a redirect to a private address', { hops: ['http://127.0.0.1/'] }, 'URL_BLOCKED'],
+    ['a redirect to a restricted site', { hops: ['https://lnkd.in/abc'] }, 'SITE_RESTRICTED'],
+    ['a redirect to LinkedIn', { hops: [LINKEDIN] }, 'SITE_RESTRICTED'],
+    ['a file that is not a page', { fetchError: new PageFetchError('UNSUPPORTED_CONTENT') }, 'UNSUPPORTED_CONTENT'],
+  ])('is never used for %s', async (_name, primary, code) => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback(primary);
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
+    expect(fallbackFetched).toEqual([]);
+  });
+
+  it('is never used for a domain the operator blocked, LinkedIn included', async () => {
+    const id = await newTask(LINKEDIN);
+    const { deps, fallbackFetched } = withFallback();
+
+    await processExtractionTask(id, { ...deps, extraRestrictedDomains: ['linkedin.com'] });
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
+    expect(fallbackFetched).toEqual([]);
+  });
+
+  it('rejects a page the container was redirected to when that URL is not allowed', async () => {
+    const id = await newTask();
+    const { deps } = withFallback(
+      { fetchError: new PageFetchError('PAGE_TIMEOUT') },
+      { page: { html: jobPage, finalUrl: 'http://169.254.169.254/latest', status: 200 } },
+    );
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'URL_BLOCKED', extractedData: null });
+  });
+
+  it('reads LinkedIn directly, without robots.txt or Playwright', async () => {
+    const id = await newTask(LINKEDIN);
+    const { r, deps, fallbackFetched } = withFallback({}, { page: linkedInPage });
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Intern', company: 'Acme' } });
+    expect(r.robotsCalls).toEqual([]);
+    expect(r.fetched).toEqual([]);
+    expect(fallbackFetched).toEqual([LINKEDIN]);
+  });
+
+  it.each([
+    ['a redirect to the sign-in page', { ...linkedInPage, finalUrl: 'https://www.linkedin.com/authwall?x=1' }],
+    ['a page with neither a job nor a post', { ...linkedInPage, html: html('<p>Sign in</p>') }],
+  ])('reports %s on LinkedIn as ACCESS_RESTRICTED', async (_name, page) => {
+    const id = await newTask(LINKEDIN);
+    const { deps } = withFallback({}, { page });
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'ACCESS_RESTRICTED', extractedData: null });
+  });
+
+  it('keeps LinkedIn restricted when the fallback is on but LinkedIn is not', async () => {
+    const id = await newTask(LINKEDIN);
+    const { deps, fallbackFetched } = withFallback({}, {}, false);
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
+    expect(fallbackFetched).toEqual([]);
+  });
+
+  it('lets a crashed browser use its retry first, then falls back on the last attempt', async () => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback({ fetchError: new PageFetchError('NAVIGATION_FAILED', true) });
+
+    await expect(processExtractionTask(id, deps, { attempt: 1, maxAttempts: 2 })).rejects.toThrow();
+    expect(fallbackFetched).toEqual([]);
+    await processExtractionTask(id, deps, { attempt: 2, maxAttempts: 2 });
+
+    expect(fallbackFetched).toEqual([URL_OK]);
+    expect((await stored(id)).status).toBe('COMPLETED');
   });
 });

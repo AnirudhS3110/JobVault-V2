@@ -7,9 +7,10 @@ import {
 } from './extraction.model.js';
 import { extractedJobDataSchema, hasUsefulContent, type ExtractedJobData } from './extraction.data.js';
 import { extractFromHtml, looksLikeAccessBarrier } from './extractors.js';
+import { extractFromLinkedIn } from './linkedin-extractor.js';
 import { mergeAiFields, type GeminiExtractor } from './gemini.client.js';
 import type { RobotsDecision } from './robots.service.js';
-import { checkUrl } from './url-guard.js';
+import { checkUrl, type UrlCheck } from './url-guard.js';
 
 /*
  * BOUNDARY (docs/DECISIONS.md J3): this file runs in the worker process. It may touch MongoDB
@@ -46,9 +47,17 @@ export interface PageFetcher {
   fetch(url: string, authorize: (url: string) => Promise<ExtractionErrorCode | null>): Promise<FetchedPage>;
 }
 
+export type FetcherName = 'playwright' | 'crawl4ai';
+
 export interface ProcessorDeps {
   robots: { check(url: string): Promise<RobotsDecision> };
   fetcher: PageFetcher;
+  /**
+   * Tried once when `fetcher` cannot read the page or robots.txt does not allow it to
+   * (docs/DECISIONS.md Y). Null or absent: there is no second try. `linkedIn` admits LinkedIn job
+   * and post pages, which only the fallback opens.
+   */
+  fallback?: { fetcher: PageFetcher; linkedIn: boolean } | null;
   /** Null when AI is not configured. */
   ai: GeminiExtractor | null;
   extraRestrictedDomains: readonly string[];
@@ -56,7 +65,7 @@ export interface ProcessorDeps {
   allowedPorts?: ReadonlySet<string>;
   now?: () => Date;
   /** Receives task id, stage and host only: never URLs with queries, page text or secrets. */
-  log?: (event: { taskId: string; stage: string; host?: string; outcome?: string }) => void;
+  log?: (event: { taskId: string; stage: string; host?: string; outcome?: string; fetcher?: FetcherName }) => void;
 }
 
 export interface ProcessOptions {
@@ -78,6 +87,27 @@ class TaskFailure extends Error {
 
 const AI_NEEDED_FIELDS = ['title', 'company'] as const;
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
+/** Failures to read a page. A refused URL is never among them, so it is never tried again. */
+const FALLBACK_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
+  'ACCESS_RESTRICTED',
+  'NAVIGATION_FAILED',
+  'PAGE_TIMEOUT',
+  'NOTHING_EXTRACTED',
+]);
+
+type Authorize = (url: string) => Promise<ExtractionErrorCode | null>;
+
+interface Draft {
+  data: ExtractedJobData;
+  finalUrl: string;
+}
+
+function guardFailureCode(check: UrlCheck): ExtractionErrorCode | null {
+  if (check.ok) {
+    return null;
+  }
+  return check.reason === 'SITE_RESTRICTED' ? 'SITE_RESTRICTED' : 'URL_BLOCKED';
+}
 
 function robotsFailureCode(decision: RobotsDecision): ExtractionErrorCode | null {
   if (decision.allowed) {
@@ -99,8 +129,8 @@ export async function processExtractionTask(
     const result = await ExtractionTask.updateOne({ _id: taskId, status: 'PROCESSING' }, { $set: fields });
     return result.modifiedCount > 0;
   }
-  const stage = (next: ExtractionStage, host?: string): Promise<boolean> => {
-    log({ taskId, stage: next, host });
+  const stage = (next: ExtractionStage, host?: string, fetcher?: FetcherName): Promise<boolean> => {
+    log({ taskId, stage: next, host, fetcher });
     return update({ stage: next });
   };
   const fail = (code: ExtractionErrorCode, finalUrl?: string): Promise<boolean> => {
@@ -123,30 +153,45 @@ export async function processExtractionTask(
   if (!task) {
     return;
   }
+  const { sourceUrl } = task;
 
-  const authorize = async (url: string): Promise<ExtractionErrorCode | null> => {
-    const check = checkUrl(url, {
+  const fallback = deps.fallback ?? null;
+  const checkTarget = (url: string, allowLinkedIn: boolean): UrlCheck =>
+    checkUrl(url, {
       extraRestrictedDomains: deps.extraRestrictedDomains,
       allowedPorts: deps.allowedPorts,
+      allowLinkedIn,
     });
-    if (!check.ok) {
-      return check.reason === 'SITE_RESTRICTED' ? 'SITE_RESTRICTED' : 'URL_BLOCKED';
+  const submitted = checkTarget(sourceUrl, fallback?.linkedIn ?? false);
+  const isLinkedIn = submitted.ok && submitted.site === 'linkedin';
+  // Only a task submitted for LinkedIn may end up there; a redirect from elsewhere may not.
+  const guard = (url: string): UrlCheck => checkTarget(url, isLinkedIn);
+
+  /** Whether the latest refusal came from robots.txt, which stops Playwright but not the fallback. */
+  let refusedByRobots = false;
+  const authorize: Authorize = async (url) => {
+    refusedByRobots = false;
+    const refusal = guardFailureCode(guard(url));
+    if (refusal) {
+      return refusal;
     }
-    return robotsFailureCode(await deps.robots.check(url));
+    const code = robotsFailureCode(await deps.robots.check(url));
+    refusedByRobots = code === 'SITE_RESTRICTED';
+    return code;
+  };
+  const authorizeFallback: Authorize = (url) => {
+    const refusal = guardFailureCode(guard(url));
+    // LinkedIn answers with its sign-in page when it does not want to show the one asked for.
+    return Promise.resolve(isLinkedIn && refusal === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refusal);
   };
 
-  try {
-    const first = await authorize(task.sourceUrl);
-    if (first) {
-      throw new TaskFailure(first);
-    }
-    await stage('URL_VALIDATED', new URL(task.sourceUrl).hostname);
-
-    await stage('OPENING_PAGE');
-    const page = await deps.fetcher.fetch(task.sourceUrl, authorize);
+  /** Opens the page with one fetcher and reads the draft. Throws when there is none. */
+  async function readPage(name: FetcherName, fetcher: PageFetcher, allow: Authorize): Promise<Draft> {
+    await stage('OPENING_PAGE', undefined, name);
+    const page = await fetcher.fetch(sourceUrl, allow);
 
     // The page may have redirected somewhere that is not allowed; check where it ended up.
-    const landed = await authorize(page.finalUrl);
+    const landed = await allow(page.finalUrl);
     if (landed) {
       throw new TaskFailure(landed);
     }
@@ -158,8 +203,8 @@ export async function processExtractionTask(
     }
 
     await stage('EXTRACTING_METADATA');
-    const extraction = extractFromHtml(page.html);
-    if (looksLikeAccessBarrier(page.html, extraction.hasJobPosting)) {
+    const extraction = isLinkedIn ? extractFromLinkedIn(page.html) : extractFromHtml(page.html);
+    if (!extraction || (!isLinkedIn && looksLikeAccessBarrier(page.html, extraction.hasJobPosting))) {
       throw new TaskFailure('ACCESS_RESTRICTED');
     }
 
@@ -177,12 +222,52 @@ export async function processExtractionTask(
     if (!hasUsefulContent(validated)) {
       throw new TaskFailure('NOTHING_EXTRACTED');
     }
-    log({ taskId, stage: 'COMPLETED', outcome: validated.usedAi ? 'ai' : 'page' });
+    return { data: validated, finalUrl: page.finalUrl };
+  }
+
+  function canFallBack(error: unknown): boolean {
+    if (!(error instanceof TaskFailure || error instanceof PageFetchError)) {
+      return false;
+    }
+    // A crashed browser gets its retry first.
+    if (error instanceof PageFetchError && error.transient && options.attempt < options.maxAttempts) {
+      return false;
+    }
+    return FALLBACK_CODES.has(error.code) || (error.code === 'SITE_RESTRICTED' && refusedByRobots);
+  }
+
+  async function readWithPlaywright(): Promise<Draft | null> {
+    try {
+      return await readPage('playwright', deps.fetcher, authorize);
+    } catch (error) {
+      if (!fallback || !canFallBack(error)) {
+        throw error;
+      }
+      return null;
+    }
+  }
+
+  try {
+    const refusal = guardFailureCode(submitted) ?? (isLinkedIn ? null : await authorize(sourceUrl));
+    if (refusal && !(fallback && refusedByRobots)) {
+      throw new TaskFailure(refusal);
+    }
+    await stage('URL_VALIDATED', new URL(sourceUrl).hostname);
+
+    let draft = isLinkedIn || refusal ? null : await readWithPlaywright();
+    if (!draft) {
+      if (!fallback) {
+        throw new TaskFailure('SITE_RESTRICTED');
+      }
+      draft = await readPage('crawl4ai', fallback.fetcher, authorizeFallback);
+    }
+
+    log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page' });
     await update({
       status: 'COMPLETED',
       stage: 'COMPLETED',
-      finalUrl: page.finalUrl,
-      extractedData: validated,
+      finalUrl: draft.finalUrl,
+      extractedData: draft.data,
       errorCode: null,
       errorMessage: null,
     });

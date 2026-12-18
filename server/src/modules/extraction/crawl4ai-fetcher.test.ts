@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createCrawl4aiFetcher, type Crawl4aiEvent, type Crawl4aiFetcherOptions } from './crawl4ai-fetcher.js';
+import { PageFetchError } from './extraction.processor.js';
+
+const TOKEN = 'secret-token-that-is-32-characters-long';
+const PAGE = 'https://careers.example.com/jobs/42';
+const allow = () => Promise.resolve(null);
+
+const goodResult = {
+  success: true,
+  html: '<h1>Job</h1>',
+  status_code: 200,
+  redirected_url: `${PAGE}?ref=1`,
+  redirected_status_code: 200,
+  error_message: '',
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+/** A fetcher whose container answers `crawl` (and a supported version) without any network. */
+function rig(crawl: () => Response | Promise<Response>, overrides: Partial<Crawl4aiFetcherOptions> = {}, version = '0.9.6') {
+  const events: Crawl4aiEvent[] = [];
+  const request = vi.fn<typeof fetch>((url) =>
+    Promise.resolve((url as string).endsWith('/health') ? json({ version }) : crawl()),
+  );
+  const fetcher = createCrawl4aiFetcher({
+    baseUrl: 'http://127.0.0.1:11235/',
+    token: TOKEN,
+    request,
+    dns: { resolveHost: () => Promise.resolve(['93.184.216.34']) },
+    onEvent: (event) => events.push(event),
+    ...overrides,
+  });
+  const crawls = () => request.mock.calls.filter(([url]) => (url as string).endsWith('/crawl'));
+  return { fetcher, request, events, crawls };
+}
+
+async function failure(promise: Promise<unknown>): Promise<PageFetchError> {
+  const error = await promise.then(() => null, (reason: unknown) => reason);
+  if (!(error instanceof PageFetchError)) {
+    throw new Error('expected a PageFetchError');
+  }
+  return error;
+}
+
+describe('a page the container can read', () => {
+  it('returns its HTML, final URL and status', async () => {
+    const { fetcher } = rig(() => json({ results: [goodResult] }));
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({ html: '<h1>Job</h1>', finalUrl: `${PAGE}?ref=1`, status: 200 });
+  });
+
+  it('sends the token, one URL, and no stealth, proxy, cookie or identity options', async () => {
+    const { fetcher, crawls } = rig(() => json({ results: [goodResult] }));
+
+    await fetcher.fetch(PAGE, allow);
+
+    const [url, init] = crawls()[0] ?? [];
+    expect(url).toBe('http://127.0.0.1:11235/crawl');
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${TOKEN}` } });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      urls: [PAGE],
+      browser_config: { headless: true },
+      crawler_config: { cache_mode: 'bypass', page_timeout: 40_000, delay_before_return_html: 2 },
+    });
+  });
+
+  it.each([403, 404, 999])('passes HTTP %i of the page through for the processor to judge', async (status) => {
+    const result = { ...goodResult, success: false, status_code: status, redirected_status_code: null, error_message: 'Blocked by anti-bot protection' };
+    const { fetcher } = rig(() => json({ results: [result] }));
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ status });
+  });
+});
+
+describe('pages never handed to the container', () => {
+  it('stops when the URL is not authorized', async () => {
+    const { fetcher, request } = rig(() => json({ results: [goodResult] }));
+
+    expect((await failure(fetcher.fetch(PAGE, () => Promise.resolve('SITE_RESTRICTED')))).code).toBe('SITE_RESTRICTED');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('stops when any address of the host is not public, or it does not resolve', async () => {
+    const mixed = rig(() => json({}), { dns: { resolveHost: () => Promise.resolve(['93.184.216.34', '10.0.0.5']) } });
+    const missing = rig(() => json({}), { dns: { resolveHost: () => Promise.reject(new Error('ENOTFOUND')) } });
+
+    expect((await failure(mixed.fetcher.fetch(PAGE, allow))).code).toBe('URL_BLOCKED');
+    expect((await failure(missing.fetcher.fetch(PAGE, allow))).code).toBe('NAVIGATION_FAILED');
+    expect(mixed.request).not.toHaveBeenCalled();
+    expect(missing.request).not.toHaveBeenCalled();
+  });
+
+  it.each(['0.8.9', '0.8.7', 'unknown'])('refuses Crawl4AI %s, which has no pinning proxy', async (version) => {
+    const { fetcher, crawls, events } = rig(() => json({ results: [goodResult] }), {}, version);
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('WORKER_ERROR');
+    expect(crawls()).toHaveLength(0);
+    expect(events).toEqual(['unsupported_version']);
+  });
+
+  it.each(['0.9.0', '0.10.1', '1.0.0'])('accepts Crawl4AI %s and asks for the version once', async (version) => {
+    const { fetcher, request } = rig(() => json({ results: [goodResult] }), {}, version);
+
+    await fetcher.fetch(PAGE, allow);
+    await fetcher.fetch(PAGE, allow);
+
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('failures', () => {
+  const unread = { ...goodResult, success: false, html: '', status_code: null, redirected_status_code: null };
+
+  it.each([
+    ['a wrong token', () => json({}, 401), 'WORKER_ERROR', ['unauthorized']],
+    ['a container error', () => json({}, 500), 'NAVIGATION_FAILED', ['http_error']],
+    ['an answer that is not JSON', () => new Response('<html>'), 'NAVIGATION_FAILED', ['bad_response']],
+    ['an answer with no result', () => json({ results: [] }), 'NAVIGATION_FAILED', ['bad_response']],
+    ['a page that did not load', () => json({ results: [{ ...unread, error_message: 'net::ERR_X' }] }), 'NAVIGATION_FAILED', []],
+    ['a page that timed out', () => json({ results: [{ ...unread, error_message: 'Timeout 40000ms exceeded' }] }), 'PAGE_TIMEOUT', []],
+    ['a bot wall served as 200', () => json({ results: [{ ...goodResult, success: false, error_message: 'Blocked by anti-bot protection: x' }] }), 'ACCESS_RESTRICTED', []],
+  ])('maps %s', async (_name, answer, code, expectedEvents) => {
+    const { fetcher, events } = rig(answer);
+
+    const error = await failure(fetcher.fetch(PAGE, allow));
+
+    expect(error).toMatchObject({ code, transient: false });
+    expect(error.message).not.toContain(TOKEN);
+    expect(events).toEqual(expectedEvents);
+  });
+
+  it('reports a container that is not running', async () => {
+    const { fetcher, events } = rig(() => Promise.reject(new TypeError('fetch failed')));
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('NAVIGATION_FAILED');
+    expect(events).toEqual(['unreachable']);
+  });
+
+  it('stops reading an answer that is too large', async () => {
+    const { fetcher } = rig(() => json({ results: [{ ...goodResult, html: 'x'.repeat(5000) }] }), { maxResponseBytes: 1000 });
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('UNSUPPORTED_CONTENT');
+  });
+
+  it('gives up after its timeout', async () => {
+    const request: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const { fetcher } = rig(() => json({}), { request, timeoutMs: 20 });
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('PAGE_TIMEOUT');
+  });
+});
+
+it('sends one page at a time, and a failure does not block the next', async () => {
+  let running = 0;
+  let most = 0;
+  let count = 0;
+  const { fetcher } = rig(async () => {
+    count += 1;
+    running += 1;
+    most = Math.max(most, running);
+    const answer = count === 1 ? json({}, 500) : json({ results: [goodResult] });
+    await new Promise((resolve) => setImmediate(resolve));
+    running -= 1;
+    return answer;
+  });
+
+  const outcomes = await Promise.allSettled([1, 2, 3].map(() => fetcher.fetch(PAGE, allow)));
+
+  expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
+  expect(most).toBe(1);
+});

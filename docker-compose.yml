@@ -1,6 +1,8 @@
 # Local development services for JobVault. No secrets belong in this file.
 #
 #   docker compose up -d redis     start Redis
+#   docker compose --env-file server/.env --profile crawl4ai up -d crawl4ai
+#                                  start the optional fallback page reader (see below)
 #   docker compose down            stop it (data stays in the named volume)
 #   docker compose down -v         stop it and delete the stored queue data
 #
@@ -32,6 +34,28 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Optional: the extraction worker's fallback page reader (docs/DECISIONS.md Y). It starts only
+  # with the crawl4ai profile. CRAWL4AI_API_TOKEN comes from server/.env; without a token the
+  # container listens on its own loopback only, so nothing can reach it.
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.6
+    container_name: jobvault-crawl4ai
+    profiles: [crawl4ai]
+    restart: unless-stopped
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+    shm_size: 1gb
+    mem_limit: 4g
+    ports:
+      # Loopback only: it opens any public page it is asked to.
+      - "127.0.0.1:${CRAWL4AI_PORT:-11235}:11235"
+    networks:
+      # Its own network, so a page it opens can never reach Redis.
+      - crawl4ai
+
+networks:
+  crawl4ai:
 
 volumes:
   jobvault-redis-data:

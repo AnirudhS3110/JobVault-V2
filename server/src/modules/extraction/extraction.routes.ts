@@ -16,6 +16,8 @@ export interface ExtractionRouterOptions {
   extraRestrictedDomains?: readonly string[];
   /** Tests only: see ExtractionServiceOptions. */
   allowedPorts?: ReadonlySet<string>;
+  /** Off unless given: LinkedIn URLs are then refused. */
+  allowLinkedIn?: boolean;
   now?: () => Date;
 }
 
@@ -25,6 +27,7 @@ export function createExtractionRouter(options: ExtractionRouterOptions = {}): R
     limits: options.limits ?? DEFAULT_EXTRACTION_LIMITS,
     extraRestrictedDomains: options.extraRestrictedDomains ?? [],
     allowedPorts: options.allowedPorts,
+    allowLinkedIn: options.allowLinkedIn ?? false,
     staleAfterMs: DEFAULT_STALE_AFTER_MS,
     now: options.now ?? (() => new Date()),
   });

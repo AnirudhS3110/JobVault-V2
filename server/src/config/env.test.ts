@@ -86,3 +86,11 @@ describe('extraction settings', () => {
     await expect(loadEnv()).rejects.toThrow(/EXTRACTION_MAX_ACTIVE_PER_USER/);
   });
 });
+
+describe('LINKEDIN_EXTRACTION_ENABLED', () => {
+  it.each([['', false], ['false', false], ['true', true]])('reads %j as %s', async (value, expected) => {
+    vi.stubEnv('LINKEDIN_EXTRACTION_ENABLED', value);
+
+    expect((await loadEnv()).LINKEDIN_EXTRACTION_ENABLED).toBe(expected);
+  });
+});

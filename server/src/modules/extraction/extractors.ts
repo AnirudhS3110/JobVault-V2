@@ -24,7 +24,7 @@ function isObject(value: Json): value is JsonObject {
 }
 
 /** Plain text only: control characters removed, whitespace collapsed, empty becomes null. */
-function clean(value: Json, maxLength: number): string | null {
+export function clean(value: Json, maxLength: number): string | null {
   if (typeof value !== 'string' && typeof value !== 'number') {
     return null;
   }
@@ -36,7 +36,7 @@ function clean(value: Json, maxLength: number): string | null {
 const BLOCK_TAGS = 'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, section, article, br';
 
 /** Turns an HTML fragment into readable plain text, keeping paragraph and list breaks. */
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   const $ = cheerio.load(`<body>${html}</body>`);
   $(NOISE_SELECTOR).remove();
   $(BLOCK_TAGS).each((_index, element) => {

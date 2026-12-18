@@ -3,6 +3,7 @@ import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { loadWorkerConfig, type WorkerConfig } from '../config/worker-env.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
+import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
 import { createGeminiExtractor } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/extraction/gemini.transport.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
@@ -23,15 +24,23 @@ function describeGemini(config: WorkerConfig): string {
   return `Gemini: enabled (primary=${primary ?? '?'}, fallback=${fallback ?? 'none'}), key present`;
 }
 
+function describeFallback(config: WorkerConfig): string {
+  if (!config.crawl4ai) {
+    return 'Crawl4AI fallback: disabled';
+  }
+  return `Crawl4AI fallback: enabled, LinkedIn ${config.crawl4ai.linkedIn ? 'enabled' : 'disabled'}`;
+}
+
 async function main(): Promise<void> {
   const config = loadWorkerConfig(process.env);
-  const secrets = [config.gemini?.apiKey, config.mongoUri, config.redisUrl];
+  const secrets = [config.gemini?.apiKey, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
   await ExtractionTask.init();
   log('Connected to MongoDB');
   log(describeGemini(config));
+  log(describeFallback(config));
 
   const fetcher = createPlaywrightFetcher({
     navigationTimeoutMs: config.navigationTimeoutMs,
@@ -40,6 +49,17 @@ async function main(): Promise<void> {
   });
   const deps: ProcessorDeps = {
     fetcher,
+    fallback: config.crawl4ai
+      ? {
+          fetcher: createCrawl4aiFetcher({
+            baseUrl: config.crawl4ai.url,
+            token: config.crawl4ai.token,
+            timeoutMs: config.crawl4ai.timeoutMs,
+            onEvent: (event) => log(`crawl4ai: ${event}`),
+          }),
+          linkedIn: config.crawl4ai.linkedIn,
+        }
+      : null,
     robots: createRobotsChecker({ url: { extraRestrictedDomains: config.extraRestrictedDomains } }),
     ai: config.gemini
       ? createGeminiExtractor({
@@ -49,7 +69,10 @@ async function main(): Promise<void> {
         })
       : null,
     extraRestrictedDomains: config.extraRestrictedDomains,
-    log: (event) => log(`task ${event.taskId} ${event.stage}${event.outcome ? ` ${event.outcome}` : ''}`),
+    log: (event) =>
+      log(
+        `task ${event.taskId} ${event.stage}${event.outcome ? ` ${event.outcome}` : ''}${event.fetcher ? ` fetcher=${event.fetcher}` : ''}`,
+      ),
   };
 
   const handle = startExtractionWorker({

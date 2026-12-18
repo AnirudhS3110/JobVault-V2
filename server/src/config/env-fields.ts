@@ -1,9 +1,18 @@
 import { z } from 'zod';
 import { parseRestrictedDomainList } from '../modules/extraction/url-guard.js';
 
+/** An on/off switch that is off unless it says `true`. Any other text is an error, not "off". */
+export const switchField = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false')
+    .transform((value) => value === 'true'),
+);
+
 /**
  * Extra domains that are never extracted. They are added to the built-in list (LinkedIn and its
- * short-link domain) and can never replace or shorten it.
+ * short-link domain) and win over every other setting, including LINKEDIN_EXTRACTION_ENABLED.
  */
 export const blockedDomainsField = z
   .string()

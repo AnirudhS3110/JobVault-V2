@@ -220,6 +220,20 @@ describe('POST /api/extractions', () => {
     expect(enqueued).toHaveLength(0);
   });
 
+  it('accepts LinkedIn job pages when allowed, storing the canonical URL, and still refuses other LinkedIn pages', async () => {
+    const custom = await harness({ extraction: { allowLinkedIn: true } });
+
+    const res = await submit(custom.alice, 'https://in.linkedin.com/jobs/view/intern-at-acme-4500977840?trk=x');
+    const again = await submit(custom.alice, 'https://www.linkedin.com/jobs/view/4500977840/');
+    const profile = await submit(custom.alice, 'https://www.linkedin.com/in/jane');
+
+    expect(res.status).toBe(202);
+    expect((res.body as TaskBody).data.task.sourceUrl).toBe('https://www.linkedin.com/jobs/view/4500977840');
+    expect(again.status).toBe(200);
+    expect(profile.status).toBe(422);
+    expect(enqueued).toHaveLength(1);
+  });
+
   it('refuses domains added through configuration as well', async () => {
     const custom = await harness({ extraction: { extraRestrictedDomains: ['blocked.example'] } });
 

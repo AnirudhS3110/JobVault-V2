@@ -8,9 +8,9 @@ import { isPublicIpAddress } from './ip-address.js';
  */
 
 /**
- * Sites we never extract from automatically (V1 decision J1). The list cannot be shortened by
- * configuration; `EXTRACTION_BLOCKED_DOMAINS` can only add to it. `lnkd.in` is LinkedIn's
- * short-link domain.
+ * Sites we do not extract from automatically (V1 decision J1). `EXTRACTION_BLOCKED_DOMAINS` can
+ * only add to the list. The one exception is `allowLinkedIn` (decision Y), which admits LinkedIn
+ * job and post pages. `lnkd.in` is LinkedIn's short-link domain and always stays restricted.
  */
 export const BUILT_IN_RESTRICTED_DOMAINS = ['linkedin.com', 'lnkd.in'] as const;
 
@@ -26,7 +26,8 @@ export type UrlRejectionReason =
   | 'SITE_RESTRICTED';
 
 export type UrlCheck =
-  | { ok: true; url: URL; hostname: string }
+  /** `site` is set only for an admitted LinkedIn page, whose `url` is then the canonical one. */
+  | { ok: true; url: URL; hostname: string; site?: 'linkedin' }
   | { ok: false; reason: UrlRejectionReason };
 
 export interface UrlGuardOptions {
@@ -34,6 +35,8 @@ export interface UrlGuardOptions {
   extraRestrictedDomains?: readonly string[];
   /** Ports that may be contacted. Defaults to 80 and 443; tests that use a local server widen it. */
   allowedPorts?: ReadonlySet<string>;
+  /** Admit LinkedIn job and post pages. Only the Crawl4AI fallback may open them. */
+  allowLinkedIn?: boolean;
 }
 
 /** Lower-case host name without IPv6 brackets or a trailing dot. */
@@ -43,12 +46,41 @@ function normalizeHostname(hostname: string): string {
   return unbracketed.endsWith('.') ? unbracketed.slice(0, -1) : unbracketed;
 }
 
+function isWithinDomain(host: string, domains: readonly string[]): boolean {
+  return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 /** True if the host is, or is a subdomain of, a built-in or configured restricted domain. */
 export function isRestrictedDomain(hostname: string, extraDomains: readonly string[] = []): boolean {
-  const host = normalizeHostname(hostname);
-  return [...BUILT_IN_RESTRICTED_DOMAINS, ...extraDomains].some(
-    (domain) => host === domain || host.endsWith(`.${domain}`),
-  );
+  return isWithinDomain(normalizeHostname(hostname), [...BUILT_IN_RESTRICTED_DOMAINS, ...extraDomains]);
+}
+
+/** LinkedIn serves the same pages on `www` and on two-letter country hosts such as `in`. */
+const LINKEDIN_HOST = /^((www|[a-z]{2})\.)?linkedin\.com$/;
+const LINKEDIN_JOB_PATH = /^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/;
+const LINKEDIN_JOB_LIST_PATH = /^\/jobs(\/(search|collections\/[^/]+))?\/?$/;
+const LINKEDIN_POST_PATH = /^\/posts\/([^/]+)\/?$/;
+const LINKEDIN_UPDATE_PATH = /^\/feed\/update\/urn(?::|%3A)li(?::|%3A)activity(?::|%3A)(\d+)\/?$/i;
+
+/**
+ * The canonical URL of a public LinkedIn job or post page, or null for anything else. Tracking
+ * parameters and country hosts are dropped, so one page always has one URL.
+ */
+export function classifyLinkedInUrl(url: URL): URL | null {
+  if (url.protocol !== 'https:' || url.port !== '' || !LINKEDIN_HOST.test(normalizeHostname(url.hostname))) {
+    return null;
+  }
+  const selectedJob = LINKEDIN_JOB_LIST_PATH.test(url.pathname) ? url.searchParams.get('currentJobId') : null;
+  const jobId = LINKEDIN_JOB_PATH.exec(url.pathname)?.[1] ?? (/^\d+$/.test(selectedJob ?? '') ? selectedJob : null);
+  if (jobId) {
+    return new URL(`https://www.linkedin.com/jobs/view/${jobId}`);
+  }
+  const postSlug = LINKEDIN_POST_PATH.exec(url.pathname)?.[1];
+  if (postSlug) {
+    return new URL(`https://www.linkedin.com/posts/${postSlug}`);
+  }
+  const activityId = LINKEDIN_UPDATE_PATH.exec(url.pathname)?.[1];
+  return activityId ? new URL(`https://www.linkedin.com/feed/update/urn:li:activity:${activityId}`) : null;
 }
 
 /** Names that can only refer to this machine or a private network. */
@@ -86,6 +118,13 @@ export function checkUrl(rawUrl: string, options: UrlGuardOptions = {}): UrlChec
   const hostname = normalizeHostname(url.hostname);
   if (hostname === '') {
     return { ok: false, reason: 'INVALID_URL' };
+  }
+  // A domain the operator blocked stays blocked, LinkedIn included.
+  if (options.allowLinkedIn && !isWithinDomain(hostname, options.extraRestrictedDomains ?? [])) {
+    const linkedInUrl = classifyLinkedInUrl(url);
+    if (linkedInUrl) {
+      return { ok: true, url: linkedInUrl, hostname: linkedInUrl.hostname, site: 'linkedin' };
+    }
   }
   if (isRestrictedDomain(hostname, options.extraRestrictedDomains)) {
     return { ok: false, reason: 'SITE_RESTRICTED' };

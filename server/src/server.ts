@@ -38,6 +38,7 @@ async function start(): Promise<void> {
         maxTasksPerUserPerDay: env.EXTRACTION_MAX_TASKS_PER_USER_PER_DAY,
       },
       extraRestrictedDomains: env.EXTRACTION_BLOCKED_DOMAINS,
+      allowLinkedIn: env.LINKEDIN_EXTRACTION_ENABLED,
     },
   });
   server = app.listen(env.PORT, () => {

@@ -30,6 +30,8 @@ export interface ExtractionServiceOptions {
   extraRestrictedDomains: readonly string[];
   /** Widens the allowed ports. Tests only (a local fixture server); production leaves it unset. */
   allowedPorts?: ReadonlySet<string>;
+  /** Accept LinkedIn job and post pages, which the worker reads through its fallback. */
+  allowLinkedIn: boolean;
   /** An unfinished task older than this is reported as timed out. */
   staleAfterMs: number;
   now: () => Date;
@@ -112,6 +114,7 @@ export function createExtractionService(options: ExtractionServiceOptions) {
     const check = checkUrl(rawUrl, {
       extraRestrictedDomains: options.extraRestrictedDomains,
       allowedPorts: options.allowedPorts,
+      allowLinkedIn: options.allowLinkedIn,
     });
     if (check.ok) {
       return check.url;

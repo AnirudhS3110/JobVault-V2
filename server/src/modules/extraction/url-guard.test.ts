@@ -226,3 +226,50 @@ describe('parseRestrictedDomainList', () => {
     },
   );
 });
+
+describe('checkUrl: LinkedIn pages when allowed', () => {
+  const allow = (url: string, extraRestrictedDomains: readonly string[] = []) =>
+    checkUrl(url, { allowLinkedIn: true, extraRestrictedDomains });
+
+  it.each([
+    ['https://www.linkedin.com/jobs/view/4500977840/', 'https://www.linkedin.com/jobs/view/4500977840'],
+    ['https://linkedin.com/jobs/view/4500977840?trk=x#top', 'https://www.linkedin.com/jobs/view/4500977840'],
+    ['https://in.linkedin.com/jobs/view/software-intern-at-acme-4500977840', 'https://www.linkedin.com/jobs/view/4500977840'],
+    ['https://www.linkedin.com/jobs/search/?currentJobId=42&keywords=x', 'https://www.linkedin.com/jobs/view/42'],
+    ['https://www.linkedin.com/jobs/collections/recommended/?currentJobId=42', 'https://www.linkedin.com/jobs/view/42'],
+    ['https://www.linkedin.com/posts/jane_hiring-activity-123-AbCd?utm_source=share', 'https://www.linkedin.com/posts/jane_hiring-activity-123-AbCd'],
+    ['https://www.linkedin.com/feed/update/urn:li:activity:123/', 'https://www.linkedin.com/feed/update/urn:li:activity:123'],
+    ['https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A123', 'https://www.linkedin.com/feed/update/urn:li:activity:123'],
+  ])('accepts %s as %s', (url, canonical) => {
+    const result = allow(url);
+
+    expect(result).toMatchObject({ ok: true, site: 'linkedin', hostname: 'www.linkedin.com' });
+    expect(result.ok && result.url.href).toBe(canonical);
+  });
+
+  it.each([
+    'http://www.linkedin.com/jobs/view/1',
+    'https://www.linkedin.com:8443/jobs/view/1',
+    'https://m.linkedin.com/jobs/view/1',
+    'https://a.b.linkedin.com/jobs/view/1',
+    'https://www.linkedin.com/',
+    'https://www.linkedin.com/in/jane',
+    'https://www.linkedin.com/company/acme',
+    'https://www.linkedin.com/authwall?sessionRedirect=x',
+    'https://www.linkedin.com/jobs/view/',
+    'https://www.linkedin.com/jobs/view/1/apply',
+    'https://www.linkedin.com/jobs/search/?currentJobId=abc',
+    'https://lnkd.in/abc123',
+  ])('still refuses %s', (url) => {
+    expect(allow(url)).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
+  });
+
+  it('refuses credentials, and does not treat a look-alike host as LinkedIn', () => {
+    expect(allow('https://user:pw@www.linkedin.com/jobs/view/1')).toEqual({ ok: false, reason: 'HAS_CREDENTIALS' });
+    expect(allow('https://www.linkedin.com.evil.example/jobs/view/1')).not.toHaveProperty('site');
+  });
+
+  it('gives way to a domain the operator blocked', () => {
+    expect(allow('https://www.linkedin.com/jobs/view/1', ['linkedin.com'])).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
+  });
+});
