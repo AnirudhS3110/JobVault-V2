@@ -42,9 +42,9 @@ The idea for sharing was a community-based app: people create communities, share
 
 What happens when a user pastes a job link:
 
-![JobVault architecture: the React client, the Express API, MongoDB, the Redis queue and the separate extraction worker with Playwright, headless Chrome and optional Gemini](docs/architecture-flow.png)
+![JobVault architecture: the React client, the Express API, MongoDB, the Redis queue and the separate extraction worker with Playwright, headless Chrome, the optional Crawl4AI fallback and optional Gemini](docs/architecture-flow.png)
 
-The numbered steps are explained under [Application architecture](#application-architecture).
+The numbered steps are explained under [Application architecture](#application-architecture). Dashed arrows are optional parts.
 
 ## Features
 
@@ -67,7 +67,7 @@ A shared job and a person's application to it are stored separately, so one user
 | Part | Technology |
 |---|---|
 | Backend (`server/`) | Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, Passport (Google OpenID Connect), `express-session` with a MongoDB session store, Helmet |
-| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, Cheerio for parsing, optional Gemini (`@google/genai`) for structured extraction |
+| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, an optional self-hosted Crawl4AI container as the fallback, Cheerio for parsing, optional Gemini (`@google/genai`) for structured extraction |
 | Frontend (`client/`) | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, Axios |
 | Testing | Vitest and Supertest (backend); Vitest, Testing Library, MSW and axe (frontend) |
 | Infrastructure | Docker (Redis for local development, optional Crawl4AI fallback reader), Git and GitHub |
@@ -83,7 +83,9 @@ A shared job and a person's application to it are stored separately, so one user
 5. **Pick up.** A BullMQ worker, running in a separate Node process, pulls the task id from the queue.
 6. **Validate the URL again.** The worker checks DNS, `robots.txt` and that the address is public.
 7. **Open the page.** Playwright opens the page in headless Chromium, which reaches the network only through a guarded proxy that connects to the address already validated (no SSRF).
-8. **Read the page.** Playwright reads the JSON-LD, metadata and text.
+
+   **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
+8. **Read the page.** The worker reads the JSON-LD, metadata and text. LinkedIn pages have their own small reader.
 9. **Fill the gaps (optional).** Only if needed and only if a Gemini key is configured, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB.
 11. **Poll.** The client polls `GET /api/extractions/:id` until the task is `COMPLETED` or `FAILED`.
@@ -109,7 +111,7 @@ server/    Express API and the extraction worker
     modules/      auth, jobs, applications, extraction, dashboard
     workers/      extraction.worker.ts (separate entry point)
 docs/      requirements, architecture, API, database, decisions, tests
-docker-compose.yml   Redis for local development
+docker-compose.yml   Redis, and the optional Crawl4AI container
 ```
 
 ### API summary

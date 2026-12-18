@@ -15,7 +15,7 @@ The system contains:
 - Optional Gemini API integration.
 - Optional self-hosted Crawl4AI container, the worker's fallback page reader (section 5).
 
-![JobVault architecture: the React client, the Express API, MongoDB, the Redis queue and the separate extraction worker with Playwright, headless Chrome and optional Gemini](architecture-flow.png)
+![JobVault architecture: the React client, the Express API, MongoDB, the Redis queue and the separate extraction worker with Playwright, headless Chrome, the optional Crawl4AI fallback and optional Gemini](architecture-flow.png)
 
 ## 2. Backend Architecture
 
