@@ -13,7 +13,7 @@ import {
   type PageFetcher,
   type ProcessorDeps,
 } from './extraction.processor.js';
-import type { AiOutput } from './gemini.client.js';
+import { createGeminiExtractor, type AiOutput } from './gemini.client.js';
 import type { RobotsDecision } from './robots.service.js';
 
 const URL_OK = 'https://careers.example.com/jobs/42';
@@ -25,12 +25,23 @@ const posting = {
   description: '<p>Build APIs for payments.</p>',
   hiringOrganization: { name: 'Acme Corp' },
 };
+/** States every field the model could fill, so there is nothing to ask it. */
+const completePosting = {
+  ...posting,
+  jobLocation: { address: { addressLocality: 'Chennai' } },
+  employmentType: 'FULL_TIME',
+  experienceRequirements: '3 years',
+  baseSalary: { currency: 'INR', value: { value: 500000 } },
+  skills: 'Go, SQL',
+  validThrough: '2027-01-15',
+};
 const LONG = 'We build reliable payment systems and need someone who enjoys owning services. '.repeat(3);
 
 function html(body: string, head = ''): string {
   return `<!doctype html><html><head><title>Careers</title>${head}</head><body>${body}</body></html>`;
 }
 const jobPage = html('<main><h1>Backend Engineer</h1></main>', `<script type="application/ld+json">${JSON.stringify(posting)}</script>`);
+const jsonLdPage = (data: object): string => html('', `<script type="application/ld+json">${JSON.stringify(data)}</script>`);
 const bareJobPage = html(`<main><h1>Platform Engineer</h1><p>${LONG}</p></main>`);
 
 const aiFields: AiOutput = {
@@ -160,13 +171,13 @@ describe('a page with schema.org data', () => {
     expect(r.events[0]?.host).toBe('careers.example.com');
   });
 
-  it('does not call the language model when the page already gave a title and company', async () => {
+  it('asks the language model even when the page already gave a title and company', async () => {
     const id = await newTask();
     const r = rig({ aiResult: { fields: aiFields, model: 'm' } });
 
     await processExtractionTask(id, r.deps);
 
-    expect(r.ai.extract).not.toHaveBeenCalled();
+    expect(r.ai.extract).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -186,7 +197,7 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'extractors.ts', 'gemini.client.ts', 'gemini.transport.ts', 'extraction.data.ts'];
+    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'gemini.client.ts', 'gemini.transport.ts', 'extraction.data.ts'];
     for (const file of files) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
@@ -366,9 +377,48 @@ describe('optional language model', () => {
     await processExtractionTask(id, gap.deps);
     expect(gap.aiFor).toHaveBeenCalledExactlyOnceWith((await stored(id)).userId.toString());
 
-    const complete = rig();
-    await processExtractionTask(await newTask(), complete.deps);
-    expect(complete.aiFor).not.toHaveBeenCalled();
+    // No page states an internship duration in JSON-LD, so a gap always remains there today.
+    const mostlyComplete = rig({ page: { html: jsonLdPage(completePosting), finalUrl: URL_OK, status: 200 } });
+    await processExtractionTask(await newTask(), mostlyComplete.deps);
+    expect(mostlyComplete.aiFor).toHaveBeenCalledOnce();
+  });
+
+  it('fills only the missing fields the posting states, and leaves the page data alone', async () => {
+    const description =
+      '<p>You bring 𝟯+ 𝘆𝗲𝗮𝗿𝘀 of experience with TypeScript and Node.js.</p><p>Salary: ₹12,00,000 - ₹15,00,000 per year.</p>';
+    const r = rig({ page: { html: jsonLdPage({ ...posting, description }), finalUrl: URL_OK, status: 200 } });
+    // The real client with a scripted model, so grounding and merging both run for real.
+    const answer: AiOutput = {
+      title: 'TypeScript', // on the page, but the page already has a title
+      company: 'Globex', // not on the page, and already known
+      location: 'Bengaluru', // invented
+      employmentType: 'Full-time', // inferred
+      experience: '3+ years',
+      salary: '₹12,00,000 - ₹15,00,000 per year',
+      internshipDuration: '6 months', // invented
+      skills: ['TypeScript', 'Node.js', 'Java', 'Kubernetes'], // the last two are not stated
+      closingDate: '2027-01-15', // invented
+    };
+    const ai = createGeminiExtractor({ transport: { generate: () => Promise.resolve(JSON.stringify(answer)) }, models: ['m'] });
+    const id = await newTask();
+
+    await processExtractionTask(id, { ...r.deps, aiFor: () => Promise.resolve(ai) });
+
+    expect(await stored(id)).toMatchObject({
+      status: 'COMPLETED',
+      extractedData: {
+        title: 'Backend Engineer',
+        company: 'Acme Corp',
+        experience: '3+ years',
+        salary: '₹12,00,000 - ₹15,00,000 per year',
+        skills: ['TypeScript', 'Node.js'],
+        location: null,
+        employmentType: null,
+        internshipDuration: null,
+        closingDate: null,
+        usedAi: true,
+      },
+    });
   });
 
   it('completes from page data when the owner has no working key', async () => {
@@ -708,5 +758,78 @@ describe('announcing changes', () => {
     expect((await stored(id)).status).toBe('COMPLETED');
     expect(r.events).toContainEqual({ taskId: id, stage: 'NOTIFY', outcome: 'failed' });
     expect(JSON.stringify(r.events)).not.toContain('secret');
+  });
+});
+
+describe('lnkd.in short links', () => {
+  const SHORT = 'https://lnkd.in/p/abc';
+  const POST = 'https://www.linkedin.com/posts/acme_hiring-1';
+  const postPage: FetchedPage = {
+    html: html('<p data-test-id="main-feed-activity-card__commentary">We are hiring a Backend Engineer.</p>'),
+    finalUrl: POST,
+    status: 200,
+  };
+
+  function shortLinkRig(destination: string | null, primary: Parameters<typeof rig>[0] = {}, second: Parameters<typeof rig>[0] = {}) {
+    const r = rig(primary);
+    const other = rig(second);
+    const resolveShortLink = vi.fn(() => Promise.resolve(destination));
+    const deps: ProcessorDeps = { ...r.deps, resolveShortLink, fallback: { fetcher: other.deps.fetcher, linkedIn: true } };
+    return { r, deps, resolveShortLink, fallbackFetched: other.fetched };
+  }
+
+  it('reads the LinkedIn post it leads to, without tracking parameters', async () => {
+    const id = await newTask(SHORT);
+    const { r, deps, fallbackFetched } = shortLinkRig(`${POST}/?rcm=person`, {}, { page: postPage });
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({
+      status: 'COMPLETED',
+      sourceUrl: SHORT,
+      finalUrl: POST,
+      extractedData: { description: 'We are hiring a Backend Engineer.' },
+    });
+    expect(fallbackFetched).toEqual([POST]);
+    expect(r.fetched).toEqual([]);
+  });
+
+  it('reads another site the normal way: robots.txt, Playwright, then the fallback', async () => {
+    const id = await newTask(SHORT);
+    const { r, deps, fallbackFetched } = shortLinkRig(URL_OK, { fetchError: new PageFetchError('PAGE_TIMEOUT') });
+
+    await processExtractionTask(id, deps);
+
+    expect((await stored(id)).status).toBe('COMPLETED');
+    expect(r.robotsCalls[0]).toBe(URL_OK);
+    expect(r.fetched).toEqual([URL_OK]);
+    expect(fallbackFetched).toEqual([URL_OK]);
+  });
+
+  it.each([
+    ['a private address', 'http://169.254.169.254/latest', 'URL_BLOCKED'],
+    ['an unsafe scheme', 'file:///etc/passwd', 'URL_BLOCKED'],
+    ['another LinkedIn page', 'https://www.linkedin.com/in/jane', 'SITE_RESTRICTED'],
+    ['another short link', 'https://lnkd.in/other', 'SITE_RESTRICTED'],
+    ['a domain the operator blocked', 'https://blocked.example/1', 'SITE_RESTRICTED'],
+    ['nowhere', null, 'NAVIGATION_FAILED'],
+  ])('opens nothing when it leads to %s', async (_name, destination, code) => {
+    const id = await newTask(SHORT);
+    const { r, deps, fallbackFetched } = shortLinkRig(destination);
+
+    await processExtractionTask(id, { ...deps, extraRestrictedDomains: ['blocked.example'] });
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
+    expect([...r.fetched, ...fallbackFetched]).toEqual([]);
+  });
+
+  it('stays restricted, and is not looked up, while LinkedIn is off', async () => {
+    const id = await newTask(SHORT);
+    const { deps, resolveShortLink } = shortLinkRig(POST);
+
+    await processExtractionTask(id, { ...deps, fallback: null });
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
+    expect(resolveShortLink).not.toHaveBeenCalled();
   });
 });

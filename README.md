@@ -87,7 +87,7 @@ A shared job and a person's application to it are stored separately, so one user
 
    **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
 8. **Read the page.** The worker reads the JSON-LD, metadata and text. LinkedIn pages have their own small reader.
-9. **Fill the gaps (optional).** Only if needed and only if the user has saved their own Gemini key, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
+9. **Fill the gaps (optional).** If the page leaves any field empty and the user has saved their own Gemini key, Gemini looks for it in the text, for example the experience asked for in the description. It never replaces what the page said, and a value the text does not state is dropped.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
 11. **Push.** The API reads the changed task and pushes it to the client over `GET /api/extractions/:id/events` (Server-Sent Events) until it is `COMPLETED` or `FAILED`. If the stream is unavailable, the client polls `GET /api/extractions/:id`.
 12. **Review and confirm.** The user edits the draft and chooses who can see the job. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.

@@ -5,6 +5,7 @@ import {
   MAX_CALLS,
   createGeminiExtractor,
   groundOutput,
+  hasAiGaps,
   mergeAiFields,
   type AiOutput,
   type GeminiEvent,
@@ -119,6 +120,34 @@ describe('grounding and merging', () => {
       usedAi: true,
       aiModel: 'primary-model',
     });
+  });
+
+  it('never replaces a field that already has a value, whatever the model says', () => {
+    const page = {
+      ...EMPTY_EXTRACTED_DATA,
+      title: 'T', company: 'C', location: 'L', employmentType: 'E', experience: 'X', salary: 'S', internshipDuration: 'D',
+      skills: ['Go'], closingDate: '2026-01-01',
+    };
+    const other: AiOutput = { ...GOOD, experience: '5 years', salary: '$1', internshipDuration: '6 months' };
+
+    expect(mergeAiFields(page, other, 'primary-model')).toEqual(page);
+    expect(hasAiGaps(page)).toBe(false);
+  });
+
+  it.each(['title', 'company', 'location', 'employmentType', 'experience', 'salary', 'internshipDuration', 'closingDate'] as const)(
+    'sees a gap when only %s is missing',
+    (field) => {
+      const full = { title: 'T', company: 'C', location: 'L', employmentType: 'E', experience: 'X', salary: 'S', internshipDuration: 'D' };
+      const page = { ...EMPTY_EXTRACTED_DATA, ...full, skills: ['Go'], closingDate: '2026-01-01', [field]: null };
+
+      expect(hasAiGaps(page)).toBe(true);
+      expect(hasAiGaps({ ...page, [field]: '2026-01-01', skills: [] })).toBe(true);
+    },
+  );
+
+  it('drops a closing date when the page only mentions its year', () => {
+    expect(groundOutput({ ...GOOD, closingDate: '2027-04-01' }, PAGE).closingDate).toBeNull();
+    expect(groundOutput(GOOD, PAGE).closingDate).toBe('2027-03-31');
   });
 
   it('keeps usedAi false when the model added nothing', () => {

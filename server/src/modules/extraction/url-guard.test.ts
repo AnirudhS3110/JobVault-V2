@@ -259,7 +259,10 @@ describe('checkUrl: LinkedIn pages when allowed', () => {
     'https://www.linkedin.com/jobs/view/',
     'https://www.linkedin.com/jobs/view/1/apply',
     'https://www.linkedin.com/jobs/search/?currentJobId=abc',
-    'https://lnkd.in/abc123',
+    'http://lnkd.in/abc123',
+    'https://lnkd.in/',
+    'https://lnkd.in/a/b/c',
+    'https://www.lnkd.in/abc123',
   ])('still refuses %s', (url) => {
     expect(allow(url)).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
   });
@@ -267,6 +270,18 @@ describe('checkUrl: LinkedIn pages when allowed', () => {
   it('refuses credentials, and does not treat a look-alike host as LinkedIn', () => {
     expect(allow('https://user:pw@www.linkedin.com/jobs/view/1')).toEqual({ ok: false, reason: 'HAS_CREDENTIALS' });
     expect(allow('https://www.linkedin.com.evil.example/jobs/view/1')).not.toHaveProperty('site');
+  });
+
+  it('accepts lnkd.in links, marked as short links', () => {
+    for (const [url, canonical] of [
+      ['https://lnkd.in/e_Att-1z?trk=x#y', 'https://lnkd.in/e_Att-1z'],
+      ['https://lnkd.in/p/dmiSm6ns', 'https://lnkd.in/p/dmiSm6ns'],
+    ] as const) {
+      const result = allow(url);
+      expect(result).toMatchObject({ ok: true, site: 'linkedin-short' });
+      expect(result.ok && result.url.href).toBe(canonical);
+    }
+    expect(allow('https://lnkd.in/abc', ['lnkd.in'])).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
   });
 
   it('gives way to a domain the operator blocked', () => {

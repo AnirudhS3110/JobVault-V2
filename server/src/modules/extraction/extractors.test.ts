@@ -203,3 +203,27 @@ describe('looksLikeAccessBarrier', () => {
     expect(looksLikeAccessBarrier(html, true)).toBe(false);
   });
 });
+
+describe('page text for the language model', () => {
+  const jsonLd = (description: string) =>
+    `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', title: 'Engineer', description })}</script>`;
+
+  it('includes a description that only the JSON-LD has', () => {
+    const { pageText } = extractFromHtml(page(jsonLd('<p>Needs 3+ years of Go.</p>'), '<main><h1>Engineer</h1></main>'));
+
+    expect(pageText).toContain('Needs 3+ years of Go.');
+    expect(pageText).toContain('Engineer');
+  });
+
+  it('does not repeat a description the page already shows', () => {
+    const { pageText } = extractFromHtml(page(jsonLd('<p>Needs 3+ years of Go.</p>'), '<main><p>Needs 3+ years of Go.</p></main>'));
+
+    expect(pageText.split('3+ years')).toHaveLength(2);
+  });
+
+  it('keeps the cap', () => {
+    const { pageText } = extractFromHtml(page(jsonLd('word '.repeat(6000)), '<main><p>Visible</p></main>'));
+
+    expect(pageText.length).toBeLessThanOrEqual(MAX_PAGE_TEXT_CHARS);
+  });
+});

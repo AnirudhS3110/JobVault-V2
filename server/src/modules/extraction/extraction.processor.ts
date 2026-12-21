@@ -8,7 +8,8 @@ import {
 import { extractedJobDataSchema, hasUsefulContent, type ExtractedJobData } from './extraction.data.js';
 import { extractFromHtml, looksLikeAccessBarrier } from './extractors.js';
 import { extractFromLinkedIn } from './linkedin-extractor.js';
-import { mergeAiFields, type GeminiExtractor } from './gemini.client.js';
+import type { ShortLinkResolver } from './linkedin-short-link.js';
+import { hasAiGaps, mergeAiFields, type GeminiExtractor } from './gemini.client.js';
 import type { RobotsDecision } from './robots.service.js';
 import { checkUrl, type UrlCheck } from './url-guard.js';
 
@@ -59,9 +60,11 @@ export interface ProcessorDeps {
    * and post pages, which only the fallback opens.
    */
   fallback?: { fetcher: PageFetcher; linkedIn: boolean } | null;
+  /** Finds where a lnkd.in link leads. Absent: those links stay restricted. */
+  resolveShortLink?: ShortLinkResolver;
   /**
-   * The AI help the task's owner has unlocked with their own key, or null. Asked only when the page
-   * leaves a gap. Must not throw. Null here when AI is not configured at all.
+   * The AI help the task's owner has unlocked with their own key, or null. Asked whenever the
+   * page leaves a field empty, and only ever fills empty fields. Must not throw. Null here when AI is not configured at all.
    */
   aiFor: ((userId: string) => Promise<GeminiExtractor | null>) | null;
   extraRestrictedDomains: readonly string[];
@@ -91,7 +94,6 @@ class TaskFailure extends Error {
   }
 }
 
-const AI_NEEDED_FIELDS = ['title', 'company'] as const;
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
 /** Failures to read a page. A refused URL is never among them, so it is never tried again. */
 const FALLBACK_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
@@ -183,9 +185,35 @@ export async function processExtractionTask(
       allowedPorts: deps.allowedPorts,
       allowLinkedIn,
     });
-  const submitted = checkTarget(sourceUrl, fallback?.linkedIn ?? false);
-  const isLinkedIn = submitted.ok && submitted.site === 'linkedin';
-  // Only a task submitted for LinkedIn may end up there; a redirect from elsewhere may not.
+
+  /** The page to read: the submitted URL, or for a lnkd.in link the place it leads to. */
+  async function findTarget(): Promise<UrlCheck> {
+    const submitted = checkTarget(sourceUrl, fallback?.linkedIn ?? false);
+    if (!submitted.ok || submitted.site !== 'linkedin-short') {
+      return submitted;
+    }
+    if (!deps.resolveShortLink) {
+      return { ok: false, reason: 'SITE_RESTRICTED' };
+    }
+    const destination = await deps.resolveShortLink(submitted.url.href);
+    if (!destination) {
+      throw new TaskFailure('NAVIGATION_FAILED');
+    }
+    const target = checkTarget(destination, true);
+    // One short link must not lead to another.
+    return target.ok && target.site === 'linkedin-short' ? { ok: false, reason: 'SITE_RESTRICTED' } : target;
+  }
+
+  let target: UrlCheck;
+  try {
+    target = await findTarget();
+  } catch (error) {
+    await handleFailure(error, options, fail);
+    return;
+  }
+  const pageUrl = target.ok ? target.url.href : sourceUrl;
+  const isLinkedIn = target.ok && target.site === 'linkedin';
+  // Only a task whose target is LinkedIn may end up there; a redirect from elsewhere may not.
   const guard = (url: string): UrlCheck => checkTarget(url, isLinkedIn);
 
   /** Whether the latest refusal came from robots.txt, which stops Playwright but not the fallback. */
@@ -209,7 +237,7 @@ export async function processExtractionTask(
   /** Opens the page with one fetcher and reads the draft. Throws when there is none. */
   async function readPage(name: FetcherName, fetcher: PageFetcher, allow: Authorize): Promise<Draft> {
     await stage('OPENING_PAGE', undefined, name);
-    const page = await fetcher.fetch(sourceUrl, allow);
+    const page = await fetcher.fetch(pageUrl, allow);
 
     // The page may have redirected somewhere that is not allowed; check where it ended up.
     const landed = await allow(page.finalUrl);
@@ -231,8 +259,7 @@ export async function processExtractionTask(
 
     await stage('NORMALIZING');
     let data: ExtractedJobData = extraction.data;
-    const needsAi = AI_NEEDED_FIELDS.some((field) => data[field] === null);
-    if (deps.aiFor && needsAi && extraction.pageText !== '') {
+    if (deps.aiFor && hasAiGaps(data) && extraction.pageText !== '') {
       const ai = await deps.aiFor(ownerId);
       const answer = await ai?.extract(extraction.pageText);
       if (answer) {
@@ -270,11 +297,11 @@ export async function processExtractionTask(
   }
 
   try {
-    const refusal = guardFailureCode(submitted) ?? (isLinkedIn ? null : await authorize(sourceUrl));
+    const refusal = guardFailureCode(target) ?? (isLinkedIn ? null : await authorize(pageUrl));
     if (refusal && !(fallback && refusedByRobots)) {
       throw new TaskFailure(refusal);
     }
-    await stage('URL_VALIDATED', new URL(sourceUrl).hostname);
+    await stage('URL_VALIDATED', new URL(pageUrl).hostname);
 
     let draft = isLinkedIn || refusal ? null : await readWithPlaywright();
     if (!draft) {

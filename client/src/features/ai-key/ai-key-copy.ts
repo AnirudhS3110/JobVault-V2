@@ -4,7 +4,7 @@ export const AI_STUDIO_URL = 'https://aistudio.google.com/apikey'
 
 export const OFFER_TITLE = 'Fill in missing details with AI'
 export const OFFER_BODY =
-  "Some postings don't state the title or company clearly. Add your own Gemini API key and Google's AI will look for them. Reading links works without it."
+  "Details such as experience, skills and salary are often buried in the text of a posting. Add your own Gemini API key and Google's AI will look for them. Reading links works without it."
 export const REJECTED_TITLE = 'Google refused your Gemini API key'
 export const REJECTED_BODY = 'It may have been deleted or restricted, so AI help is off. Reading links still works. Add a new key to turn AI help back on.'
 
@@ -24,7 +24,7 @@ export const READ_AGAIN = 'Read again with AI'
 export const SECTION_TITLE = 'AI help'
 export const SECTION_LOAD_FAILED = "Couldn't load your AI settings"
 export const TRY_AGAIN = 'Try again'
-export const KEY_WORKING = 'AI fills in a title or company that a page does not state clearly.'
+export const KEY_WORKING = "AI looks for details a page doesn't list separately, such as experience, skills and salary. The text of almost every posting you read is sent to Google."
 export const savedOn = (date: string) => `Saved ${date}`
 export const REPLACE_KEY = 'Replace key'
 export const CANCEL_REPLACE = 'Keep the current key'

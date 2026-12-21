@@ -35,6 +35,7 @@ export default defineConfig([
       'src/modules/extraction/page-fetcher*.ts',
       'src/modules/extraction/crawl4ai-fetcher.ts',
       'src/modules/extraction/linkedin-extractor.ts',
+      'src/modules/extraction/linkedin-short-link.ts',
     ],
     ignores: ['**/*.test.ts'],
     rules: {

@@ -43,6 +43,8 @@ export interface GuardedResponse {
   body: string;
   /** The URL that finally answered, after redirects. */
   finalUrl: string;
+  /** Where a redirect points; set only with `followRedirects: false`. Not checked in any way. */
+  redirectTo?: string;
 }
 
 export interface GuardedGetOptions {
@@ -52,6 +54,8 @@ export interface GuardedGetOptions {
   maxBytes?: number;
   /** Redirects followed. Default 3. */
   maxRedirects?: number;
+  /** Set to false to report a redirect in `redirectTo` instead of following it. */
+  followRedirects?: boolean;
   /** URL rules applied to the first URL and to every redirect target. */
   url?: UrlGuardOptions;
   /** DNS resolver and address policy. Defaults to the system resolver and "public addresses". */
@@ -149,6 +153,10 @@ export async function guardedGet(rawUrl: string, options: GuardedGetOptions = {}
 
       if (REDIRECT_STATUSES.has(status) && location) {
         response.resume();
+        if (options.followRedirects === false) {
+          const redirectTo = new URL(location, check.url).href;
+          return { status, contentType: null, body: '', finalUrl: check.url.href, redirectTo };
+        }
         if (hop >= maxRedirects) {
           throw new GuardedFetchError('TOO_MANY_REDIRECTS', 'Too many redirects');
         }

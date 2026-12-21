@@ -8,6 +8,7 @@ import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js
 import { createExtractionPublisher } from '../modules/extraction/extraction.events.js';
 import { createGeminiExtractor } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/extraction/gemini.transport.js';
+import { createShortLinkResolver } from '../modules/extraction/linkedin-short-link.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
 import { createRobotsChecker } from '../modules/extraction/robots.service.js';
 import { redactSecrets } from '../utils/redact.js';
@@ -72,6 +73,7 @@ async function main(): Promise<void> {
   const deps: ProcessorDeps = {
     fetcher,
     notify: (taskId) => publisher.publish(taskId),
+    resolveShortLink: createShortLinkResolver(),
     fallback: config.crawl4ai
       ? {
           fetcher: createCrawl4aiFetcher({

@@ -5,7 +5,10 @@ import { EMPTY_EXTRACTED_DATA, type ExtractedJobData } from './extraction.data.j
 /** What the extractors found, plus the cleaned page text a language model may be shown. */
 export interface ExtractionResult {
   data: ExtractedJobData;
-  /** Visible page text, whitespace-collapsed and capped. Never contains markup. */
+  /**
+   * Visible page text, whitespace-collapsed and capped, after the JSON-LD description when the
+   * page does not show it. Never contains markup.
+   */
   pageText: string;
   /** True when the page carried schema.org `JobPosting` data. */
   hasJobPosting: boolean;
@@ -250,6 +253,15 @@ function pickTitle($: CheerioAPI): string | null {
   );
 }
 
+/** The text a language model reads: some sites give the full description only in their JSON-LD. */
+function withDescription(description: string | null | undefined, visible: string): string {
+  const flat = (text: string): string => text.replace(/\s+/g, ' ').trim();
+  if (!description || flat(visible).includes(flat(description))) {
+    return visible;
+  }
+  return `${description}\n\n${visible}`.trim().slice(0, MAX_PAGE_TEXT_CHARS);
+}
+
 /**
  * Reads job details out of a page's HTML. Precedence: schema.org JobPosting, then page metadata
  * and visible text. A value the page does not state is null; nothing is guessed.
@@ -259,12 +271,12 @@ export function extractFromHtml(html: string): ExtractionResult {
   const posting = findJobPosting($);
   const structured = posting ? fromJobPosting(posting) : {};
 
-  const pageText = visibleText($).slice(0, MAX_PAGE_TEXT_CHARS);
+  const visible = visibleText($).slice(0, MAX_PAGE_TEXT_CHARS);
   const metaDescription = clean(
     metaContent($, 'meta[property="og:description"]') ?? metaContent($, 'meta[name="description"]'),
     20000,
   );
-  const domDescription = pageText.length >= MIN_DESCRIPTION_CHARS ? pageText.slice(0, 20000) : metaDescription;
+  const domDescription = visible.length >= MIN_DESCRIPTION_CHARS ? visible.slice(0, 20000) : metaDescription;
 
   const data: ExtractedJobData = {
     ...EMPTY_EXTRACTED_DATA,
@@ -278,7 +290,7 @@ export function extractFromHtml(html: string): ExtractionResult {
     skills: structured.skills ?? [],
     closingDate: structured.closingDate ?? null,
   };
-  return { data, pageText, hasJobPosting: posting !== null };
+  return { data, pageText: withDescription(structured.description, visible), hasJobPosting: posting !== null };
 }
 
 // --- access barriers -----------------------------------------------------------------------

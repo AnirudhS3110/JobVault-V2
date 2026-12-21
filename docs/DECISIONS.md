@@ -1034,7 +1034,7 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 
 ### Y4. LinkedIn pages
 - **Source:** User (LinkedIn jobs and posts); details Assistant.
-- **Detail:** accepted URLs are listed in `docs/ARCHITECTURE.md`. Country hosts such as `in.linkedin.com` are accepted because LinkedIn sends visitors there. `lnkd.in` stays restricted.
+- **Detail:** accepted URLs are listed in `docs/ARCHITECTURE.md`. Country hosts such as `in.linkedin.com` are accepted because LinkedIn sends visitors there. `lnkd.in` was restricted at first; see Y7.
 - `linkedin-extractor.ts` exists because real pages broke the general parser: they have no JobPosting data, and their embedded sign-in form and reCAPTCHA field made every readable page look like a login wall. It depends on LinkedIn's class names, so a redesign will show up as `ACCESS_RESTRICTED`.
 - A post gives a description only. Its title and company come from Gemini if configured, otherwise the user fills them in; the author is not assumed to be the employer.
 
@@ -1046,6 +1046,11 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 
 ### Y6. The token
 - **Source:** Assistant. `CRAWL4AI_API_TOKEN` needs at least 32 characters and lives only in `server/.env`; a short one or the placeholder stops the worker from starting.
+
+### Y7. `lnkd.in` short links are looked up (2026-12-21)
+- **Source:** User (wants the fallback to cover every link Playwright cannot read; LinkedIn's Share button produces these links); details Assistant. Changes J1 and Y4. Only with `LINKEDIN_EXTRACTION_ENABLED`.
+- **Detail:** the worker asks `lnkd.in` once, as `JobVaultBot/1.0` and through the pinned lookup, and does not follow the answer. The destination is the redirect target or, for another site, the link on LinkedIn's "you are leaving LinkedIn" page. It then goes through the same checks as a submitted URL (scheme, public address, restricted domains, robots.txt), so a short link cannot reach anything a full link cannot. A second short link, or a LinkedIn page that is not a job or post, is `SITE_RESTRICTED`; no destination is `NAVIGATION_FAILED`.
+- The task keeps the short link as `sourceUrl`; `finalUrl` is the page that was read. Submitting both the short and the full link is therefore not recognised as the same job.
 
 ## Z. Pushed extraction progress (2026-12-21)
 
@@ -1076,7 +1081,7 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 
 ### AA2. A key unlocks AI help, not link reading
 - **Source:** User (chosen over locking all link reading).
-- **Reason:** Gemini is asked only when a page does not state the title or company, so most links never need it.
+- **Reason:** reading a link works without AI; a key only fills in more of the form. (Originally: Gemini was asked only when the title or company was missing. Changed by AA6.)
 
 ### AA3. Stored encrypted until the user removes it
 - **Source:** User (chosen over keeping it only until sign-out); mechanics Assistant (approved plan).
@@ -1091,6 +1096,16 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 ### AA5. Offering it
 - **Source:** Assistant (approved plan).
 - **Detail:** on Add job, in Profile, and on a draft whose title or company is missing. After saving a key there, the link can be read again as a new task, which counts towards the daily limit.
+
+### AA6. AI is asked whenever a field is empty (2026-12-21)
+- **Source:** User. Experience, skills and salary are often stated only inside the description, so asking only about a missing title or company left them empty.
+- **Detail:** with a key saved, Gemini is asked when any field it could fill is empty (`hasAiGaps`), which is nearly every posting. Its text includes the JSON-LD description when the page does not show it.
+- **Priority is unchanged:** it fills empty fields only. A value read from the page is never replaced, and the description is never written by AI.
+- **Nothing is inferred (User).** A value is kept only if the text explicitly states it, otherwise it stays `null` (`gemini.grounding.ts`). This replaced a plain substring check that accepted "Java" for "JavaScript" and a closing date whose year alone appeared. Now: whole words and whole numbers only, not the end of a range or decimal, and a closing date needs its day, month and year, in a form that can be read only one way.
+- **NFKC is for comparison only (User)** and limited to styled characters that stand for exactly one plain one (𝐅 for F). Full NFKC would turn "₹50¹" into "₹501" and confirm a value the text does not state.
+- **Known limits:** the check proves that the words are in the text, not that they mean what the field says; the user's review covers that. A correct value can be dropped when the text words it differently.
+- **Costs:** usually one Gemini call per link on the user's own key, more when a model fails or a second reader is tried; a few more seconds per link; and the text of nearly every posting goes to Google, which the key settings now say. Links are limited to 20 per user in a rolling 24 hours by default (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`, 1 to 200). The limit is not atomic (J10), so treat it as a default, not a guarantee.
+- The offer to add a key still appears on a draft only when the title or company is missing.
 
 ## AB. Communities (V2, 2026-12-21)
 

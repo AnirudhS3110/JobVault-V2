@@ -10,7 +10,7 @@ import { isPublicIpAddress } from './ip-address.js';
 /**
  * Sites we do not extract from automatically (V1 decision J1). `EXTRACTION_BLOCKED_DOMAINS` can
  * only add to the list. The one exception is `allowLinkedIn` (decision Y), which admits LinkedIn
- * job and post pages. `lnkd.in` is LinkedIn's short-link domain and always stays restricted.
+ * job and post pages, and links on `lnkd.in`, LinkedIn's short-link domain.
  */
 export const BUILT_IN_RESTRICTED_DOMAINS = ['linkedin.com', 'lnkd.in'] as const;
 
@@ -26,8 +26,11 @@ export type UrlRejectionReason =
   | 'SITE_RESTRICTED';
 
 export type UrlCheck =
-  /** `site` is set only for an admitted LinkedIn page, whose `url` is then the canonical one. */
-  | { ok: true; url: URL; hostname: string; site?: 'linkedin' }
+  /**
+   * `site` is set only for an admitted LinkedIn page or short link, whose `url` is then the
+   * canonical one. A short link says nothing about where it leads: that has to be checked too.
+   */
+  | { ok: true; url: URL; hostname: string; site?: 'linkedin' | 'linkedin-short' }
   | { ok: false; reason: UrlRejectionReason };
 
 export interface UrlGuardOptions {
@@ -35,7 +38,7 @@ export interface UrlGuardOptions {
   extraRestrictedDomains?: readonly string[];
   /** Ports that may be contacted. Defaults to 80 and 443; tests that use a local server widen it. */
   allowedPorts?: ReadonlySet<string>;
-  /** Admit LinkedIn job and post pages. Only the Crawl4AI fallback may open them. */
+  /** Admit LinkedIn job and post pages, and lnkd.in links. Only the Crawl4AI fallback may open them. */
   allowLinkedIn?: boolean;
 }
 
@@ -83,6 +86,18 @@ export function classifyLinkedInUrl(url: URL): URL | null {
   return activityId ? new URL(`https://www.linkedin.com/feed/update/urn:li:activity:${activityId}`) : null;
 }
 
+const SHORT_LINK_PATH = /^\/(?:p\/)?[\w-]+\/?$/;
+
+/** The lnkd.in link without its query, or null for anything else. */
+function classifyShortLink(url: URL, allowedPorts: ReadonlySet<string>): URL | null {
+  const isShortLink =
+    url.protocol === 'https:' &&
+    (url.port === '' || allowedPorts.has(url.port)) &&
+    normalizeHostname(url.hostname) === 'lnkd.in' &&
+    SHORT_LINK_PATH.test(url.pathname);
+  return isShortLink ? new URL(url.pathname, url.origin) : null;
+}
+
 /** Names that can only refer to this machine or a private network. */
 function isBlockedHostname(host: string): boolean {
   return (
@@ -119,11 +134,16 @@ export function checkUrl(rawUrl: string, options: UrlGuardOptions = {}): UrlChec
   if (hostname === '') {
     return { ok: false, reason: 'INVALID_URL' };
   }
+  const allowedPorts = options.allowedPorts ?? DEFAULT_ALLOWED_PORTS;
   // A domain the operator blocked stays blocked, LinkedIn included.
   if (options.allowLinkedIn && !isWithinDomain(hostname, options.extraRestrictedDomains ?? [])) {
     const linkedInUrl = classifyLinkedInUrl(url);
     if (linkedInUrl) {
       return { ok: true, url: linkedInUrl, hostname: linkedInUrl.hostname, site: 'linkedin' };
+    }
+    const shortLink = classifyShortLink(url, allowedPorts);
+    if (shortLink) {
+      return { ok: true, url: shortLink, hostname, site: 'linkedin-short' };
     }
   }
   if (isRestrictedDomain(hostname, options.extraRestrictedDomains)) {
@@ -131,7 +151,6 @@ export function checkUrl(rawUrl: string, options: UrlGuardOptions = {}): UrlChec
   }
 
   // An empty port means the scheme's default (80 or 443), which is allowed.
-  const allowedPorts = options.allowedPorts ?? DEFAULT_ALLOWED_PORTS;
   if (url.port !== '' && !allowedPorts.has(url.port)) {
     return { ok: false, reason: 'PORT_NOT_ALLOWED' };
   }
