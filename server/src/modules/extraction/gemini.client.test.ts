@@ -216,6 +216,25 @@ describe('checkAnswer', () => {
     expect(check({ ...marks, descriptionStart: 5 }).description).toBeNull();
   });
 
+  it('keeps description marks of at most 200 characters and drops longer ones', () => {
+    const atLimit = 'x'.repeat(200);
+    const tooLong = 'x'.repeat(201);
+
+    const kept = check({ descriptionStart: ` ${atLimit} `, descriptionEnd: 'Node.js, MongoDB.' });
+    expect(kept.description).toEqual({ start: atLimit, end: 'Node.js, MongoDB.' });
+    expect(kept.dropped).toEqual([]);
+
+    const dropped = check({ descriptionStart: tooLong, descriptionEnd: 'Node.js, MongoDB.' });
+    expect(dropped.description).toBeNull();
+    expect(dropped.dropped).toContain('description');
+    expect(dropped.fields).toMatchObject({
+      title: 'Backend Engineer',
+      company: 'Acme Corp',
+      skills: ['Node.js', 'MongoDB'],
+      closingDate: '2027-03-31',
+    });
+  });
+
   it.each(['ONE_JOB', 'JOB_LIST', 'NO_JOB'])('passes the page kind %s on', (pageKind) => {
     expect(check({ pageKind }).pageKind).toBe(pageKind);
   });

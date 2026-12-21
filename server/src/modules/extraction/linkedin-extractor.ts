@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { buildContent, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
+import { buildContent, MAX_HTML_CHARS, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
 import type { SiteJobData } from './job-data.js';
 import { clean, htmlToText } from './page-text.js';
 
@@ -18,7 +18,7 @@ const POST_TEXT = '[data-test-id="main-feed-activity-card__commentary"]';
 
 /** Returns null when the page shows neither a job nor a post, which means LinkedIn withheld it. */
 export function extractFromLinkedIn(html: string): PageExtraction | null {
-  const $ = cheerio.load(html);
+  const $ = cheerio.load(html.slice(0, MAX_HTML_CHARS));
   const text = (selector: string, maxLength: number): string | null => clean($(selector).first().text(), maxLength);
   const block = (selector: string): string | null =>
     htmlToText($(selector).first().html() ?? '').slice(0, MAX_PAGE_TEXT_CHARS) || null;

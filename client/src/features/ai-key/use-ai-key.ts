@@ -50,6 +50,6 @@ export function useMarkAiKeyRequired() {
   const queryClient = useQueryClient()
   return async () => {
     await queryClient.cancelQueries({ queryKey: aiKeyKeys.all })
-    queryClient.setQueryData<AiKeyState>(aiKeyKeys.all, (state) => state && { ...state, key: null })
+    queryClient.setQueryData<AiKeyState>(aiKeyKeys.all, (state) => (state ? { ...state, key: null } : { available: true, key: null }))
   }
 }

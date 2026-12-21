@@ -575,6 +575,7 @@ describe('Crawl4AI fallback', () => {
     status: 200,
   };
   const emptyPage = html('<div id="root"></div>').replace('<title>Careers</title>', '');
+  const deeplyNested = html(`${'<div>'.repeat(20_000)}We build tools${'</div>'.repeat(20_000)}`);
 
   /** A rig whose fallback is a second, separate rig's fetcher. */
   function withFallback(
@@ -639,6 +640,7 @@ describe('Crawl4AI fallback', () => {
     ['AI_UNAVAILABLE', { aiResult: { ok: false, reason: 'FAILED' } }],
     ['AI_KEY_REJECTED', { aiResult: { ok: false, reason: 'AUTH' } }],
     ['AI_KEY_MISSING', { withoutKey: true }],
+    ['UNSUPPORTED_CONTENT', { page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } }],
   ])('is never used for %s: the page itself was not the problem', async (code, primary) => {
     const id = await newTask();
     const { deps, fallbackFetched } = withFallback({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, ...primary });
@@ -647,7 +649,16 @@ describe('Crawl4AI fallback', () => {
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
     expect(fallbackFetched).toEqual([]);
-  });
+  }, 20_000);
+
+  it('does not retry a page nested too deeply to read', async () => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback({ page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } });
+
+    await expect(processExtractionTask(id, deps, { attempt: 1, maxAttempts: 2 })).resolves.toBeUndefined();
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'UNSUPPORTED_CONTENT' });
+    expect(fallbackFetched).toEqual([]);
+  }, 20_000);
 
   it('ends with the second failure when both readers fail', async () => {
     const id = await newTask();

@@ -156,6 +156,24 @@ describe('Add job: a link refused for want of a key (409)', () => {
     await waitUntil(() => expect(fake.submitted).toEqual([PAGE_URL]))
   })
 
+  it('shows the key card when the key state could not be loaded and the link is refused, then restores the link after saving', async () => {
+    const user = startClock()
+    const keys = fakeAiKeyServer(null)
+    const failedGet = http.get('*/api/ai-key', () => HttpResponse.json({ success: false, error: { code: 'X', message: 'x' } }, { status: 400 }))
+    const { fake } = openAddJob('/jobs/new', {}, undefined, [failedGet, ...keys.handlers])
+    await screen.findByLabelText(LINK_LABEL, undefined, LOAD_WAIT)
+    server.use(http.post('*/api/extractions', () => errorEnvelope(409, 'AI_KEY_REQUIRED', failureMessages.AI_KEY_REQUIRED ?? ''), { once: true }))
+    await submitLink(user, PAGE_URL)
+
+    expect(await screen.findByRole('heading', { name: 'Add your Gemini key to read job links' }, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByLabelText(LINK_LABEL)).not.toBeInTheDocument()
+    expect(fake.submitted).toEqual([])
+
+    await saveKey(user)
+    expect(await screen.findByLabelText(LINK_LABEL, undefined, LOAD_WAIT)).toHaveValue(PAGE_URL)
+    expect(keys.saved).toEqual([KEY])
+  })
+
   it('keeps a link that was typed but not yet submitted when the key goes away', async () => {
     const user = startClock()
     const { queryClient } = openAddJob()

@@ -14,7 +14,7 @@ export interface PageExtraction {
 }
 
 export const MAX_PAGE_TEXT_CHARS = 20_000;
-const MAX_HTML_CHARS = 2_000_000;
+export const MAX_HTML_CHARS = 2_000_000;
 const MAX_HEADINGS = 10;
 
 // --- the content -----------------------------------------------------------------------------------

@@ -68,9 +68,17 @@ export async function readJobPage(input: {
   ai: GeminiExtractor;
 }): Promise<PageReadOutcome> {
   const { html, isLinkedIn, ai } = input;
-  const page = isLinkedIn ? extractFromLinkedIn(html) : extractFromHtml(html);
-  if (!page || (!isLinkedIn && looksLikeAccessBarrier(html, page))) {
-    return { ok: false, code: 'ACCESS_RESTRICTED' };
+  let page: PageExtraction | null;
+  try {
+    page = isLinkedIn ? extractFromLinkedIn(html) : extractFromHtml(html);
+    if (!page || (!isLinkedIn && looksLikeAccessBarrier(html, page))) {
+      return { ok: false, code: 'ACCESS_RESTRICTED' };
+    }
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return { ok: false, code: 'UNSUPPORTED_CONTENT' };
+    }
+    throw error;
   }
   if (page.content === '') {
     return { ok: false, code: 'NOTHING_EXTRACTED' };

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { extractedJobDataSchema } from './extraction.data.js';
 import type { PageExtraction } from './extractors.js';
-import type { GeminiExtractor, JobReading, JobReadResult } from './gemini.client.js';
+import { checkAnswer, type GeminiExtractor, type JobReading, type JobReadResult } from './gemini.client.js';
 import type { SiteJobData } from './job-data.js';
 import { buildDraft, readJobPage } from './read-job-page.js';
 
@@ -212,6 +212,14 @@ describe('readJobPage', () => {
     expect(extract).not.toHaveBeenCalled();
   });
 
+  it('answers UNSUPPORTED_CONTENT for a page nested too deeply to read, without asking Gemini', async () => {
+    const deep = html(`${'<div>'.repeat(20_000)}We build tools${'</div>'.repeat(20_000)}`);
+    const { ai, extract } = gemini(answer());
+
+    expect(await readJobPage({ html: deep, isLinkedIn: false, ai })).toEqual({ ok: false, code: 'UNSUPPORTED_CONTENT' });
+    expect(extract).not.toHaveBeenCalled();
+  }, 20_000);
+
   it('finds nothing when the page has one job but no value or text of it', async () => {
     expect(await read(html('', '<title>Careers</title>'), answer())).toEqual({ ok: false, code: 'NOTHING_EXTRACTED' });
   });
@@ -223,5 +231,30 @@ describe('readJobPage', () => {
       ok: true,
       data: { title: 'Backend Engineer', location: 'Pune', description: 'We are hiring a Backend Engineer in Pune.' },
     });
+  });
+
+  it('still gives the draft from the site job data when an answer has a 4,000-word mark', async () => {
+    const start = Array.from({ length: 4000 }, (_item, index) => `word${index}`).join(' ');
+    const checked = checkAnswer(
+      {
+        pageKind: 'ONE_JOB',
+        title: null,
+        company: null,
+        locations: [],
+        employmentType: null,
+        experience: null,
+        salary: null,
+        internshipDuration: null,
+        skills: [],
+        closingDate: null,
+        descriptionStart: start,
+        descriptionEnd: 'End.',
+      },
+      LONG,
+    );
+
+    const outcome = await read(withJobData, { ok: true, reading: { ...checked, model: 'the-model' } });
+
+    expect(outcome).toMatchObject({ ok: true, data: { title: 'Backend Engineer', company: 'Acme' } });
   });
 });

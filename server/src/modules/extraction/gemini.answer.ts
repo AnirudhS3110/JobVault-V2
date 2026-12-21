@@ -63,6 +63,8 @@ export const answerSchema: z.ZodType<{ pageKind: PageKind } & Partial<Record<Ans
 
 const LIMITS = extractedJobDataSchema.shape;
 const MAX_SKILLS = 30;
+// Gemini is asked for 8 words, so a longer mark is not a place on the page.
+const MAX_DESCRIPTION_MARK_CHARS = 200;
 
 /** Null, missing or empty: the model says that the page does not state it. */
 function isBlank(value: unknown): boolean {
@@ -139,7 +141,16 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     closingDate: check('closingDate', LIMITS.closingDate, answer.closingDate, isDateStated),
   };
 
-  const { descriptionStart: start, descriptionEnd: end } = answer;
-  const hasMarks = typeof start === 'string' && typeof end === 'string' && !isBlank(start) && !isBlank(end);
-  return { pageKind: answer.pageKind, fields, description: hasMarks ? { start, end } : null, dropped: [...dropped] };
+  const { descriptionStart: rawStart, descriptionEnd: rawEnd } = answer;
+  let description: { start: string; end: string } | null = null;
+  if (typeof rawStart === 'string' && typeof rawEnd === 'string' && !isBlank(rawStart) && !isBlank(rawEnd)) {
+    const start = rawStart.trim();
+    const end = rawEnd.trim();
+    if (start.length <= MAX_DESCRIPTION_MARK_CHARS && end.length <= MAX_DESCRIPTION_MARK_CHARS) {
+      description = { start, end };
+    } else {
+      dropped.add('description');
+    }
+  }
+  return { pageKind: answer.pageKind, fields, description, dropped: [...dropped] };
 }
