@@ -134,7 +134,7 @@ Fields:
 - createdAt
 - updatedAt
 
-Removing it is a hard delete.
+Removing it is a hard delete and also deletes the user's JobMatch records.
 
 ### Resume
 
@@ -167,6 +167,46 @@ Fields:
 
 Index: `(userId, createdAt)`.
 
+### MatchRun
+
+One request to score jobs for a user. Kept 24 hours, which is also how runs are counted (5 in 24 hours).
+
+Fields:
+- _id
+- userId: ObjectId -> User
+- status: QUEUED | PROCESSING | COMPLETED | FAILED
+- active: true while QUEUED or PROCESSING, otherwise absent
+- preferencesHash: string
+- preferences: object | null (a copy; removed when the run ends)
+- jobs: { jobId, contentHash, and the job's text }[] (a copy; emptied when the run ends)
+- totalJobs: number
+- scoredJobs: number
+- errorCode: string | null
+- createdAt (TTL: 24 hours)
+- updatedAt
+
+Indexes: unique `(userId)` where `active` is true, so a user has at most one unfinished run; `(userId, createdAt)`.
+
+The API creates the run and may end it (queue failure, timeout, deleted preferences). The worker reads it and writes only `status`, `active`, `scoredJobs`, `errorCode` and the removal of the copies.
+
+### JobMatch
+
+How well a user's preferences meet one job. Private to that user.
+
+Fields:
+- _id
+- userId: ObjectId -> User
+- jobId: ObjectId -> Job
+- preferencesHash: string
+- contentHash: string
+- score: number | null (0 to 100)
+- requirements: { text, importance: MUST | NICE, result: MET | PARTLY | MISSING }[]
+- scoredAt: Date
+- createdAt
+- updatedAt
+
+Index: unique `(userId, jobId)`. Written only by the worker, which also deletes matches for older preferences after a complete run; the API deletes them with the job preferences. It never makes a job visible: the API checks visibility on every read.
+
 ## 5. Relationships
 
 User -> Job:
@@ -189,6 +229,9 @@ One user can have at most one set of job preferences.
 
 User -> Resume:
 One user can have at most one stored resume.
+
+User -> MatchRun, User -> JobMatch, Job -> JobMatch:
+One user can have many runs and at most one match per job.
 
 ## 6. Important Business Rules
 

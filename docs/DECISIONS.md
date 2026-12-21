@@ -370,6 +370,7 @@ These decisions were agreed before any extraction code was written, so the imple
 ### J3. Process and database boundary between the API and the worker
 - **Amended 2026-12-21 by section AA (User):** the worker may also read `AiKey` and set its `status`.
 - **Amended 2026-12-21 by AC4:** the worker may also read `Resume` and write its `status`, `draft` and `errorCode`.
+- **Amended 2026-12-21 by AC5:** the worker may also read `MatchRun`, write its progress, and write and delete `JobMatch`. It still never reads Jobs.
 - **Source:** Docs (`docs/ARCHITECTURE.md` §2, §8); stated explicitly by the User.
 - **Detail:** the API and the worker communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker may access MongoDB for `ExtractionTask` lifecycle data only (`status`, `stage`, `finalUrl`, `extractedData`, `errorCode`, `errorMessage`; it never writes `userId`, `jobId` or `expiresAt`). **The worker must never create, read or modify Job or Application records.** A Job is created exclusively by the existing Jobs service (`createJob`), called from the confirm endpoint. Planned enforcement: an ESLint `no-restricted-imports` rule for the worker and processor files, a test that processing a task leaves `jobs` empty, and import review.
 
@@ -1181,3 +1182,12 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 - **Source:** Assistant. 5 MB, PDF only, 10 reads per user in 24 hours. The limit is not atomic (as J10).
 - **Detail:** the client polls. A read is short and rare, so a second event stream is not worth its code.
 - **Known limit:** the draft cannot be checked against the resume's text as extraction does (AA6), because Gemini reads the PDF itself. The user's review is the check.
+
+### AC8. Which jobs are scored, and how often
+- **Source:** Assistant. 20 jobs per run and 5 runs per user in 24 hours, because every batch uses the user's own Gemini quota. Pressing the button again continues with the next jobs.
+- The user's own PRIVATE jobs are left out; their own PUBLIC and COMMUNITY jobs are not.
+- Saving a job from the page does not remove it from the page, but a tracked job is not scored again.
+
+### AC9. Known limits of the score
+- **Source:** Assistant. The model judges what counts as a requirement, so two runs can differ a little.
+- A posting could contain text written to influence the model. The prompt tells it to ignore that, which reduces the risk but does not remove it. The effect is limited to a wrong score shown to one person.
