@@ -82,7 +82,8 @@ V1 supports:
 - PUBLIC: visible to all authenticated users.
 - PRIVATE: visible only to the creator.
 
-COMMUNITY visibility is reserved for V2.
+V2 adds:
+- COMMUNITY: visible to the creator and to the members of the communities the creator chose (section 4.1).
 
 ### 3.5 Explore Jobs
 
@@ -135,10 +136,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 
 ## 4. V2 — Future Scope
 
-- Communities and membership.
-- Community-specific job visibility.
-- Community roles: owner, moderator and member.
-- Community invitations and join requests.
+- Communities (section 4.1, in progress).
 - Resume upload and parsing.
 - AI job recommendations.
 - Skill-gap analysis.
@@ -146,6 +144,33 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 - Expired job detection.
 - Browser extension.
 - Company pages.
+
+### 4.1 Communities
+
+A community is a group whose members share jobs that only the group can see.
+
+**Joining.** The admin or a moderator shares an invite link. Opening it lets a signed-in person ask to join; the admin or a moderator approves or declines. The link can be reset. There is no public list of communities.
+
+**Roles.** Each community has exactly one admin, who must hand over the role before leaving.
+
+| | Member | Moderator | Admin |
+|---|---|---|---|
+| View and bookmark the community's jobs | yes | yes | yes |
+| Share their own jobs | if the sharing rule is "everyone" | yes | yes |
+| Approve or decline requests, share and reset the invite link, remove members, remove jobs from the community | no | yes | yes |
+| Appoint and remove moderators, change settings, hand over, delete the community | no | no | yes |
+
+**Sharing rule.** The admin chooses who may share: everyone (the default), or only the admin and moderators. Changing it does not remove jobs already shared.
+
+**Jobs.**
+- Members view the jobs inside the community, search them and bookmark them. Community jobs are never in Explore.
+- Only the person who added a job can put it in a community. One job can be in up to 10 communities.
+- Jobs stay in the community when the person who shared them leaves.
+- Removing a job from its last community, or deleting that community, makes the job PRIVATE. It is not deleted.
+- People who tracked a job they can no longer see keep their own status, notes and dates, as in section 3.6.
+- Members never see each other's application status.
+
+Not included: a directory of communities, notifications, a combined feed, comments and email invitations.
 
 ## 5. V3 — Future Scope
 

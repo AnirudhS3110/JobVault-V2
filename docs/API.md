@@ -86,6 +86,22 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/ai-key` | session | Whether the caller has a Gemini key saved |
 | POST | `/ai-key` | session | Save or replace the caller's Gemini key |
 | DELETE | `/ai-key` | session | Remove the caller's Gemini key |
+| POST | `/communities` | session | Create a community |
+| GET | `/communities` | session | The caller's communities and pending requests |
+| GET | `/communities/invites/:code` | session | What an invite link leads to |
+| POST | `/communities/invites/:code/requests` | session | Ask to join |
+| GET | `/communities/:id` | member | One community |
+| PATCH | `/communities/:id` | admin | Change name, description or sharing rule |
+| DELETE | `/communities/:id` | admin | Delete the community |
+| POST | `/communities/:id/invite-code` | moderator | Reset the invite link |
+| POST | `/communities/:id/admin` | admin | Hand the community over |
+| GET | `/communities/:id/requests` | moderator | Requests to join |
+| POST | `/communities/:id/requests/:membershipId/approve` | moderator | Approve a request |
+| DELETE | `/communities/:id/requests/:membershipId` | moderator | Decline a request |
+| GET | `/communities/:id/members` | member | Members and their roles |
+| DELETE | `/communities/:id/members/me` | member or requester | Leave, or withdraw a request |
+| PATCH | `/communities/:id/members/:membershipId` | admin | Make someone a moderator or a member |
+| DELETE | `/communities/:id/members/:membershipId` | moderator | Remove a member (a moderator: admin only) |
 
 ### Health
 
@@ -477,3 +493,55 @@ Definitions (`docs/DECISIONS.md` section K):
 | `applicationsByStatus` | One count for each of the seven statuses; a status with no cards is `0` |
 
 An application whose job the poster has since hidden (`HIDDEN_BY_POSTER`) or removed (`REMOVED`) **still counts**, because its card is still on the tracker. The response contains only these numbers: no ids, emails or job content. Only `GET` is routed; other methods get `404 NOT_FOUND`.
+
+### Communities
+
+Groups that share jobs (`docs/PRD.md` 4.1). Every endpoint requires a session. Sharing jobs in a community is not implemented yet.
+
+**Access.** In the index above "moderator" includes the admin. Someone who is not a member, or whose request is still pending, gets `404 NOT_FOUND`, as if the community did not exist. A member without the needed role gets `403 FORBIDDEN`. People are addressed by membership id; user ids and email addresses are never returned. Unknown body fields are `400 VALIDATION_ERROR`.
+
+The community object:
+
+```json
+{
+  "id": "665f1c2e9b1e8a0012345678",
+  "name": "Placement Batch 2027",
+  "description": null,
+  "sharingPolicy": "EVERYONE",
+  "role": "ADMIN",
+  "canShare": true,
+  "memberCount": 12,
+  "createdAt": "2026-12-21T10:00:00.000Z",
+  "pendingCount": 2,
+  "inviteCode": "q3Jx0b7mT1u9cYk2VwZr8A"
+}
+```
+
+- `role` is the caller's: `ADMIN`, `MODERATOR` or `MEMBER`. `canShare` says whether they may put jobs in the community: always for the admin and moderators, for members only when `sharingPolicy` is `EVERYONE` (the other value is `MODERATORS`).
+- `pendingCount` and `inviteCode` are present only for the admin and moderators; `inviteCode` is not in the list.
+
+#### Creating, reading and changing
+
+- `POST /api/communities` `{ name, description? }`: `name` 1-80 characters, `description` at most 500 or `null`. Responds `201` with `{ community }`; the caller is the admin. `409 COMMUNITY_LIMIT_REACHED` when the caller is already the admin of 20.
+- `GET /api/communities`: `{ communities, pendingRequests: [{ community: { id, name }, requestedAt }] }`, communities by name.
+- `GET /api/communities/:id`: `{ community }`.
+- `PATCH /api/communities/:id`: at least one of `name`, `description`, `sharingPolicy`. Responds with `{ community }`.
+- `DELETE /api/communities/:id`: `{ deleted: true }`. Removes the community and all its memberships.
+- `POST /api/communities/:id/invite-code`: `{ inviteCode }`. The old code stops working; requests already made stay.
+
+#### Joining
+
+- `GET /api/communities/invites/:code`: `{ community: { name, description, memberCount }, status, communityId }`. `status` is the caller's: `NONE`, `PENDING` or `ACTIVE`. `communityId` is `null` until they are a member. `404` for an unknown or reset code, `400` for text that cannot be a code.
+- `POST /api/communities/invites/:code/requests`: asks to join and responds `200` with the same object. Repeating it changes nothing, also for a member.
+- `GET /api/communities/:id/requests`: `{ requests: [{ id, user: { name, profilePicture }, requestedAt }], pagination }`, oldest first.
+- Approving responds `{ approved: true }`, declining `{ declined: true }`; `404` when the request is no longer pending. A declined person can ask again.
+
+#### Members
+
+- `GET /api/communities/:id/members`: `{ members: [{ id, user: { name, profilePicture }, role, joinedAt, isMe }], pagination }`, in the order they asked to join.
+- `PATCH .../members/:membershipId` `{ role: "MODERATOR" | "MEMBER" }`: `{ role }`.
+- `DELETE .../members/:membershipId`: `{ removed: true }`. `DELETE .../members/me`: `{ left: true }`.
+- `POST /api/communities/:id/admin` `{ membershipId }`: makes that member the admin and the caller a moderator. Responds with the caller's new view of the `{ community }`.
+- `409 ADMIN_CANNOT_LEAVE` when the change would remove or demote the admin; hand over first.
+
+Both lists take `page` (default 1) and `limit` (1-100, default 50). `user` is `null` if the account no longer exists.

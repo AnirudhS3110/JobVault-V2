@@ -147,13 +147,43 @@ One user can have at most one saved key.
 
 ## 7. Future Changes
 
-V2 may introduce:
-- Community
-- CommunityMembership
-- COMMUNITY job visibility
-- Community roles and permissions
+Communities (V2, `docs/PRD.md` 4.1). The two collections are implemented; the Job changes are the next stage.
 
-Do not implement these collections in V1.
+### Community
+
+Fields:
+- _id
+- name: string
+- description: string | null
+- adminId: ObjectId -> User (the one admin)
+- sharingPolicy: EVERYONE | MODERATORS
+- inviteCode: string (unique; 16 random bytes, base64url)
+- createdAt
+- updatedAt
+
+### CommunityMembership
+
+One person in one community, or their request to join it.
+
+Fields:
+- _id
+- communityId: ObjectId -> Community
+- userId: ObjectId -> User
+- role: MODERATOR | MEMBER
+- status: PENDING | ACTIVE
+- joinedAt: Date | null
+- createdAt
+- updatedAt
+
+Indexes: unique `(communityId, userId)`, `(userId, status)`, and `(communityId, status, createdAt, _id)`.
+
+The admin is `Community.adminId`, not a role here, so handing over is one atomic update. The admin always has an ACTIVE membership. A PENDING membership gives no access. Declining, leaving and removing are hard deletes. Deleting a community deletes its memberships.
+
+### Job changes (not implemented yet)
+
+- `visibility` gains COMMUNITY.
+- `communityIds: ObjectId[]` -> Community, default `[]`; non-empty exactly when `visibility` is COMMUNITY.
+- A COMMUNITY job is visible to its creator and to ACTIVE members of any of its communities.
 
 ## 8. Implementation status (as built; verified against the model files)
 
@@ -199,7 +229,7 @@ The dashboard stores nothing. `GET /api/dashboard` counts the caller's `applicat
 
 ### Other collections
 - `sessions`: created and indexed (TTL index on `expires`) by `connect-mongo`; there is no Mongoose model. Each document is keyed by the opaque session id and holds the cookie settings and the Passport user id (and, while a sign-in is in progress, the OpenID Connect state and nonce); the lifetime is 7 days.
-- `ExtractionTask` (section 4): implemented, described above. `Community` and `CommunityMembership`: V2, not to be implemented.
+- `ExtractionTask` (section 4): implemented, described above. `Community` and `CommunityMembership` (section 7): implemented as described there.
 
 ### Relationships (references only; no cascades)
 - `Job.createdBy` -> `User`; `Application.userId` -> `User`; `Application.jobId` -> `Job`; `ExtractionTask.userId` -> `User`; `ExtractionTask.jobId` -> `Job`. Nothing is deleted or updated automatically when a referenced document changes: soft-deleting a Job leaves its Applications, and there is no user deletion.

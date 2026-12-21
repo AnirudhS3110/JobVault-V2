@@ -32,6 +32,7 @@ const aliceClaims: TestGoogleClaims = { sub: 'google-alice', email: 'alice@examp
 const bobClaims: TestGoogleClaims = { sub: 'google-bob', email: 'bob@example.com', email_verified: true, name: 'Bob' };
 
 const SOME_ID = '665f1c2e9b1e8a0012345678';
+const INVITE_CODE = 'a'.repeat(22);
 const TOKEN = 'zzprivatetoken';
 const JOB_URL = 'https://example.com/careers/backend-engineer';
 const publicJob = { title: 'Open role', company: 'Acme', sourceUrl: 'https://example.com/jobs/1', visibility: 'PUBLIC' };
@@ -126,6 +127,22 @@ const PROTECTED: readonly (readonly [Method, string])[] = [
   ['get', `/api/extractions/${SOME_ID}`],
   ['post', `/api/extractions/${SOME_ID}/confirm`],
   ['get', '/api/dashboard'],
+  ['post', '/api/communities'],
+  ['get', '/api/communities'],
+  ['get', `/api/communities/invites/${INVITE_CODE}`],
+  ['post', `/api/communities/invites/${INVITE_CODE}/requests`],
+  ['get', `/api/communities/${SOME_ID}`],
+  ['patch', `/api/communities/${SOME_ID}`],
+  ['delete', `/api/communities/${SOME_ID}`],
+  ['post', `/api/communities/${SOME_ID}/invite-code`],
+  ['post', `/api/communities/${SOME_ID}/admin`],
+  ['get', `/api/communities/${SOME_ID}/requests`],
+  ['post', `/api/communities/${SOME_ID}/requests/${SOME_ID}/approve`],
+  ['delete', `/api/communities/${SOME_ID}/requests/${SOME_ID}`],
+  ['get', `/api/communities/${SOME_ID}/members`],
+  ['delete', `/api/communities/${SOME_ID}/members/me`],
+  ['patch', `/api/communities/${SOME_ID}/members/${SOME_ID}`],
+  ['delete', `/api/communities/${SOME_ID}/members/${SOME_ID}`],
 ];
 
 const WOULD_BE_VALID_BODY = {

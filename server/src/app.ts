@@ -17,6 +17,7 @@ import { createAiKeysRouter } from './modules/ai-keys/ai-keys.routes.js';
 import { applicationsRouter } from './modules/applications/applications.routes.js';
 import { configurePassport } from './modules/auth/auth.passport.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { communitiesRouter } from './modules/communities/communities.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { createExtractionRouter, type ExtractionRouterOptions } from './modules/extraction/extraction.routes.js';
@@ -64,6 +65,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api/auth', authRouter);
   app.use('/api/jobs', jobsRouter);
   app.use('/api/applications', applicationsRouter);
+  app.use('/api/communities', communitiesRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/extractions', createExtractionRouter(options.extraction));
   app.use('/api/ai-key', createAiKeysRouter(options.aiKeys));

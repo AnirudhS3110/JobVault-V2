@@ -1091,3 +1091,35 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 ### AA5. Offering it
 - **Source:** Assistant (approved plan).
 - **Detail:** on Add job, in Profile, and on a draft whose title or company is missing. After saving a key there, the link can be read again as a new task, which counts towards the daily limit.
+
+## AB. Communities (V2, 2026-12-21)
+
+Extends A5, which reserved this for V2. Requirements: `docs/PRD.md` 4.1.
+
+### AB1. Members view jobs inside each community
+- **Source:** User (chosen over one combined feed and over mixing community jobs into Explore).
+- **Detail:** Explore stays public only. A combined feed can be added later.
+
+### AB2. COMMUNITY is a third visibility
+- **Source:** User (chosen over separate share records and over copying the job).
+- **Consequence (accepted):** only the person who added a job can put it in a community. A public job found in Explore cannot be passed on without adding it again.
+- **Detail:** one job can be in several communities (User), at most 10 (Assistant, approved plan).
+
+### AB3. The admin decides who may share
+- **Source:** User. The default, everyone, is from the approved plan.
+- **Detail:** `sharingPolicy` is `EVERYONE` or `MODERATORS`. It never affects viewing or bookmarking, or jobs already shared.
+
+### AB4. An invite link leads to a request, not to membership
+- **Source:** User (chosen over joining at once).
+- **Reason:** a link that leaks out of a group chat does not let strangers in.
+- **Known limit:** the person approving sees only the requester's Google name and picture, not their email address.
+
+### AB5. Shared jobs stay when the person who shared them leaves
+- **Source:** User (chosen over removing their private jobs, or all their jobs).
+
+### AB6. One admin, stored on the community
+- **Source:** Assistant (approved plan). The PRD said "owner" and the README "admin"; "admin" is used everywhere.
+- **Detail:** `Community.adminId`, not a membership role, so a handover is one atomic update and needs no transaction. The admin cannot leave without handing over, and becomes a moderator afterwards. If the new admin leaves during the handover, either the handover is undone or their membership is restored.
+
+### AB7. Outsiders get 404, members without the role get 403
+- **Source:** Assistant (approved plan), the same rule as for jobs. A pending request counts as an outsider.

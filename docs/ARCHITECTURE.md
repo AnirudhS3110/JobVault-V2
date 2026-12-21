@@ -27,6 +27,7 @@ The Express API handles:
 - Bookmarks and application tracking.
 - Dashboard statistics (`modules/dashboard`, built: counts derived from the caller's own Application and Job records on each request, no stored aggregates).
 - Extraction task creation and status retrieval.
+- Communities: membership, roles, invite links and join requests (`modules/communities`, `docs/DECISIONS.md` AB).
 
 The extraction worker handles:
 - Receiving extraction jobs from BullMQ.
@@ -92,6 +93,7 @@ server/
       applications/
       extraction/
       dashboard/
+      communities/
     middlewares/
     utils/
     types/
@@ -258,7 +260,7 @@ The architecture above is implemented as follows. Status and verification: `docs
 
 **Processes.** Two Node processes share one codebase and one MongoDB database: the **API** (`server/src/server.ts`, Express 5) and the **extraction worker** (`server/src/workers/extraction.worker.ts`, started with `npm run dev:worker` / `npm run start:worker`). They communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker never calls the API and the API never calls the worker. The API runs without Redis (only the extraction endpoints then answer `503 EXTRACTION_UNAVAILABLE`); the worker requires `REDIS_URL` and `MONGODB_URI` and reads none of the Google or session variables.
 
-**API.** `createApp()` mounts, in this order, helmet, CORS (only `CLIENT_URL`, credentials on), request logging, a 1 MB JSON parser, the MongoDB-backed session (`jobvault.sid`), Passport, then `/api/health`, `/api/auth`, `/api/jobs`, `/api/applications`, `/api/dashboard`, `/api/extractions`, `/api/ai-key`, the 404 handler and the central error handler. Each feature module has routes, a thin controller, a service and Zod validation; there is no repository layer. Every route requires a session and acts on the signed-in user, except `GET /api/health`, the two Google sign-in endpoints and `POST /api/auth/logout` (public and idempotent).
+**API.** `createApp()` mounts, in this order, helmet, CORS (only `CLIENT_URL`, credentials on), request logging, a 1 MB JSON parser, the MongoDB-backed session (`jobvault.sid`), Passport, then `/api/health`, `/api/auth`, `/api/jobs`, `/api/applications`, `/api/communities`, `/api/dashboard`, `/api/extractions`, `/api/ai-key`, the 404 handler and the central error handler. Each feature module has routes, a thin controller, a service and Zod validation; there is no repository layer. Every route requires a session and acts on the signed-in user, except `GET /api/health`, the two Google sign-in endpoints and `POST /api/auth/logout` (public and idempotent).
 
 **Extraction as built.** (1) The API validates the URL and the restricted-domain list, creates an `ExtractionTask` and enqueues its id; it answers at once and the frontend polls. (2) The worker claims the task, re-validates, checks `robots.txt`, opens the page in Playwright Chromium through a per-task guarded proxy that resolves each host, validates every address and connects only to the validated address, follows main-frame redirects itself with every hop authorized first, reads JSON-LD, metadata and visible text, optionally asks Gemini to fill gaps, validates the draft with Zod and stores it on the task. (3) The user reviews the draft and calls `POST /api/extractions/:id/confirm`, which **creates the Job through the existing Jobs service** (`createJob`), idempotently, with the visibility the user chose. A Job is never created by the worker. The worker may write only `ExtractionTask` lifecycle fields and the `status` of an `AiKey`; ESLint forbids it from importing the Jobs and Applications modules.
 
