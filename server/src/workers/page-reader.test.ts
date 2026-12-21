@@ -12,4 +12,8 @@ describe('the page reader start-up line', () => {
   ])('describes the Chrome reader with LinkedIn %s', (linkedIn, line) => {
     expect(describePageReader({ linkedIn })).toBe(line);
   });
+
+  it('names the backup when there is one', () => {
+    expect(describePageReader({ linkedIn: true }, true)).toBe('Page reader: Chrome; LinkedIn enabled; Crawl4AI as backup');
+  });
 });

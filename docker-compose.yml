@@ -1,6 +1,11 @@
-# Local development services for JobVault. No secrets belong in this file.
+# Services for JobVault. No secrets belong in this file.
 #
 #   docker compose up -d redis     start Redis
+#   docker compose --env-file server/.env --profile worker up -d --build worker
+#                                  start the worker in Docker, with its own Chromium (see below)
+#   docker compose logs -f worker  see what the worker does
+#   docker compose --env-file server/.env --profile crawl4ai up -d crawl4ai
+#                                  start the optional backup page reader (see below)
 #   docker compose down            stop it (data stays in the named volume)
 #   docker compose down -v         stop it and delete the stored queue data
 #
@@ -32,6 +37,58 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The background worker (server/Dockerfile), as it runs when deployed. It starts only with the
+  # worker profile. Run this OR `npm run dev:worker`, not both: they would share the same jobs.
+  worker:
+    build: ./server
+    image: jobvault-worker
+    container_name: jobvault-worker
+    profiles: [worker]
+    restart: unless-stopped
+    # Cleans up after Chromium's helper processes.
+    init: true
+    mem_limit: 2g
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Only what the worker needs, taken from server/.env. It never sees the Google sign-in or
+    # session secrets.
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-}
+      REDIS_URL: redis://redis:6379
+      AI_KEY_ENCRYPTION_SECRET: ${AI_KEY_ENCRYPTION_SECRET:-}
+      GEMINI_MODEL_PRIMARY: ${GEMINI_MODEL_PRIMARY:-}
+      GEMINI_MODEL_FALLBACK: ${GEMINI_MODEL_FALLBACK:-}
+      CHROME_READER_ENABLED: ${CHROME_READER_ENABLED:-}
+      LINKEDIN_EXTRACTION_ENABLED: ${LINKEDIN_EXTRACTION_ENABLED:-}
+      EXTRACTION_BLOCKED_DOMAINS: ${EXTRACTION_BLOCKED_DOMAINS:-}
+      EXTRACTION_CONCURRENCY: ${EXTRACTION_CONCURRENCY:-}
+      EXTRACTION_JOBS_PER_MINUTE: ${EXTRACTION_JOBS_PER_MINUTE:-}
+      EXTRACTION_NAV_TIMEOUT_MS: ${EXTRACTION_NAV_TIMEOUT_MS:-}
+      EXTRACTION_TASK_TIMEOUT_MS: ${EXTRACTION_TASK_TIMEOUT_MS:-}
+
+  # Optional, for testing: opens a page when the worker's own Chromium could not (docs/DECISIONS.md
+  # Y10). The image is about 8 GB. For a worker started with `npm run dev:worker`; the worker
+  # container above does not use it. Without a token it listens on its own loopback only.
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.6
+    container_name: jobvault-crawl4ai
+    profiles: [crawl4ai]
+    restart: unless-stopped
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+    shm_size: 1gb
+    mem_limit: 4g
+    ports:
+      # Loopback only: it opens any public page it is asked to.
+      - "127.0.0.1:${CRAWL4AI_PORT:-11235}:11235"
+    networks:
+      # Its own network, so a page it opens can never reach Redis.
+      - crawl4ai
+
+networks:
+  crawl4ai:
 
 volumes:
   jobvault-redis-data:

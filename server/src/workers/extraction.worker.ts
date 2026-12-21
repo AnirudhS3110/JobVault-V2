@@ -7,6 +7,7 @@ import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
 import { createBrowserHost } from '../modules/extraction/browser-host.js';
 import { createChromeReader } from '../modules/extraction/chrome-reader.js';
+import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
 import { createExtractionPublisher } from '../modules/extraction/extraction.events.js';
 import { createGeminiExtractor, describeGeminiEvent } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
@@ -59,7 +60,7 @@ function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDep
 
 async function main(): Promise<void> {
   const config = loadWorkerConfig(process.env);
-  const secrets = [config.ai?.encryptionSecret, config.mongoUri, config.redisUrl];
+  const secrets = [config.ai?.encryptionSecret, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
@@ -73,7 +74,7 @@ async function main(): Promise<void> {
   ]);
   log('Connected to MongoDB');
   log(describeAi(config));
-  log(describePageReader(config.chromeReader));
+  log(describePageReader(config.chromeReader, config.crawl4ai !== null));
 
   const host = createBrowserHost();
   const readerOptions = {
@@ -89,9 +90,19 @@ async function main(): Promise<void> {
         linkedIn: config.chromeReader.linkedIn,
       }
     : { fetcher: createPlaywrightFetcher(readerOptions), obeysRobots: true, linkedIn: false };
+  const backup = config.crawl4ai
+    ? createCrawl4aiFetcher({
+        baseUrl: config.crawl4ai.url,
+        token: config.crawl4ai.token,
+        timeoutMs: config.crawl4ai.timeoutMs,
+        concurrency: config.concurrency,
+        onEvent: (event) => log(`crawl4ai: ${event}`),
+      })
+    : null;
   const publisher = createExtractionPublisher(config.redisUrl);
   const deps: ProcessorDeps = {
     reader,
+    backup,
     notify: (taskId) => publisher.publish(taskId),
     resolveShortLink: createShortLinkResolver(),
     robots: createRobotsChecker({ url: { extraRestrictedDomains: config.extraRestrictedDomains } }),

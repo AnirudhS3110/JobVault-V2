@@ -101,15 +101,34 @@ describe('chrome reader settings', () => {
     expect(() => loadWorkerConfig({ ...base, LINKEDIN_EXTRACTION_ENABLED: 'true' })).toThrow(/needs CHROME_READER_ENABLED/);
     expect(() => loadWorkerConfig({ ...base, CHROME_READER_ENABLED: 'yes' })).toThrow(/CHROME_READER_ENABLED/);
   });
+});
 
-  it('fails startup with the replacement message when CRAWL4AI_ENABLED is still true and CHROME_READER_ENABLED is not set', () => {
-    const message = 'CRAWL4AI_ENABLED: was replaced by CHROME_READER_ENABLED (docs/DECISIONS.md Y9)';
+describe('Crawl4AI backup settings', () => {
+  const token = 'a'.repeat(32);
+  const on = { ...base, CHROME_READER_ENABLED: 'true', CRAWL4AI_ENABLED: 'true', CRAWL4AI_API_TOKEN: token };
 
-    expect(() => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true' })).toThrow(message);
-    expect(() => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: '' })).toThrow(message);
-    expect(loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: 'false' }).chromeReader).toBeNull();
-    expect(loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: 'true' }).chromeReader).toEqual({
-      linkedIn: false,
-    });
+  it('is off by default, whatever else is set', () => {
+    expect(loadWorkerConfig(base).crawl4ai).toBeNull();
+    expect(loadWorkerConfig({ ...base, CHROME_READER_ENABLED: 'true', CRAWL4AI_API_TOKEN: 'short' }).crawl4ai).toBeNull();
+  });
+
+  it('uses the local container', () => {
+    expect(loadWorkerConfig(on).crawl4ai).toEqual({ url: 'http://127.0.0.1:11235', token, timeoutMs: 45_000 });
+  });
+
+  it('is only a backup: it needs the chrome reader', () => {
+    expect(() => loadWorkerConfig({ ...on, CHROME_READER_ENABLED: 'false' })).toThrow(/CRAWL4AI_ENABLED: is only the backup.*CHROME_READER_ENABLED=true/);
+  });
+
+  it.each([
+    ['a missing token', { CRAWL4AI_API_TOKEN: '' }, /CRAWL4AI_API_TOKEN/],
+    ['a short token', { CRAWL4AI_API_TOKEN: 'my-short-token' }, /at least 32/],
+    ['the placeholder', { CRAWL4AI_API_TOKEN: 'replace-with-a-long-random-token-of-at-least-32-characters' }, /placeholder/],
+    ['a bad URL', { CRAWL4AI_URL: 'ftp://x' }, /CRAWL4AI_URL/],
+  ])('fails startup for %s, without echoing the token', (_name, extra, message) => {
+    const load = () => loadWorkerConfig({ ...on, ...extra });
+
+    expect(load).toThrow(message);
+    expect(load).not.toThrow(/my-short-token/);
   });
 });
