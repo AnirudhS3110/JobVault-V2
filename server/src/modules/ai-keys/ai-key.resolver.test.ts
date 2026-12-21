@@ -1,23 +1,26 @@
 import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../../test/database.js';
-import { createGeminiExtractor, GeminiApiError, type AiOutput } from '../extraction/gemini.client.js';
+import { createGeminiExtractor, GeminiApiError } from '../extraction/gemini.client.js';
 import { AiKey } from './ai-key.model.js';
 import { createAiResolver, type AiResolverEvent } from './ai-key.resolver.js';
 import { createAiKeysService } from './ai-keys.service.js';
 
 const SECRET = 'a1'.repeat(32);
 const PAGE = 'Backend Engineer at Acme Corp';
-const answer: AiOutput = {
+const answer = {
+  pageKind: 'ONE_JOB',
   title: 'Backend Engineer',
   company: 'Acme Corp',
-  location: null,
+  locations: [],
   employmentType: null,
   experience: null,
   salary: null,
   internshipDuration: null,
   skills: [],
   closingDate: null,
+  descriptionStart: null,
+  descriptionEnd: null,
 };
 
 const service = createAiKeysService({ encryptionSecret: SECRET, checkKey: () => Promise.resolve('VALID') });
@@ -72,14 +75,17 @@ describe('createAiResolver', () => {
     await service.saveAiKey(bob, BOB_KEY);
     const r = rig();
 
-    expect(await (await r.resolve(alice))?.extract(PAGE)).toMatchObject({ fields: { company: 'Acme Corp' } });
+    expect(await (await r.resolve(alice))?.extract(PAGE)).toMatchObject({
+      ok: true,
+      reading: { fields: { company: 'Acme Corp' } },
+    });
     await (await r.resolve(bob))?.extract(PAGE);
 
     expect(r.usedKeys).toEqual([ALICE_KEY, BOB_KEY]);
     expect(await statusOf(alice)).toBe('ACTIVE');
   });
 
-  it('gives no AI help to a user without a key', async () => {
+  it('gives no reader to a user without a key', async () => {
     await service.saveAiKey(alice, ALICE_KEY);
 
     expect(await rig().resolve(bob)).toBeNull();
@@ -90,11 +96,11 @@ describe('createAiResolver', () => {
     await service.saveAiKey(bob, BOB_KEY);
     const r = rig([ALICE_KEY]);
 
-    expect(await (await r.resolve(alice))?.extract(PAGE)).toBeNull();
+    expect(await (await r.resolve(alice))?.extract(PAGE)).toEqual({ ok: false, reason: 'AUTH' });
 
     expect(await statusOf(alice)).toBe('REJECTED');
     expect(await r.resolve(alice)).toBeNull();
-    expect(await (await r.resolve(bob))?.extract(PAGE)).not.toBeNull();
+    expect(await (await r.resolve(bob))?.extract(PAGE)).toMatchObject({ ok: true });
     expect(await statusOf(bob)).toBe('ACTIVE');
   });
 

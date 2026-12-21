@@ -23,7 +23,16 @@ export const EXTRACTION_ERROR_CODES = [
   'PAGE_TIMEOUT',
   'NAVIGATION_FAILED',
   'UNSUPPORTED_CONTENT',
+  /** The page lists several jobs and none of them is its subject. */
+  'JOB_LIST',
+  /** No job was found on the page. */
   'NOTHING_EXTRACTED',
+  /** The owner has no usable Gemini key any more. */
+  'AI_KEY_MISSING',
+  /** Google refused the owner's key while the page was being read. */
+  'AI_KEY_REJECTED',
+  'RATE_LIMITED',
+  'AI_UNAVAILABLE',
   'TASK_TIMEOUT',
   'WORKER_ERROR',
   'QUEUE_UNAVAILABLE',

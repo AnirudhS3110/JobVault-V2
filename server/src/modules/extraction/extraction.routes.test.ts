@@ -214,7 +214,7 @@ describe('POST /api/extractions', () => {
     expect(res.status).toBe(422);
     const { error } = res.body as ErrorBody;
     expect(error.code).toBe('SITE_RESTRICTED');
-    expect(error.message).toMatch(/manually/i);
+    expect(error.message).toBe("This website can't be read. Enter the job details yourself and post it.");
     expect(error.details).toEqual({ manualEntry: true });
     expect(await ExtractionTask.countDocuments()).toBe(0);
     expect(enqueued).toHaveLength(0);

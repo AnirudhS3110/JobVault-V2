@@ -13,7 +13,7 @@ import {
   type PageFetcher,
   type ProcessorDeps,
 } from './extraction.processor.js';
-import { createGeminiExtractor, type AiOutput } from './gemini.client.js';
+import { createGeminiExtractor, type JobReading, type JobReadResult } from './gemini.client.js';
 import type { RobotsDecision } from './robots.service.js';
 
 const URL_OK = 'https://careers.example.com/jobs/42';
@@ -25,16 +25,6 @@ const posting = {
   description: '<p>Build APIs for payments.</p>',
   hiringOrganization: { name: 'Acme Corp' },
 };
-/** States every field the model could fill, so there is nothing to ask it. */
-const completePosting = {
-  ...posting,
-  jobLocation: { address: { addressLocality: 'Chennai' } },
-  employmentType: 'FULL_TIME',
-  experienceRequirements: '3 years',
-  baseSalary: { currency: 'INR', value: { value: 500000 } },
-  skills: 'Go, SQL',
-  validThrough: '2027-01-15',
-};
 const LONG = 'We build reliable payment systems and need someone who enjoys owning services. '.repeat(3);
 
 function html(body: string, head = ''): string {
@@ -44,9 +34,9 @@ const jobPage = html('<main><h1>Backend Engineer</h1></main>', `<script type="ap
 const jsonLdPage = (data: object): string => html('', `<script type="application/ld+json">${JSON.stringify(data)}</script>`);
 const bareJobPage = html(`<main><h1>Platform Engineer</h1><p>${LONG}</p></main>`);
 
-const aiFields: AiOutput = {
+const NO_FIELDS: JobReading['fields'] = {
   title: null,
-  company: 'Acme Corp',
+  company: null,
   location: null,
   employmentType: null,
   experience: null,
@@ -55,13 +45,18 @@ const aiFields: AiOutput = {
   skills: [],
   closingDate: null,
 };
+/** A reading by the model: one job, with only the given values. */
+const answer = (fields: Partial<JobReading['fields']> = {}, changes: Partial<JobReading> = {}): JobReadResult => ({
+  ok: true,
+  reading: { pageKind: 'ONE_JOB', fields: { ...NO_FIELDS, ...fields }, description: null, model: 'm', dropped: [], ...changes },
+});
 
 interface Rig {
   deps: ProcessorDeps;
   fetched: string[];
   authorized: string[];
   robotsCalls: string[];
-  events: { stage: string; outcome?: string; host?: string }[];
+  events: { stage: string; outcome?: string; host?: string; fetcher?: string; dropped?: readonly string[] }[];
   ai: { extract: ReturnType<typeof vi.fn> };
   aiFor: ReturnType<typeof vi.fn>;
 }
@@ -70,7 +65,7 @@ function rig(overrides: {
   page?: FetchedPage | (() => FetchedPage | Promise<FetchedPage>);
   fetchError?: Error;
   robots?: (url: string) => RobotsDecision;
-  aiResult?: { fields: AiOutput; model: string } | null;
+  aiResult?: JobReadResult;
   withAi?: boolean;
   /** The owner has not saved a (working) key. */
   withoutKey?: boolean;
@@ -80,7 +75,7 @@ function rig(overrides: {
   const authorized: string[] = [];
   const robotsCalls: string[] = [];
   const events: Rig['events'] = [];
-  const ai = { extract: vi.fn(() => Promise.resolve(overrides.aiResult ?? null)) };
+  const ai = { extract: vi.fn(() => Promise.resolve(overrides.aiResult ?? answer())) };
   const aiFor = vi.fn(() => Promise.resolve(overrides.withoutKey ? null : ai));
 
   const fetcher: PageFetcher = {
@@ -171,13 +166,20 @@ describe('a page with schema.org data', () => {
     expect(r.events[0]?.host).toBe('careers.example.com');
   });
 
-  it('asks the language model even when the page already gave a title and company', async () => {
+  it('lets the model fill in what the site does not state, and keeps what it does', async () => {
     const id = await newTask();
-    const r = rig({ aiResult: { fields: aiFields, model: 'm' } });
+    const r = rig({ aiResult: answer({ title: 'Something else', location: 'Pune' }, { model: 'primary-model' }) });
 
     await processExtractionTask(id, r.deps);
 
     expect(r.ai.extract).toHaveBeenCalledTimes(1);
+    expect((await stored(id)).extractedData).toMatchObject({
+      title: 'Backend Engineer',
+      company: 'Acme Corp',
+      location: 'Pune',
+      usedAi: true,
+      aiModel: 'primary-model',
+    });
   });
 });
 
@@ -197,7 +199,7 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'gemini.client.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
+    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'page-text.ts', 'job-data.ts', 'read-job-page.ts', 'gemini.client.ts', 'gemini.answer.ts', 'gemini.prompt.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
     for (const file of files) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
@@ -257,7 +259,7 @@ describe('restricted sites and robots.txt', () => {
     const task = await stored(id);
     expect(r.authorized).toEqual([URL_OK, 'https://www.linkedin.com/jobs/view/1']);
     expect(task).toMatchObject({ status: 'FAILED', errorCode: 'SITE_RESTRICTED' });
-    expect(task.errorMessage).toMatch(/manually/i);
+    expect(task.errorMessage).toBe("This website can't be read. Enter the job details yourself and post it.");
   });
 
   it('fails when the page ended up on a restricted site, even if the fetcher did not notice', async () => {
@@ -338,68 +340,130 @@ describe('access barriers and bad pages', () => {
     },
   );
 
-  it('always gives a fixed user message that offers manual entry', async () => {
+  it('always gives a fixed user message that offers to enter the job', async () => {
     const id = await newTask();
 
     await processExtractionTask(id, rig({ fetchError: new PageFetchError('PAGE_TIMEOUT') }).deps);
 
-    expect((await stored(id)).errorMessage).toMatch(/manually/i);
+    expect((await stored(id)).errorMessage).toBe(
+      "This website can't be read. Enter the job details yourself and post it.",
+    );
   });
 });
 
-describe('optional language model', () => {
-  it('fills a missing company, marks the draft as AI-assisted, and sends page text only', async () => {
+describe("reading with the owner's Gemini key", () => {
+  const barePage = { html: bareJobPage, finalUrl: URL_OK, status: 200 };
+
+  it('stores what the model read, marks the draft as AI-assisted, and sends the content only', async () => {
     const id = await newTask();
-    const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, aiResult: { fields: aiFields, model: 'primary-model' } });
+    const aiResult = answer({ title: 'Platform Engineer', company: 'Acme Corp' }, { model: 'primary-model' });
+    const r = rig({ page: barePage, aiResult });
 
     await processExtractionTask(id, r.deps);
 
     const task = await stored(id);
     expect(task.extractedData).toMatchObject({ title: 'Platform Engineer', company: 'Acme Corp', usedAi: true, aiModel: 'primary-model' });
+    expect(r.aiFor).toHaveBeenCalledExactlyOnceWith(task.userId.toString());
     expect(r.ai.extract).toHaveBeenCalledTimes(1);
     const sent = String(r.ai.extract.mock.calls[0]?.[0]);
     expect(sent).toContain('reliable payment systems');
     expect(sent).not.toContain('careers.example.com');
   });
 
-  it('still completes from page data when the model gives nothing', async () => {
+  it('opens nothing when the owner has no usable key: AI_KEY_MISSING', async () => {
     const id = await newTask();
-    const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, aiResult: null });
+    const r = rig({ withoutKey: true });
 
     await processExtractionTask(id, r.deps);
 
-    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Platform Engineer', company: null, usedAi: false } });
+    expect(await stored(id)).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'AI_KEY_MISSING',
+      errorMessage: 'Reading links needs a working Gemini key. Add one, or enter the details yourself.',
+    });
+    expect(r.fetched).toEqual([]);
+    expect(r.robotsCalls).toEqual([]);
   });
 
-  it("asks for the AI help of the task's owner, and only when the page leaves a gap", async () => {
+  it('checks the address before the key', async () => {
+    const id = await newTask('https://www.linkedin.com/jobs/view/4500977840/');
+    const r = rig({ withoutKey: true });
+
+    await processExtractionTask(id, r.deps);
+
+    expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
+    expect(r.aiFor).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing on a server without AI: AI_UNAVAILABLE', async () => {
     const id = await newTask();
-    const gap = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } });
-    await processExtractionTask(id, gap.deps);
-    expect(gap.aiFor).toHaveBeenCalledExactlyOnceWith((await stored(id)).userId.toString());
+    const r = rig({ withAi: false });
 
-    // No page states an internship duration in JSON-LD, so a gap always remains there today.
-    const mostlyComplete = rig({ page: { html: jsonLdPage(completePosting), finalUrl: URL_OK, status: 200 } });
-    await processExtractionTask(await newTask(), mostlyComplete.deps);
-    expect(mostlyComplete.aiFor).toHaveBeenCalledOnce();
+    await processExtractionTask(id, r.deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'AI_UNAVAILABLE' });
+    expect(r.fetched).toEqual([]);
   });
 
-  it('fills only the missing fields the posting states, and leaves the page data alone', async () => {
+  it.each([
+    ['AUTH', 'AI_KEY_REJECTED'],
+    ['RATE_LIMIT', 'RATE_LIMITED'],
+    ['FAILED', 'AI_UNAVAILABLE'],
+  ] as const)('fails with a clear reason when Gemini answers %s, or uses the data of the site', async (reason, code) => {
+    const failed: JobReadResult = { ok: false, reason };
+    const [bare, withJobData] = [await newTask(), await newTask()];
+
+    await processExtractionTask(bare, rig({ page: barePage, aiResult: failed }).deps);
+    await processExtractionTask(withJobData, rig({ aiResult: failed }).deps);
+
+    expect(await stored(bare)).toMatchObject({ status: 'FAILED', errorCode: code, extractedData: null });
+    expect(await stored(withJobData)).toMatchObject({
+      status: 'COMPLETED',
+      extractedData: { title: 'Backend Engineer', company: 'Acme Corp', usedAi: false },
+    });
+  });
+
+  it.each([
+    ['JOB_LIST', 'JOB_LIST'],
+    ['NO_JOB', 'NOTHING_EXTRACTED'],
+  ] as const)('makes no draft from a page that is %s', async (pageKind, code) => {
+    const id = await newTask();
+
+    await processExtractionTask(id, rig({ page: barePage, aiResult: answer({}, { pageKind }) }).deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code, extractedData: null });
+  });
+
+  it('logs the names of dropped fields and never a value', async () => {
+    const id = await newTask();
+    const r = rig({ aiResult: answer({ location: 'Pune' }, { dropped: ['company', 'skills'] }) });
+
+    await processExtractionTask(id, r.deps);
+
+    expect(r.events.at(-1)).toMatchObject({ stage: 'COMPLETED', outcome: 'ai', dropped: ['company', 'skills'] });
+    expect(JSON.stringify(r.events)).not.toContain('Pune');
+  });
+
+  it('uses only what the page states, whatever the model answers', async () => {
     const description =
       '<p>You bring 𝟯+ 𝘆𝗲𝗮𝗿𝘀 of experience with TypeScript and Node.js.</p><p>Salary: ₹12,00,000 - ₹15,00,000 per year.</p>';
     const r = rig({ page: { html: jsonLdPage({ ...posting, description }), finalUrl: URL_OK, status: 200 } });
-    // The real client with a scripted model, so grounding and merging both run for real.
-    const answer: AiOutput = {
-      title: 'TypeScript', // on the page, but the page already has a title
+    // The real client with a scripted model, so the check and the combining both run for real.
+    const raw = {
+      pageKind: 'ONE_JOB',
+      title: 'TypeScript', // on the page, but the site already gives a title
       company: 'Globex', // not on the page, and already known
-      location: 'Bengaluru', // invented
+      locations: ['Bengaluru'], // invented
       employmentType: 'Full-time', // inferred
       experience: '3+ years',
       salary: '₹12,00,000 - ₹15,00,000 per year',
       internshipDuration: '6 months', // invented
       skills: ['TypeScript', 'Node.js', 'Java', 'Kubernetes'], // the last two are not stated
       closingDate: '2027-01-15', // invented
+      descriptionStart: null,
+      descriptionEnd: null,
     };
-    const ai = createGeminiExtractor({ transport: { generate: () => Promise.resolve(JSON.stringify(answer)) }, models: ['m'] });
+    const ai = createGeminiExtractor({ transport: { generate: () => Promise.resolve(JSON.stringify(raw)) }, models: ['m'] });
     const id = await newTask();
 
     await processExtractionTask(id, { ...r.deps, aiFor: () => Promise.resolve(ai) });
@@ -419,25 +483,6 @@ describe('optional language model', () => {
         usedAi: true,
       },
     });
-  });
-
-  it('completes from page data when the owner has no working key', async () => {
-    const id = await newTask();
-    const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, withoutKey: true });
-
-    await processExtractionTask(id, r.deps);
-
-    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Platform Engineer', company: null, usedAi: false } });
-    expect(r.ai.extract).not.toHaveBeenCalled();
-  });
-
-  it('works with no model configured', async () => {
-    const id = await newTask();
-    const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, withAi: false });
-
-    await processExtractionTask(id, r.deps);
-
-    expect(await stored(id)).toMatchObject({ status: 'COMPLETED' });
   });
 });
 
@@ -574,6 +619,34 @@ describe('Crawl4AI fallback', () => {
       expect.objectContaining({ fetcher: 'playwright' }),
       expect.objectContaining({ fetcher: 'crawl4ai' }),
     ]);
+  });
+
+  it('reads the page once more when no job was found on it', async () => {
+    const id = await newTask();
+    const { r, deps, fallbackFetched } = withFallback({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } });
+    r.ai.extract.mockResolvedValueOnce(answer({}, { pageKind: 'NO_JOB' }));
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { company: 'Acme Corp' } });
+    expect(fallbackFetched).toEqual([URL_OK]);
+    expect(r.aiFor).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, Parameters<typeof rig>[0]]>([
+    ['JOB_LIST', { aiResult: answer({}, { pageKind: 'JOB_LIST' }) }],
+    ['RATE_LIMITED', { aiResult: { ok: false, reason: 'RATE_LIMIT' } }],
+    ['AI_UNAVAILABLE', { aiResult: { ok: false, reason: 'FAILED' } }],
+    ['AI_KEY_REJECTED', { aiResult: { ok: false, reason: 'AUTH' } }],
+    ['AI_KEY_MISSING', { withoutKey: true }],
+  ])('is never used for %s: the page itself was not the problem', async (code, primary) => {
+    const id = await newTask();
+    const { deps, fallbackFetched } = withFallback({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, ...primary });
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
+    expect(fallbackFetched).toEqual([]);
   });
 
   it('ends with the second failure when both readers fail', async () => {

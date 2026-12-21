@@ -48,7 +48,7 @@ export function hasUsefulContent(data: ExtractedJobData): boolean {
   return data.title !== null || data.company !== null || data.description !== null;
 }
 
-/** The single-value fields a language model may fill in when the page left them out. */
+/** The single-value fields a language model reads from the page and may fill in. */
 export const EXTRACTED_FIELDS_FOR_AI = [
   'title',
   'company',

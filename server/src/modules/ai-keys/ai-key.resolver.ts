@@ -17,9 +17,9 @@ export interface AiResolverOptions {
 }
 
 /**
- * Finds the AI help a user has unlocked: an extractor for their own key, or null. It never throws,
- * because a missing or broken key must not fail an extraction. Every call builds a new extractor:
- * an extractor remembers refusals, and one user's bad key or used-up quota must not affect others.
+ * Finds the reader a user has unlocked: an extractor for their own key, or null when they have no
+ * usable key. It never throws. Every call builds a new extractor: an extractor remembers refusals,
+ * and one user's bad key or used-up quota must not affect others.
  */
 export function createAiResolver(options: AiResolverOptions): (userId: string) => Promise<GeminiExtractor | null> {
   const readUserKey = createUserKeyReader({
@@ -39,8 +39,8 @@ export function createAiResolver(options: AiResolverOptions): (userId: string) =
         refused = true;
       });
       return {
-        async extract(pageText) {
-          const answer = await extractor.extract(pageText);
+        async extract(content) {
+          const answer = await extractor.extract(content);
           if (refused) {
             await access.markRejected();
           }

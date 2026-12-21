@@ -5,11 +5,10 @@ import {
   type ExtractionStage,
   type IExtractionTask,
 } from './extraction.model.js';
-import { extractedJobDataSchema, hasUsefulContent, type ExtractedJobData } from './extraction.data.js';
-import { extractFromHtml, looksLikeAccessBarrier } from './extractors.js';
-import { extractFromLinkedIn } from './linkedin-extractor.js';
+import { extractedJobDataSchema, type ExtractedJobData } from './extraction.data.js';
 import type { ShortLinkResolver } from './linkedin-short-link.js';
-import { hasAiGaps, mergeAiFields, type GeminiExtractor } from './gemini.client.js';
+import type { GeminiExtractor } from './gemini.client.js';
+import { readJobPage } from './read-job-page.js';
 import type { RobotsDecision } from './robots.service.js';
 import { checkUrl, type UrlCheck } from './url-guard.js';
 
@@ -63,8 +62,8 @@ export interface ProcessorDeps {
   /** Finds where a lnkd.in link leads. Absent: those links stay restricted. */
   resolveShortLink?: ShortLinkResolver;
   /**
-   * The AI help the task's owner has unlocked with their own key, or null. Asked whenever the
-   * page leaves a field empty, and only ever fills empty fields. Must not throw. Null here when AI is not configured at all.
+   * The reader the task's owner has unlocked with their own key, or null when they have no usable
+   * key. Must not throw. Null here when this server cannot use keys at all.
    */
   aiFor: ((userId: string) => Promise<GeminiExtractor | null>) | null;
   extraRestrictedDomains: readonly string[];
@@ -73,8 +72,16 @@ export interface ProcessorDeps {
   now?: () => Date;
   /** Announces that a stored task changed. Best effort: a failure never affects the task. */
   notify?: (taskId: string) => Promise<void>;
-  /** Receives task id, stage and host only: never URLs with queries, page text or secrets. */
-  log?: (event: { taskId: string; stage: string; host?: string; outcome?: string; fetcher?: FetcherName }) => void;
+  /** Receives task id, stage, host and field names only: never URLs with queries, page text, values or secrets. */
+  log?: (event: {
+    taskId: string;
+    stage: string;
+    host?: string;
+    outcome?: string;
+    fetcher?: FetcherName;
+    /** Names of the fields whose value was dropped because the page does not state it. */
+    dropped?: readonly string[];
+  }) => void;
 }
 
 export interface ProcessOptions {
@@ -95,7 +102,10 @@ class TaskFailure extends Error {
 }
 
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
-/** Failures to read a page. A refused URL is never among them, so it is never tried again. */
+/**
+ * Failures to read a page, which another reader may not have. A refused URL, a list of jobs and a
+ * problem with Gemini or the key are never among them: they would be the same again.
+ */
 const FALLBACK_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
   'ACCESS_RESTRICTED',
   'NAVIGATION_FAILED',
@@ -107,6 +117,7 @@ type Authorize = (url: string) => Promise<ExtractionErrorCode | null>;
 
 interface Draft {
   data: ExtractedJobData;
+  dropped: readonly string[];
   finalUrl: string;
 }
 
@@ -234,8 +245,20 @@ export async function processExtractionTask(
     return Promise.resolve(isLinkedIn && refusal === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refusal);
   };
 
+  /** The owner's reader. Looked up again here: the key can be gone since the link was submitted. */
+  async function findAi(): Promise<GeminiExtractor> {
+    if (!deps.aiFor) {
+      throw new TaskFailure('AI_UNAVAILABLE');
+    }
+    const ai = await deps.aiFor(ownerId);
+    if (!ai) {
+      throw new TaskFailure('AI_KEY_MISSING');
+    }
+    return ai;
+  }
+
   /** Opens the page with one fetcher and reads the draft. Throws when there is none. */
-  async function readPage(name: FetcherName, fetcher: PageFetcher, allow: Authorize): Promise<Draft> {
+  async function readPage(name: FetcherName, fetcher: PageFetcher, allow: Authorize, ai: GeminiExtractor): Promise<Draft> {
     await stage('OPENING_PAGE', undefined, name);
     const page = await fetcher.fetch(pageUrl, allow);
 
@@ -252,26 +275,13 @@ export async function processExtractionTask(
     }
 
     await stage('EXTRACTING_METADATA');
-    const extraction = isLinkedIn ? extractFromLinkedIn(page.html) : extractFromHtml(page.html);
-    if (!extraction || (!isLinkedIn && looksLikeAccessBarrier(page.html, extraction.hasJobPosting))) {
-      throw new TaskFailure('ACCESS_RESTRICTED');
+    const outcome = await readJobPage({ html: page.html, isLinkedIn, ai });
+    if (!outcome.ok) {
+      throw new TaskFailure(outcome.code);
     }
 
     await stage('NORMALIZING');
-    let data: ExtractedJobData = extraction.data;
-    if (deps.aiFor && hasAiGaps(data) && extraction.pageText !== '') {
-      const ai = await deps.aiFor(ownerId);
-      const answer = await ai?.extract(extraction.pageText);
-      if (answer) {
-        data = mergeAiFields(data, answer.fields, answer.model);
-      }
-    }
-
-    const validated = extractedJobDataSchema.parse(data);
-    if (!hasUsefulContent(validated)) {
-      throw new TaskFailure('NOTHING_EXTRACTED');
-    }
-    return { data: validated, finalUrl: page.finalUrl };
+    return { data: extractedJobDataSchema.parse(outcome.data), dropped: outcome.dropped, finalUrl: page.finalUrl };
   }
 
   function canFallBack(error: unknown): boolean {
@@ -285,9 +295,9 @@ export async function processExtractionTask(
     return FALLBACK_CODES.has(error.code) || (error.code === 'SITE_RESTRICTED' && refusedByRobots);
   }
 
-  async function readWithPlaywright(): Promise<Draft | null> {
+  async function readWithPlaywright(ai: GeminiExtractor): Promise<Draft | null> {
     try {
-      return await readPage('playwright', deps.fetcher, authorize);
+      return await readPage('playwright', deps.fetcher, authorize, ai);
     } catch (error) {
       if (!fallback || !canFallBack(error)) {
         throw error;
@@ -297,21 +307,26 @@ export async function processExtractionTask(
   }
 
   try {
-    const refusal = guardFailureCode(target) ?? (isLinkedIn ? null : await authorize(pageUrl));
-    if (refusal && !(fallback && refusedByRobots)) {
+    const refusal = guardFailureCode(target);
+    if (refusal) {
       throw new TaskFailure(refusal);
+    }
+    const ai = await findAi();
+    const disallowed = isLinkedIn ? null : await authorize(pageUrl);
+    if (disallowed && !(fallback && refusedByRobots)) {
+      throw new TaskFailure(disallowed);
     }
     await stage('URL_VALIDATED', new URL(pageUrl).hostname);
 
-    let draft = isLinkedIn || refusal ? null : await readWithPlaywright();
+    let draft = isLinkedIn || disallowed ? null : await readWithPlaywright(ai);
     if (!draft) {
       if (!fallback) {
         throw new TaskFailure('SITE_RESTRICTED');
       }
-      draft = await readPage('crawl4ai', fallback.fetcher, authorizeFallback);
+      draft = await readPage('crawl4ai', fallback.fetcher, authorizeFallback, ai);
     }
 
-    log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page' });
+    log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page', dropped: draft.dropped });
     await update({
       status: 'COMPLETED',
       stage: 'COMPLETED',

@@ -7,7 +7,7 @@ import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
 import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
 import { createExtractionPublisher } from '../modules/extraction/extraction.events.js';
-import { createGeminiExtractor } from '../modules/extraction/gemini.client.js';
+import { createGeminiExtractor, describeGeminiEvent } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
 import { createShortLinkResolver } from '../modules/extraction/linkedin-short-link.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
@@ -30,13 +30,13 @@ import { startResumeWorker, type ResumeWorkerHandle } from './resume.runtime.js'
 
 function describeAi(config: WorkerConfig): string {
   if (!config.ai) {
-    return 'Gemini: disabled (no AI_KEY_ENCRYPTION_SECRET); using page data only';
+    return 'Gemini: disabled (no AI_KEY_ENCRYPTION_SECRET); links cannot be read';
   }
   const [primary, fallback] = config.ai.models;
   return `Gemini: enabled for users with their own key (primary=${primary ?? '?'}, fallback=${fallback ?? 'none'})`;
 }
 
-/** AI help with the key of the task's owner. The key stays inside the transport's closure. */
+/** Reads pages with the key of the task's owner. The key stays inside the transport's closure. */
 function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDeps['aiFor'] {
   return createAiResolver({
     encryptionSecret: ai.encryptionSecret,
@@ -45,7 +45,7 @@ function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDep
         transport: createGeminiTransport(apiKey),
         models: ai.models,
         onEvent: (event) => {
-          log(`gemini: ${event.type}`);
+          log(`gemini: ${describeGeminiEvent(event)}`);
           if (event.type === 'auth_failed') {
             onAuthFailed();
           }
@@ -106,7 +106,7 @@ async function main(): Promise<void> {
     extraRestrictedDomains: config.extraRestrictedDomains,
     log: (event) =>
       log(
-        `task ${event.taskId} ${event.stage}${event.outcome ? ` ${event.outcome}` : ''}${event.fetcher ? ` fetcher=${event.fetcher}` : ''}`,
+        `task ${event.taskId} ${event.stage}${event.outcome ? ` ${event.outcome}` : ''}${event.fetcher ? ` fetcher=${event.fetcher}` : ''}${event.dropped?.length ? ` dropped=${event.dropped.join(',')}` : ''}`,
       ),
   };
 
