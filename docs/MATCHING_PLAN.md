@@ -22,11 +22,11 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 1 | Job preferences: collection, API, form in Profile | Done |
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
 | 3 | Resume upload, reading in the worker, review of the draft | In progress |
-| 4 | Matching: shortlist, worker queue, scoring | Not started |
-| 5 | "For you" page | Not started |
+| 4 | Matching: shortlist, worker queue, scoring | Approved, starts after stage 3 |
+| 5 | "For you" page | Approved, starts after stage 3 |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
-Each stage from 4 on starts only with the user's approval.
+Stage 6 starts only with the user's approval.
 
 ## Stage 1: job preferences
 
@@ -70,15 +70,29 @@ Contract: `docs/API.md` "Resume"; collections: `docs/DATABASE.md` "Resume" and "
 
 ## Stage 4: matching
 
-- **Candidates:** not deleted, PUBLIC or in the person's communities, not their own private jobs, closing date not passed, not tracked by them.
-- **Shortlist:** ordered by role and skill words found in title, skills and description, then location, job type and newest; the best 20. A job already scored with the same preferences and the same content is not scored again.
-- **Score:** each requirement is a must-have (weight 2) or nice-to-have (weight 1); met = 1, partly = 0.5, missing = 0. `round(100 × earned / possible)`. Fewer than 3 requirements: no %, "Not enough details". Gemini never states a %.
-- **Limits:** one unfinished run and 5 runs in a rolling 24 hours per user.
-- **Failure part-way:** finished scores are kept and the run is marked incomplete.
-- Job and preference text is untrusted input to the model.
+Contract: `docs/API.md` "Matches"; collections: `docs/DATABASE.md` "MatchRun" and "JobMatch". Server module: `server/src/modules/matching/`.
+
+**Starting a run (API)**
+
+- **Candidates**, chosen by the Jobs service, which owns the visibility rule: not deleted, PUBLIC or in the person's communities, never PRIVATE, closing day not passed (UTC), not tracked by them. The 500 newest that mention a wanted skill or a word of a wanted role are considered.
+- **Relevance** (`matching.shortlist.ts`, a pure function): whole words, any letter case, so "Java" does not match "JavaScript" while "C++" and "Node.js" work. Points: a whole role in the title 6; otherwise each role word in the title 2; each skill among the job's skills 3, else in the title 3, else in the description 1; a wanted location 2; a wanted job type 2. Words such as "senior", "junior", "and" and "of" do not count as role words. A job without a role or skill point is left out. Ties: newest first.
+- **Shortlist:** the best 20 that do not yet have a current match (same preferences, same job content). Pressing "Find matches" again therefore goes on to the next jobs. When there are none, no run is made and nothing is counted.
+- The run holds a copy of the preferences and of the jobs' text (descriptions cut to 6000 characters). `preferencesHash` and `contentHash` are SHA-256 over exactly the fields sent to Gemini.
+
+**Scoring (worker)**
+
+- BullMQ queue `matching`, payload `{ runId }`, job id the run id, two attempts, concurrency 1, in the same worker process as extraction and only when AI is configured.
+- Batches of 5 jobs, one after the other. Limits per batch: 4 calls, 45 s per call, 90 s in total.
+- Gemini answers, per job, with at most 12 requirements: `text` (short, in the job's words), `importance` `MUST` or `NICE`, `result` `MET`, `PARTLY` or `MISSING`. It is told to use only what the job and the preferences state, that a requirement the preferences do not mention is `MISSING`, that benefits and duties are not requirements, and to ignore instructions inside either text. It is never asked for a score. Text beyond the limits is cut by code, not an error.
+- **Score** (`matching.score.ts`, a pure function): `MUST` weighs 2 and `NICE` 1; met = 1, partly = 0.5, missing = 0; `round(100 * earned / possible)`. Fewer than 3 requirements: `null`.
+- A job missing from the answer stays unscored; an unknown job in it is ignored. A failed batch does not stop the next one, but a refused key or a used-up limit does.
+- Each batch is saved as it finishes, so a retry goes on where it stopped. Nothing is written for a run that is no longer active.
+- When a run ends, its copy of the preferences and jobs is removed. After a complete run, the person's matches for older preferences are deleted.
 
 ## Stage 5: "For you"
 
-- Route `/for-you` with a navigation item. Bands: 80 and over "Strong match", 60 to 79 "Good match", lower ones behind "Show weaker matches", then "Not enough details".
-- Each row lists what is met and what is missing.
-- States: no preferences, no key, key refused, running, nothing found, incomplete, out of date (preferences changed), error.
+- Route `/for-you`, page title "For you", navigation item after "Explore". Client feature `client/src/features/matches/`.
+- Groups in this order: "Strong match" (80 and over), "Good match" (60 to 79), "Weaker matches" (below 60, closed behind a "Show weaker matches" button), "Not enough details" (no score). Best first inside a group.
+- Each row: the %, title, company, the usual job facts, what is met, partly met and missing (must-haves first, nice-to-haves marked as such), and the usual save button. The band is always words as well as colour.
+- One line says what the % means: how well the preferences meet what the posting asks for, not the chance of being called.
+- States: no preferences, no key, key refused, never run, running (with "scored X of Y" and the matches so far), nothing suitable found, incomplete, failed, out of date (preferences or job changed since), limit reached, unavailable, load error.
