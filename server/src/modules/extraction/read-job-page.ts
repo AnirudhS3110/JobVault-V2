@@ -1,6 +1,7 @@
 import { EMPTY_EXTRACTED_DATA, EXTRACTED_FIELDS_FOR_AI, hasUsefulContent, type ExtractedJobData } from './extraction.data.js';
 import type { ExtractionErrorCode } from './extraction.model.js';
 import { extractFromHtml, looksLikeAccessBarrier, type PageExtraction } from './extractors.js';
+import { isStated } from './gemini.grounding.js';
 import type { GeminiExtractor, GeminiFailureReason, JobReading } from './gemini.client.js';
 import { extractFromLinkedIn } from './linkedin-extractor.js';
 
@@ -21,20 +22,35 @@ const GEMINI_FAILURE_CODES: Record<GeminiFailureReason, ExtractionErrorCode> = {
   NOT_CONFIGURED: 'AI_UNAVAILABLE',
 };
 
-/** Finds the words of a mark in order, whatever the spacing and line breaks between them. */
-function findMark(text: string, mark: string, from = 0): { start: number; end: number } | null {
-  const words = mark.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'));
-  const pattern = new RegExp(words.join('\\s+'), 'giu');
-  pattern.lastIndex = from;
-  const match = pattern.exec(text);
-  return match ? { start: match.index, end: pattern.lastIndex } : null;
+const PLACE_MODES = new Set(['remote', 'hybrid', 'on-site', 'onsite']);
+
+/** Adds the place modes Gemini found when the site's place wins, without repeating or overflowing. */
+function withPlaceModes(siteLocation: string, geminiLocation: string): string {
+  let location = siteLocation;
+  for (const place of geminiLocation.split('; ').map((part) => part.trim())) {
+    if (!PLACE_MODES.has(place.toLowerCase()) || isStated(place, location)) {
+      continue;
+    }
+    const longer = `${location}; ${place}`;
+    if (longer.length <= 200) {
+      location = longer;
+    }
+  }
+  return location;
 }
 
-/** The part of the page between the marks, copied from the page. Null when either is not there. */
-function cutDescription(text: string, marks: { start: string; end: string }): string | null {
-  const first = findMark(text, marks.start);
-  const last = first && findMark(text, marks.end, first.start);
-  return first && last ? text.slice(first.start, last.end) : null;
+/**
+ * Copies the lines Gemini marked, starting no earlier than the visible text. A result under 200
+ * characters on a page with over 1,000 characters of visible text is a mistake, not a description.
+ */
+function copyDescription(page: PageExtraction, lines: { firstLine: number; lastLine: number }): string | null {
+  const contentLines = page.content.split('\n');
+  const first = Math.max(lines.firstLine, page.visibleTextFirstLine);
+  const copied = contentLines.slice(first - 1, lines.lastLine).join('\n').trim();
+  if (copied === '' || (copied.length < 200 && page.visibleText.length > 1000)) {
+    return null;
+  }
+  return copied;
 }
 
 /** The site's own job data wins. Gemini fills in what that does not state. */
@@ -43,14 +59,18 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
   if (reading) {
     const { fields, description, model } = reading;
     const before = { ...draft };
+    const siteLocation = draft.location;
     for (const field of EXTRACTED_FIELDS_FOR_AI) {
       draft[field] ??= fields[field];
+    }
+    if (siteLocation !== null && fields.location !== null) {
+      draft.location = withPlaceModes(siteLocation, fields.location);
     }
     draft.closingDate ??= fields.closingDate;
     if (draft.skills.length === 0 && fields.skills.length > 0) {
       draft.skills = fields.skills;
     }
-    draft.description ??= description && cutDescription(page.visibleText, description);
+    draft.description ??= description && copyDescription(page, description);
 
     const keys = Object.keys(draft) as (keyof ExtractedJobData)[];
     if (keys.some((key) => draft[key] !== before[key])) {

@@ -27,8 +27,8 @@ export interface JobReading {
   pageKind: PageKind;
   /** Values that passed the check. */
   fields: CheckedFields;
-  /** Where the job's own description starts and ends on the page. Not yet looked up there. */
-  description: { start: string; end: string } | null;
+  /** The first and last lines of the page content that hold the description. Not yet copied. */
+  description: { firstLine: number; lastLine: number } | null;
   model: string;
   /** Names of the fields whose value was dropped. */
   dropped: string[];
@@ -48,8 +48,8 @@ const requestedAnswer = z.object({
   internshipDuration: nullableText,
   skills: z.array(z.string()),
   closingDate: z.iso.date().nullable(),
-  descriptionStart: nullableText,
-  descriptionEnd: nullableText,
+  descriptionFirstLine: z.number().int().nullable(),
+  descriptionLastLine: z.number().int().nullable(),
 });
 type AnswerField = keyof z.infer<typeof requestedAnswer>;
 
@@ -63,8 +63,6 @@ export const answerSchema: z.ZodType<{ pageKind: PageKind } & Partial<Record<Ans
 
 const LIMITS = extractedJobDataSchema.shape;
 const MAX_SKILLS = 30;
-// Gemini is asked for 8 words, so a longer mark is not a place on the page.
-const MAX_DESCRIPTION_MARK_CHARS = 200;
 
 /** Null, missing or empty: the model says that the page does not state it. */
 function isBlank(value: unknown): boolean {
@@ -141,13 +139,21 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     closingDate: check('closingDate', LIMITS.closingDate, answer.closingDate, isDateStated),
   };
 
-  const { descriptionStart: rawStart, descriptionEnd: rawEnd } = answer;
-  let description: { start: string; end: string } | null = null;
-  if (typeof rawStart === 'string' && typeof rawEnd === 'string' && !isBlank(rawStart) && !isBlank(rawEnd)) {
-    const start = rawStart.trim();
-    const end = rawEnd.trim();
-    if (start.length <= MAX_DESCRIPTION_MARK_CHARS && end.length <= MAX_DESCRIPTION_MARK_CHARS) {
-      description = { start, end };
+  const first = answer.descriptionFirstLine;
+  const last = answer.descriptionLastLine;
+  let description: { firstLine: number; lastLine: number } | null = null;
+  if (!isBlank(first) || !isBlank(last)) {
+    const lastContentLine = content.split('\n').length;
+    if (
+      typeof first === 'number' &&
+      typeof last === 'number' &&
+      Number.isInteger(first) &&
+      Number.isInteger(last) &&
+      first >= 1 &&
+      first <= last &&
+      last <= lastContentLine
+    ) {
+      description = { firstLine: first, lastLine: last };
     } else {
       dropped.add('description');
     }

@@ -147,4 +147,24 @@ describe('salary', () => {
   it('keeps an amount next to a 0', () => {
     expect(salary({ minValue: 0, maxValue: 500000, unitText: 'YEAR' })).toBe('INR 0–500000 per year');
   });
+
+  it('writes equal ends of a range as one amount', () => {
+    expect(salary({ minValue: 100000, maxValue: 100000, unitText: 'YEAR' })).toBe('INR 100000 per year');
+  });
+});
+
+describe('experience', () => {
+  const experience = (value: unknown): string | null | undefined =>
+    read(posting({ experienceRequirements: value }), [])?.experience;
+
+  it.each(['no requirements', 'None', 'none.', 'N/A', 'n/a.', 'Not specified', 'not specified.', '  None. '])(
+    'treats %j as nothing',
+    (raw) => {
+      expect(experience(raw)).toBeNull();
+    },
+  );
+
+  it('keeps a stated experience phrase', () => {
+    expect(experience('2 years of experience')).toBe('2 years of experience');
+  });
 });

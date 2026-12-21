@@ -319,7 +319,7 @@ describe('the content for the language model', () => {
   });
 
   it('is empty for an empty page and does not throw on text without tags', () => {
-    expect(extractFromHtml('')).toEqual({ jobData: null, content: '', visibleText: '' });
+    expect(extractFromHtml('')).toEqual({ jobData: null, content: '', visibleText: '', visibleTextFirstLine: 1 });
     expect(extractFromHtml('plain text, no tags').visibleText).toBe('plain text, no tags');
   });
 });

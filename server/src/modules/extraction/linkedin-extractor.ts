@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { buildContent, MAX_HTML_CHARS, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
+import { buildPageContent, MAX_HTML_CHARS, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
 import type { SiteJobData } from './job-data.js';
 import { clean, htmlToText } from './page-text.js';
 
@@ -42,10 +42,11 @@ export function extractFromLinkedIn(html: string): PageExtraction | null {
       skills: [],
       closingDate: null,
     };
-    return { jobData, content: buildContent([], jobData, description ?? ''), visibleText: description ?? '' };
+    const visibleText = description ?? '';
+    return { jobData, ...buildPageContent([], jobData, visibleText), visibleText };
   }
 
   // A post has no title or company of its own: its author is often a person, not the employer.
   const post = block(POST_TEXT);
-  return post ? { jobData: null, content: buildContent([], null, post), visibleText: post } : null;
+  return post ? { jobData: null, ...buildPageContent([], null, post), visibleText: post } : null;
 }

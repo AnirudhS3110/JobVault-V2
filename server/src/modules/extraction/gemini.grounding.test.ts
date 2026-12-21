@@ -67,4 +67,20 @@ describe('isDateStated', () => {
     expect(isDateStated('2027-05-01', '05/01/2027')).toBe(false);
     expect(isDateStated('2027-05-05', '05/05/2027')).toBe(true);
   });
+
+  it.each([
+    "Apply By 20 Jan' 27",
+    "Apply By 20 Jan '27",
+    "Apply By Jan 20, '27",
+    'Apply By 20 Jan’ 27',
+  ])('finds 2027-01-20 in %j with an apostrophe before a two-digit year', (text) => {
+    expect(isDateStated('2027-01-20', text)).toBe(true);
+  });
+
+  it.each(["Apply By 20 Jan 27", "Apply By 20 Jan' 26", "Apply By Jan 20, '26"])(
+    'does not find 2027-01-20 in %j without the apostrophe or with another year',
+    (text) => {
+      expect(isDateStated('2027-01-20', text)).toBe(false);
+    },
+  );
 });

@@ -86,6 +86,12 @@ export function isDateStated(isoDate: string, text: string): boolean {
     `${nth}(?:\\s+of)?[\\s-]*${name},?[\\s-]*${year}`,
     `${name}\\s*${nth}(?:,\\s*|\\s+)${year}`,
   ];
+  const shortYear = String(year % 100).padStart(2, '0');
+  const apostrophe = "['’]";
+  forms.push(
+    `${nth}(?:\\s+of)?[\\s-]*${name},?\\s*${apostrophe}\\s*${shortYear}`,
+    `${name}\\s*${nth}(?:,\\s*|\\s+)${apostrophe}\\s*${shortYear}`,
+  );
   if (day > 12 || day === month) {
     forms.push(`${d}(?<sep>[-/.])${m}\\k<sep>${year}`, `${m}(?<sep>[-/.])${d}\\k<sep>${year}`);
   }

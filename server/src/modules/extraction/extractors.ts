@@ -11,6 +11,8 @@ export interface PageExtraction {
   content: string;
   /** The visible text alone: the description is cut from it. */
   visibleText: string;
+  /** 1-based line number in `content` where `visibleText` begins. */
+  visibleTextFirstLine: number;
 }
 
 export const MAX_PAGE_TEXT_CHARS = 20_000;
@@ -45,7 +47,11 @@ function notShown(description: string, visibleText: string): string {
 }
 
 /** Puts the facts first and the text last. Some sites give the full description only in their job data. */
-export function buildContent(facts: readonly string[], jobData: SiteJobData | null, visibleText: string): string {
+export function buildPageContent(
+  facts: readonly string[],
+  jobData: SiteJobData | null,
+  visibleText: string,
+): { content: string; visibleTextFirstLine: number } {
   const lines = [...facts, ...(jobData ? jobDataLines(jobData) : [])];
   const description = notShown(jobData?.description ?? '', visibleText);
   if (description !== '') {
@@ -53,10 +59,11 @@ export function buildContent(facts: readonly string[], jobData: SiteJobData | nu
     // Half each when both are long: the visible text can hold facts that the job data lacks.
     lines.push(`Job data - description: ${description.slice(0, Math.max(room / 2, room - visibleText.length))}`);
   }
-  return [lines.join('\n'), visibleText]
-    .filter((part) => part !== '')
-    .join('\n\n')
-    .slice(0, MAX_PAGE_TEXT_CHARS);
+  const prefix = lines.join('\n');
+  const content = [prefix, visibleText].filter((part) => part !== '').join('\n\n').slice(0, MAX_PAGE_TEXT_CHARS);
+  const visibleTextFirstLine =
+    prefix === '' ? 1 : visibleText === '' ? content.split('\n').length + 1 : prefix.split('\n').length + 2;
+  return { content, visibleTextFirstLine };
 }
 
 function metaContent($: CheerioAPI, property: string): string | null {
@@ -89,7 +96,7 @@ export function extractFromHtml(html: string): PageExtraction {
     ...(site === null ? [] : [`Site: ${site}`]),
     ...headingTexts.map((heading) => `Heading: ${heading}`),
   ];
-  return { jobData, content: buildContent(facts, jobData, visibleText), visibleText };
+  return { jobData, ...buildPageContent(facts, jobData, visibleText), visibleText };
 }
 
 // --- access barriers -----------------------------------------------------------------------

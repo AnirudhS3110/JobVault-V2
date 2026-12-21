@@ -168,7 +168,7 @@ function salaryOf(posting: JsonObject): string | null {
   if (!min && !max && !single) {
     return null; // Not stated, or 0, which sites publish when they do not want to say.
   }
-  const range = min !== null && max !== null ? `${min}–${max}` : String(single ?? min ?? max);
+  const range = min !== null && max !== null && min !== max ? `${min}–${max}` : String(single ?? min ?? max);
   const unit = plain(isObject(value) ? value['unitText'] : null, 20);
   return [currency, range, unit ? `per ${unit.toLowerCase()}` : null].filter(Boolean).join(' ');
 }
@@ -179,7 +179,11 @@ function experienceOf(posting: JsonObject): string | null {
     const months = finiteNumber(requirements['monthsOfExperience']);
     return months === null ? null : months % 12 === 0 ? `${months / 12} years` : `${months} months`;
   }
-  return plain(requirements, 200);
+  const text = plain(requirements, 200);
+  if (text === null || /^(?:no requirements|none|n\/a|not specified)\.?$/i.test(text)) {
+    return null;
+  }
+  return text;
 }
 
 function skillsOf(posting: JsonObject): string[] {

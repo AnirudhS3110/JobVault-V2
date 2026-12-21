@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { extractedJobDataSchema } from './extraction.data.js';
 import type { PageExtraction } from './extractors.js';
-import { checkAnswer, type GeminiExtractor, type JobReading, type JobReadResult } from './gemini.client.js';
+import type { GeminiExtractor, JobReading, JobReadResult } from './gemini.client.js';
 import type { SiteJobData } from './job-data.js';
 import { buildDraft, readJobPage } from './read-job-page.js';
 
@@ -44,6 +44,7 @@ const page = (changes: Partial<PageExtraction> = {}): PageExtraction => ({
   jobData: null,
   content: TEXT,
   visibleText: TEXT,
+  visibleTextFirstLine: 1,
   ...changes,
 });
 
@@ -60,7 +61,7 @@ describe('buildDraft', () => {
       page({ jobData }),
       reading({
         fields: { title: 'Other', company: 'Other', location: 'Pune', skills: ['SQL'], closingDate: '2027-03-31' },
-        description: { start: 'We build', end: 'by email.' },
+        description: { firstLine: 3, lastLine: 5 },
       }),
     );
 
@@ -82,49 +83,94 @@ describe('buildDraft', () => {
   it.each<[string, Changes]>([
     ['skills', { fields: { skills: ['Go'] } }],
     ['a closing date', { fields: { closingDate: '2027-03-31' } }],
-    ['the description marks', { description: { start: 'We build', end: 'by email.' } }],
+    ['the description lines', { description: { firstLine: 3, lastLine: 5 } }],
   ])('says that Gemini helped when it gave only %s', (_name, changes) => {
     expect(buildDraft(page(), reading(changes))).toMatchObject({ usedAi: true, aiModel: 'the-model' });
   });
 
   it('does not say that Gemini helped when it added nothing', () => {
     const jobData = { ...NO_JOB_DATA, title: 'Backend Engineer', description: 'From the site.' };
-    const unused = reading({ fields: { title: 'Other' }, description: { start: 'We build', end: 'by email.' } });
+    const unused = reading({ fields: { title: 'Other' }, description: { firstLine: 3, lastLine: 5 } });
 
     expect(buildDraft(page({ jobData }), unused)).toMatchObject({ usedAi: false, aiModel: null });
     expect(buildDraft(page({ jobData }), null)).toMatchObject({ usedAi: false, aiModel: null });
     expect(buildDraft(page(), reading())).toMatchObject({ usedAi: false, aiModel: null });
   });
 
-  const describedBy = (start: string, end: string, visibleText = TEXT): string | null =>
-    buildDraft(page({ visibleText }), reading({ description: { start, end } })).description;
+  const describedBy = (
+    firstLine: number,
+    lastLine: number,
+    visibleText = TEXT,
+    changes: Partial<PageExtraction> = {},
+  ): string | null =>
+    buildDraft(
+      page({ content: visibleText, visibleText, visibleTextFirstLine: 1, ...changes }),
+      reading({ description: { firstLine, lastLine } }),
+    ).description;
 
-  it('copies the description from the page, from the first mark to the last', () => {
-    expect(describedBy('We build tools for', 'Apply by email.')).toBe(
-      'We build tools\nfor schools. You know Go.\nApply by email.',
-    );
-    expect(describedBy('WE BUILD', 'you know go.')).toBe('We build tools\nfor schools. You know Go.');
+  it('copies the description from the page by its line numbers', () => {
+    expect(describedBy(3, 5)).toBe('We build tools\nfor schools. You know Go.\nApply by email.');
+    expect(describedBy(4, 4)).toBe('for schools. You know Go.');
   });
 
-  it('copies a description so short that both marks are the same words', () => {
-    expect(describedBy('You know Go.', 'You know Go.')).toBe('You know Go.');
+  it('never copies lines before the visible text', () => {
+    const content = `Page title: Acme\n\n${TEXT}`;
+
+    expect(describedBy(1, 4, TEXT, { content, visibleTextFirstLine: 3 })).toBe('Home\nBackend Engineer');
   });
 
-  it.each([
-    ['the start is not on the page', 'We make tools', 'Apply by email.'],
-    ['the end is not on the page', 'We build tools', 'Call us.'],
-    ['the end stands before the start', 'Apply by email.', 'We build tools'],
-  ])('uses the whole visible text when %s', (_name, start, end) => {
-    expect(describedBy(start, end)).toBe(TEXT);
+  it('uses the whole visible text when the copied lines are too short on a long page', () => {
+    const line = 'We build reliable tools for teams. '.repeat(10).trim();
+    const longText = ['Intro.', line, line, line, line].join('\n');
+
+    expect(longText.length).toBeGreaterThan(1000);
+    expect(describedBy(1, 1, longText)).toBe(longText);
   });
 
-  it('reads the marks as plain words, not as a pattern', () => {
-    expect(describedBy('C++ (and', 'Go?', 'Intro. C++ (and\nmaybe) Go? End.')).toBe('C++ (and\nmaybe) Go?');
-    expect(describedBy('.*', '.*')).toBe(TEXT);
+  it('uses the whole visible text when there is no description', () => {
+    expect(buildDraft(page(), reading()).description).toBe(TEXT);
+    expect(buildDraft(page(), null).description).toBe(TEXT);
   });
 
   it('has no description when the page shows no text', () => {
-    expect(buildDraft(page({ visibleText: '' }), reading()).description).toBeNull();
+    expect(
+      buildDraft(page({ content: '', visibleText: '' }), reading({ description: { firstLine: 1, lastLine: 1 } })).description,
+    ).toBeNull();
+  });
+
+  describe('place modes from Gemini', () => {
+    const locationDraft = (siteLocation: string, geminiLocation: string): string | null =>
+      buildDraft(
+        page({ jobData: { ...NO_JOB_DATA, title: 'Backend Engineer', location: siteLocation } }),
+        reading({ fields: { location: geminiLocation } }),
+      ).location;
+
+    it.each([
+      ['Porto, PT', 'Porto; Hybrid', 'Porto, PT; Hybrid'],
+      ['Paris; Remote', 'Remote', 'Paris; Remote'],
+      ['Pune', 'Mumbai', 'Pune'],
+      ['Remote, PT', 'Remote', 'Remote, PT'],
+      ['Pune', 'hybrid; REMOTE; On-site; Onsite', 'Pune; hybrid; REMOTE; On-site; Onsite'],
+    ])('keeps the site place %s and adds only place modes from %s', (site, gemini, expected) => {
+      expect(locationDraft(site, gemini)).toBe(expected);
+    });
+
+    it('only adds a place mode when the whole place stays within 200 characters', () => {
+      const fits = 'a'.repeat(192);
+      const tooLong = 'a'.repeat(193);
+
+      expect(locationDraft(fits, 'Remote')).toBe(`${fits}; Remote`);
+      expect(locationDraft(tooLong, 'Remote')).toBe(tooLong);
+    });
+
+    it('says that Gemini helped when it added a place mode', () => {
+      const draft = buildDraft(
+        page({ jobData: { ...NO_JOB_DATA, title: 'Backend Engineer', location: 'Porto, PT' } }),
+        reading({ fields: { location: 'Hybrid' } }),
+      );
+
+      expect(draft).toMatchObject({ location: 'Porto, PT; Hybrid', usedAi: true, aiModel: 'the-model' });
+    });
   });
 });
 
@@ -233,28 +279,15 @@ describe('readJobPage', () => {
     });
   });
 
-  it('still gives the draft from the site job data when an answer has a 4,000-word mark', async () => {
-    const start = Array.from({ length: 4000 }, (_item, index) => `word${index}`).join(' ');
-    const checked = checkAnswer(
-      {
-        pageKind: 'ONE_JOB',
-        title: null,
-        company: null,
-        locations: [],
-        employmentType: null,
-        experience: null,
-        salary: null,
-        internshipDuration: null,
-        skills: [],
-        closingDate: null,
-        descriptionStart: start,
-        descriptionEnd: 'End.',
-      },
-      LONG,
-    );
+  it('copies the description from the numbered lines of the page content', async () => {
+    const outcome = await read(jobPage, answer({ description: { firstLine: 4, lastLine: 5 } }));
 
-    const outcome = await read(withJobData, { ok: true, reading: { ...checked, model: 'the-model' } });
-
-    expect(outcome).toMatchObject({ ok: true, data: { title: 'Backend Engineer', company: 'Acme' } });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) {
+      return;
+    }
+    expect(outcome.data.description).toContain('Backend Engineer\nWe build reliable');
+    expect(outcome.data.description).not.toContain('Page title:');
+    expect(outcome.data.description).not.toContain('Heading:');
   });
 });
