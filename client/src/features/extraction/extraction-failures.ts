@@ -1,63 +1,69 @@
-import {
-  LIMIT_BODY,
-  LIMIT_TITLE,
-  START_ERROR_TITLE,
-  UNAVAILABLE_BODY,
-  UNAVAILABLE_TITLE,
-  URL_NOT_ALLOWED_MESSAGE,
-} from '@/features/extraction/extraction-copy'
+import { LIMIT_BODY, LIMIT_TITLE, START_ERROR_TITLE, URL_NOT_ALLOWED_MESSAGE } from '@/features/extraction/extraction-copy'
 import { URL_INVALID } from '@/features/jobs/job-form-copy'
 import { describeError } from '@/lib/describe-error'
 import { isApiError } from '@/services/api-error'
 
-/** What the person can do next. Entering the job by hand is offered for every failure. */
-export type FailureAction = 'retry' | 'another-link'
+/** Whether "Try again" is offered: always, never, or once a working Gemini key is saved. */
+export type RetryRule = 'yes' | 'no' | 'with-key'
 
 export interface FailureInfo {
-  title: string
   /** The server's own sentence (fixed and user-safe), shown as plain text; our wording only if it sent none. */
-  body: string
-  /** Extra actions besides "Enter it by hand", which is always there. */
-  actions: readonly FailureAction[]
+  message: string
+  retry: RetryRule
 }
 
-interface FailureRule {
-  title: string
-  fallbackBody: string
-  actions: readonly FailureAction[]
+// Our copy of the server's sentences. Shown only when the server sent none (docs/API.md "Extraction").
+const CANT_READ = "This website can't be read. Enter the job details yourself and post it."
+const NEEDS_KEY = 'Reading links needs a working Gemini key. Add one, or enter the details yourself.'
+const NOT_FINISHED = 'Reading the link did not finish. Try again, or enter the details yourself.'
+const NOT_AVAILABLE = 'Reading links is not available right now. Try again later, or enter the details yourself.'
+const UNKNOWN = 'Something went wrong while reading the page. Try again, or enter the details yourself.'
+
+const RULES: Record<string, FailureInfo> = {
+  SITE_RESTRICTED: { message: CANT_READ, retry: 'no' },
+  ACCESS_RESTRICTED: { message: CANT_READ, retry: 'no' },
+  URL_BLOCKED: { message: CANT_READ, retry: 'no' },
+  UNSUPPORTED_CONTENT: { message: CANT_READ, retry: 'no' },
+  PAGE_TIMEOUT: { message: CANT_READ, retry: 'yes' },
+  NAVIGATION_FAILED: { message: CANT_READ, retry: 'yes' },
+  JOB_LIST: { message: 'This page lists several jobs. Open the one you want and paste its link, or enter the details yourself.', retry: 'no' },
+  NOTHING_EXTRACTED: { message: 'No job was found on this page. It may have closed. Enter the details yourself if you still want to add it.', retry: 'no' },
+  AI_KEY_REQUIRED: { message: NEEDS_KEY, retry: 'with-key' },
+  AI_KEY_MISSING: { message: NEEDS_KEY, retry: 'with-key' },
+  AI_KEY_REJECTED: { message: NEEDS_KEY, retry: 'with-key' },
+  RATE_LIMITED: { message: 'Your Gemini key has reached its limit. Try later, or enter the details yourself.', retry: 'yes' },
+  AI_UNAVAILABLE: { message: 'The AI could not read this page just now. Try again, or enter the details yourself.', retry: 'yes' },
+  TASK_TIMEOUT: { message: NOT_FINISHED, retry: 'yes' },
+  WORKER_ERROR: { message: NOT_FINISHED, retry: 'yes' },
+  QUEUE_UNAVAILABLE: { message: NOT_AVAILABLE, retry: 'yes' },
 }
 
-const MANUAL_HINT = 'You can enter the job details by hand instead.'
-
-const RULES: Record<string, FailureRule> = {
-  SITE_RESTRICTED: { title: "This site can't be read automatically", fallbackBody: `Automatic extraction is not available for this website. ${MANUAL_HINT}`, actions: [] },
-  ACCESS_RESTRICTED: { title: 'The page needs a sign-in or blocks readers', fallbackBody: `The page needs a login or blocks automated access. ${MANUAL_HINT}`, actions: [] },
-  URL_BLOCKED: { title: "That address isn't a public web page", fallbackBody: `This address cannot be opened. ${MANUAL_HINT}`, actions: ['another-link'] },
-  PAGE_TIMEOUT: { title: "The page didn't load", fallbackBody: `The page took too long to load. ${MANUAL_HINT}`, actions: ['retry'] },
-  NAVIGATION_FAILED: { title: "The page didn't load", fallbackBody: `The page could not be opened. ${MANUAL_HINT}`, actions: ['retry'] },
-  UNSUPPORTED_CONTENT: { title: "That link isn't a web page", fallbackBody: `The link does not point to a page that can be read. ${MANUAL_HINT}`, actions: ['another-link'] },
-  NOTHING_EXTRACTED: { title: 'No job details found on the page', fallbackBody: `Nothing that looks like a job could be found. ${MANUAL_HINT}`, actions: ['another-link'] },
-  TASK_TIMEOUT: { title: "Reading the page didn't finish", fallbackBody: `Reading did not finish in time. ${MANUAL_HINT}`, actions: ['retry'] },
-  WORKER_ERROR: { title: "Reading the page didn't finish", fallbackBody: `Reading failed unexpectedly. ${MANUAL_HINT}`, actions: ['retry'] },
-  QUEUE_UNAVAILABLE: { title: "Reading the page didn't finish", fallbackBody: `Reading is temporarily unavailable. ${MANUAL_HINT}`, actions: ['retry'] },
-}
-
-const UNKNOWN_RULE: FailureRule = { title: 'Reading the page failed', fallbackBody: `Something went wrong while reading the page. ${MANUAL_HINT}`, actions: ['retry'] }
+const UNKNOWN_RULE: FailureInfo = { message: UNKNOWN, retry: 'yes' }
 
 /** Branches on the task's error code, never on its message (docs/API.md section 1). */
 export function describeTaskFailure(error: { code: string; message: string } | null | undefined): FailureInfo {
   const rule = (error && RULES[error.code]) || UNKNOWN_RULE
   const sentence = error?.message.trim()
-  return { title: rule.title, body: sentence ? sentence : rule.fallbackBody, actions: rule.actions }
+  return { message: sentence ? sentence : rule.message, retry: rule.retry }
 }
 
 /** What a failed `POST /api/extractions` means for the page. */
 export type StartFailure =
   | { kind: 'field'; message: string }
   | { kind: 'restricted'; message: string }
+  /** 409: no working Gemini key. Not an error: the page shows the card to add one. */
+  | { kind: 'key-required' }
   | { kind: 'limit'; title: string; body: string }
-  | { kind: 'unavailable'; title: string; body: string }
+  | { kind: 'unavailable'; message: string }
   | { kind: 'other'; title: string; body: string }
+
+/** The failures of starting that show as a notice. The others have a place of their own: the field, the manual form, the key card. */
+export type Problem = Exclude<StartFailure, { kind: 'field' } | { kind: 'restricted' } | { kind: 'key-required' }>
+
+/** The failure as a notice, or null when it shows somewhere else (or there is none). */
+export function problemOf(failure: StartFailure | null): Problem | null {
+  return failure && failure.kind !== 'field' && failure.kind !== 'restricted' && failure.kind !== 'key-required' ? failure : null
+}
 
 export function describeStartError(error: unknown): StartFailure {
   if (isApiError(error)) {
@@ -68,10 +74,12 @@ export function describeStartError(error: unknown): StartFailure {
         return { kind: 'field', message: URL_NOT_ALLOWED_MESSAGE }
       case 'SITE_RESTRICTED':
         return { kind: 'restricted', message: error.message }
+      case 'AI_KEY_REQUIRED':
+        return { kind: 'key-required' }
       case 'EXTRACTION_LIMIT_REACHED':
         return { kind: 'limit', title: LIMIT_TITLE, body: LIMIT_BODY }
       case 'EXTRACTION_UNAVAILABLE':
-        return { kind: 'unavailable', title: UNAVAILABLE_TITLE, body: UNAVAILABLE_BODY }
+        return { kind: 'unavailable', message: error.message.trim() || NOT_AVAILABLE }
     }
   }
   return { kind: 'other', title: START_ERROR_TITLE, body: describeError(error) }

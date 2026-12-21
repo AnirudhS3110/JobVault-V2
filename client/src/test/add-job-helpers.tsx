@@ -1,10 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 import type { QueryClient } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { dashboardKeys } from '@/features/dashboard/dashboard-api'
 import { jobKeys } from '@/features/jobs/jobs-api'
+import { fakeAiKeyServer, makeAiKey } from '@/test/ai-key-handlers'
 import { meSignedIn } from '@/test/auth-handlers'
 import { fakeExtractionServer, NEW_JOB_ID } from '@/test/extraction-handlers'
 import { makeJob } from '@/test/jobs-handlers'
@@ -34,16 +35,20 @@ export const newJobPage = http.get('*/api/jobs/:id', ({ params }) =>
     : HttpResponse.json({ success: false, error: { code: 'NOT_FOUND', message: 'Job not found' } }, { status: 404 }),
 )
 
-/** Opens the Add job page at `path` against a fake extraction server (and the page a saved job leads to). */
+/**
+ * Opens the Add job page at `path` against a fake extraction server (and the page a saved job leads to). Reading links
+ * needs a Gemini key, so the person starts with a working one; pass `aiKeyHandlers` for any other state of it.
+ */
 export function openAddJob(
   path = '/jobs/new',
   options: Parameters<typeof fakeExtractionServer>[0] = {},
   /** Runs before the page renders, to put tasks in the fake server (a reload, a shared link). */
   prepare?: (fake: ReturnType<typeof fakeExtractionServer>) => void,
+  aiKeyHandlers: readonly RequestHandler[] = fakeAiKeyServer(makeAiKey()).handlers,
 ) {
   const fake = fakeExtractionServer(options)
   prepare?.(fake)
-  server.use(meSignedIn(), ...fake.handlers, newJobPage)
+  server.use(meSignedIn(), ...aiKeyHandlers, ...fake.handlers, newJobPage)
   const view = renderApp(path)
   return { fake, ...view }
 }

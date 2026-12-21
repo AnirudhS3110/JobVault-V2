@@ -97,7 +97,7 @@ describe('Add job: enter it by hand', () => {
     startClock()
     openAddJob('/jobs/new?mode=manual')
     await screen.findByLabelText(/Job title/, undefined, LOAD_WAIT)
-    expect(screen.queryByText(/Automatic extraction is not available/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/This website can't be read/)).not.toBeInTheDocument()
   })
 
   it('"Paste a link instead" goes back to the link form', async () => {

@@ -1,7 +1,6 @@
 import { Info, Sparkles } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
-import { AiRetryOffer } from '@/features/extraction/ai-retry-offer'
 import { draftToFormValues, missingRequiredLabels, usedAi } from '@/features/extraction/draft-values'
 import {
   ADD_JOB,
@@ -27,9 +26,6 @@ interface ReviewDraftProps {
   /** Saves the checked values as a job. A `VALIDATION_ERROR` it throws is shown by the form next to the fields. */
   onSubmit: (values: JobFormValues) => Promise<unknown>
   onUseAnotherLink: () => void
-  /** Reads the same link again, once the person has added a key for AI help. */
-  onReadAgain: () => void
-  isStarting: boolean
 }
 
 /**
@@ -37,7 +33,7 @@ interface ReviewDraftProps {
  * the visibility stays unchosen: the form refuses to save until one is picked (docs/DECISIONS.md J4). The exception is
  * a person who came from a community to share a job there.
  */
-export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink, onReadAgain, isStarting }: ReviewDraftProps) {
+export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink }: ReviewDraftProps) {
   const initialValues = useMemo(() => sharedInCommunity(draftToFormValues(task), community), [task, community])
   const missing = missingRequiredLabels(task)
   const host = parseWebUrl(task.sourceUrl)?.host ?? task.sourceUrl
@@ -58,7 +54,6 @@ export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink, onRea
       {missing.length > 0 && (
         <InlineNotice icon={Info} title={missingNotice(missing)} />
       )}
-      {missing.length > 0 && !usedAi(task) && <AiRetryOffer task={task} onReadAgain={onReadAgain} isStarting={isStarting} />}
       <JobForm
         initialValues={initialValues}
         submitLabel={ADD_JOB}

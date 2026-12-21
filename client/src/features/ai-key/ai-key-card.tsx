@@ -3,12 +3,11 @@ import { useId } from 'react'
 import type { AiKeyState } from '@/features/ai-key/ai-key-api'
 import { OFFER_BODY, OFFER_TITLE, REJECTED_BODY, REJECTED_TITLE } from '@/features/ai-key/ai-key-copy'
 import { AiKeyForm } from '@/features/ai-key/ai-key-form'
-import { useAiKey } from '@/features/ai-key/use-ai-key'
 import { cn } from '@/lib/utils'
 
 /**
  * Invites the person to add a key, or to replace one Google refused. Nothing when their key works or the server cannot
- * store keys, and nothing while that is unknown: AI help is an extra, so it never blocks or alarms.
+ * store keys, and nothing while that is unknown. The page decides what else to show in those cases.
  */
 export function AiKeyCard({ state }: { state: AiKeyState | undefined }) {
   const titleId = useId()
@@ -33,9 +32,4 @@ export function AiKeyCard({ state }: { state: AiKeyState | undefined }) {
       <AiKeyForm />
     </section>
   )
-}
-
-/** The card for a page that does not need the state itself. */
-export function AiKeyOffer() {
-  return <AiKeyCard state={useAiKey().data} />
 }

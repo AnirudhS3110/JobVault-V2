@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { advance, openAddJob, submitLink, startClock, waitUntil } from '@/test/add-job-helpers'
-import { errorEnvelope, failureMessages, makeDraft, PAGE_URL, RESTRICTED_URL } from '@/test/extraction-handlers'
+import { errorEnvelope, failureMessages, makeDraft, NEW_JOB_ID, PAGE_URL, RESTRICTED_URL } from '@/test/extraction-handlers'
 import { server } from '@/test/msw-server'
 
 // Rendering the whole form in jsdom, with polling pauses jumped over, can take a few seconds on a busy machine.
@@ -14,42 +14,44 @@ afterEach(() => {
 })
 
 const CASES = [
-  { code: 'SITE_RESTRICTED', title: "This site can't be read automatically", retry: false, another: false },
-  { code: 'ACCESS_RESTRICTED', title: 'The page needs a sign-in or blocks readers', retry: false, another: false },
-  { code: 'URL_BLOCKED', title: "That address isn't a public web page", retry: false, another: true },
-  { code: 'PAGE_TIMEOUT', title: "The page didn't load", retry: true, another: false },
-  { code: 'NAVIGATION_FAILED', title: "The page didn't load", retry: true, another: false },
-  { code: 'UNSUPPORTED_CONTENT', title: "That link isn't a web page", retry: false, another: true },
-  { code: 'NOTHING_EXTRACTED', title: 'No job details found on the page', retry: false, another: true },
-  { code: 'TASK_TIMEOUT', title: "Reading the page didn't finish", retry: true, another: false },
-  { code: 'WORKER_ERROR', title: "Reading the page didn't finish", retry: true, another: false },
-  { code: 'QUEUE_UNAVAILABLE', title: "Reading the page didn't finish", retry: true, another: false },
+  { code: 'SITE_RESTRICTED', retry: false },
+  { code: 'ACCESS_RESTRICTED', retry: false },
+  { code: 'URL_BLOCKED', retry: false },
+  { code: 'UNSUPPORTED_CONTENT', retry: false },
+  { code: 'PAGE_TIMEOUT', retry: true },
+  { code: 'NAVIGATION_FAILED', retry: true },
+  { code: 'JOB_LIST', retry: false },
+  { code: 'NOTHING_EXTRACTED', retry: false },
+  { code: 'RATE_LIMITED', retry: true },
+  { code: 'AI_UNAVAILABLE', retry: true },
+  { code: 'TASK_TIMEOUT', retry: true },
+  { code: 'WORKER_ERROR', retry: true },
+  { code: 'QUEUE_UNAVAILABLE', retry: true },
 ] as const
 
 describe('Add job: a task that fails', () => {
-  it.each(CASES)('$code: says what happened, in the server’s words, and offers the way on', async ({ code, title, retry, another }) => {
+  it.each(CASES)('$code: one sentence from the server above the form, with the link filled in', async ({ code, retry }) => {
     const user = startClock()
     openAddJob('/jobs/new', { script: [], outcome: { kind: 'failed', code } })
     await submitLink(user, PAGE_URL)
 
-    expect(await screen.findByRole('heading', { name: title }, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.getByText(failureMessages[code] ?? '')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enter it by hand' })).toBeInTheDocument()
+    // getByText throws when the sentence is on screen twice, so this also checks that no title repeats it.
+    expect(await screen.findByText(failureMessages[code] ?? '', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Enter a job by hand' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Original posting/)).toHaveValue(PAGE_URL)
     expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(retry)
-    expect(screen.queryByRole('button', { name: 'Use another link' }) !== null).toBe(another)
+    expect(screen.queryByLabelText('Gemini API key')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Use another link' })).not.toBeInTheDocument()
   })
 
-  it('opens the manual form with the link filled in', async () => {
+  it('shows the notice and the form on one screen, at the task address', async () => {
     const user = startClock()
     const { router } = openAddJob('/jobs/new', { script: [], outcome: { kind: 'failed', code: 'ACCESS_RESTRICTED' } })
     await submitLink(user, PAGE_URL)
-    // The progress screen has the same button, so wait for the failure itself before clicking.
-    await screen.findByRole('heading', { name: 'The page needs a sign-in or blocks readers' }, { timeout: 4000 })
-    await user.click(screen.getByRole('button', { name: 'Enter it by hand' }))
+    await screen.findByText(failureMessages.ACCESS_RESTRICTED ?? '', undefined, { timeout: 4000 })
 
-    expect(await screen.findByRole('heading', { name: 'Enter a job by hand' }, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Original posting/)).toHaveValue(PAGE_URL)
-    expect(router.state.location.search).toBe(`?mode=manual&url=${encodeURIComponent(PAGE_URL)}`)
+    expect(screen.getByLabelText(/Job title/)).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?task=665f1c2e9b1e8a0012340001')
   })
 
   it('"Try again" reads the same link again as a new task', async () => {
@@ -62,20 +64,37 @@ describe('Add job: a task that fails', () => {
     await waitUntil(() => expect(router.state.location.search).toBe('?task=665f1c2e9b1e8a0012340002'))
   })
 
-  it('"Use another link" returns to an empty link form', async () => {
+  it('"Paste a link instead" returns to an empty link form', async () => {
     const user = startClock()
     openAddJob('/jobs/new', { script: [], outcome: { kind: 'failed', code: 'NOTHING_EXTRACTED' } })
     await submitLink(user, PAGE_URL)
-    await user.click(await screen.findByRole('button', { name: 'Use another link' }, { timeout: 4000 }))
+    await user.click(await screen.findByRole('button', { name: 'Paste a link instead' }, { timeout: 4000 }))
     expect(await screen.findByLabelText('Link to the job posting')).toHaveValue('')
   })
 
-  it('renders an unknown failure code with the server sentence and a way out', async () => {
+  it('posts the form with the existing create call and goes to the new job', async () => {
+    const user = startClock()
+    const { fake, router } = openAddJob('/jobs/new', { script: [], outcome: { kind: 'failed', code: 'ACCESS_RESTRICTED' } })
+    await submitLink(user, PAGE_URL)
+    await user.type(await screen.findByLabelText(/Job title/, undefined, { timeout: 4000 }), 'Data Analyst')
+    await user.type(screen.getByLabelText(/^Company/), 'Initech')
+    await user.click(screen.getByRole('radio', { name: /Private/ }))
+    await user.click(screen.getByRole('button', { name: 'Add job' }))
+
+    await screen.findByRole('heading', { name: 'The new job' }, { timeout: 4000 })
+    expect(fake.created).toHaveLength(1)
+    expect(fake.created[0]).toMatchObject({ title: 'Data Analyst', company: 'Initech', sourceUrl: PAGE_URL, visibility: 'PRIVATE' })
+    expect(fake.confirms).toHaveLength(0)
+    expect(router.state.location.pathname).toBe(`/jobs/${NEW_JOB_ID}`)
+  })
+
+  it('renders an unknown failure code with the server sentence, the form and "Try again"', async () => {
     const user = startClock()
     openAddJob('/jobs/new', { script: [], outcome: { kind: 'failed', code: 'SOMETHING_NEW' } })
     await submitLink(user, PAGE_URL)
-    expect(await screen.findByRole('heading', { name: 'Reading the page failed' }, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enter it by hand' })).toBeInTheDocument()
+    expect(await screen.findByText('Extraction failed.', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Job title/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })
 
@@ -88,6 +107,7 @@ describe('Add job: a link that is refused at once', () => {
     expect(await screen.findByRole('heading', { name: 'Enter a job by hand' }, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByLabelText(/Original posting/)).toHaveValue(RESTRICTED_URL)
     expect(screen.getByText(failureMessages.SITE_RESTRICTED ?? '')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     expect(router.state.location.search).toContain('mode=manual')
     expect(fake.pollRequests).toHaveLength(0)
     await advance(10_000)
@@ -107,13 +127,15 @@ describe('Add job: a link that is refused at once', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
-  it('an unavailable reader (503) has its own text and "Try again" works once it is back', async () => {
+  it('an unavailable reader (503) shows the server sentence and "Try again" works once it is back', async () => {
     const user = startClock()
     const { fake } = openAddJob()
-    server.use(http.post('*/api/extractions', () => errorEnvelope(503, 'EXTRACTION_UNAVAILABLE', 'Extraction is temporarily unavailable.'), { once: true }))
+    server.use(http.post('*/api/extractions', () => errorEnvelope(503, 'EXTRACTION_UNAVAILABLE', failureMessages.EXTRACTION_UNAVAILABLE ?? ''), { once: true }))
     await submitLink(user, PAGE_URL)
 
-    expect(await screen.findByRole('alert', undefined, { timeout: 4000 })).toHaveTextContent("Reading links isn't available right now")
+    const alert = await screen.findByRole('alert', undefined, { timeout: 4000 })
+    expect(alert).toHaveTextContent(failureMessages.EXTRACTION_UNAVAILABLE ?? '')
+    expect(screen.getAllByText(failureMessages.EXTRACTION_UNAVAILABLE ?? '')).toHaveLength(1)
     expect(screen.getByLabelText('Link to the job posting')).toHaveValue(PAGE_URL)
 
     await user.click(screen.getByRole('button', { name: 'Try again' }))

@@ -38,12 +38,13 @@ describe('Add job: a reload picks the task up again', () => {
     expect(screen.getByLabelText(/Original posting/)).toHaveValue('https://careers.example.com/jobs/backend-engineer')
   })
 
-  it('a failed task shows why', async () => {
+  it('a failed task shows why, above the form with its link', async () => {
     startClock()
     openAddJob(TASK_URL, { outcome: { kind: 'failed', code: 'ACCESS_RESTRICTED' } }, (fake) =>
       fake.seed(makeTask({ status: 'FAILED', stage: 'FAILED', error: { code: 'ACCESS_RESTRICTED', message: failureMessages.ACCESS_RESTRICTED ?? '' } })),
     )
-    expect(await screen.findByRole('heading', { name: 'The page needs a sign-in or blocks readers' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText(failureMessages.ACCESS_RESTRICTED ?? '', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Original posting/)).toHaveValue('https://careers.example.com/jobs/backend-engineer')
   })
 
   it('a draft that was already saved leads to its job, not to a second form', async () => {

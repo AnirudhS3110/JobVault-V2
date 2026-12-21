@@ -41,3 +41,15 @@ export function useDeleteAiKey() {
     },
   })
 }
+
+/**
+ * Reading a link was refused for want of a working key (409), whatever the page last heard. Shows that the key is not
+ * there, so the card to add one replaces the link box. No request: the server has just said it.
+ */
+export function useMarkAiKeyRequired() {
+  const queryClient = useQueryClient()
+  return async () => {
+    await queryClient.cancelQueries({ queryKey: aiKeyKeys.all })
+    queryClient.setQueryData<AiKeyState>(aiKeyKeys.all, (state) => state && { ...state, key: null })
+  }
+}

@@ -7,46 +7,52 @@ const KNOWN_CODES = [
   'SITE_RESTRICTED',
   'ACCESS_RESTRICTED',
   'URL_BLOCKED',
+  'UNSUPPORTED_CONTENT',
   'PAGE_TIMEOUT',
   'NAVIGATION_FAILED',
-  'UNSUPPORTED_CONTENT',
+  'JOB_LIST',
   'NOTHING_EXTRACTED',
+  'AI_KEY_REQUIRED',
+  'AI_KEY_MISSING',
+  'AI_KEY_REJECTED',
+  'RATE_LIMITED',
+  'AI_UNAVAILABLE',
   'TASK_TIMEOUT',
   'WORKER_ERROR',
   'QUEUE_UNAVAILABLE',
 ] as const
 
+const retryOf = (code: string) => describeTaskFailure({ code, message: 'x' }).retry
+
 describe('describeTaskFailure', () => {
-  it.each(KNOWN_CODES)('has its own title for %s and shows the server sentence', (code) => {
-    const info = describeTaskFailure({ code, message: failureMessages[code] ?? '' })
-    expect(info.title).not.toBe('Reading the page failed')
-    expect(info.body).toBe(failureMessages[code])
+  it.each(KNOWN_CODES)('shows the server sentence for %s', (code) => {
+    expect(describeTaskFailure({ code, message: failureMessages[code] ?? '' }).message).toBe(failureMessages[code])
+  })
+
+  it.each(KNOWN_CODES)('has its own sentence for %s when the server sends none', (code) => {
+    expect(describeTaskFailure({ code, message: '  ' }).message).toBe(failureMessages[code])
   })
 
   it('offers "try again" only where trying again can help', () => {
-    const retryable = KNOWN_CODES.filter((code) => describeTaskFailure({ code, message: 'x' }).actions.includes('retry'))
-    expect(retryable).toEqual(['PAGE_TIMEOUT', 'NAVIGATION_FAILED', 'TASK_TIMEOUT', 'WORKER_ERROR', 'QUEUE_UNAVAILABLE'])
+    const retryable = KNOWN_CODES.filter((code) => retryOf(code) === 'yes')
+    expect(retryable).toEqual(['PAGE_TIMEOUT', 'NAVIGATION_FAILED', 'RATE_LIMITED', 'AI_UNAVAILABLE', 'TASK_TIMEOUT', 'WORKER_ERROR', 'QUEUE_UNAVAILABLE'])
   })
 
-  it('offers "use another link" where the link itself is the problem', () => {
-    const another = KNOWN_CODES.filter((code) => describeTaskFailure({ code, message: 'x' }).actions.includes('another-link'))
-    expect(another).toEqual(['URL_BLOCKED', 'UNSUPPORTED_CONTENT', 'NOTHING_EXTRACTED'])
+  it('offers "try again" for a key problem only once a working key is saved', () => {
+    expect(KNOWN_CODES.filter((code) => retryOf(code) === 'with-key')).toEqual(['AI_KEY_REQUIRED', 'AI_KEY_MISSING', 'AI_KEY_REJECTED'])
   })
 
-  it('never offers anything but manual entry for a restricted site', () => {
-    expect(describeTaskFailure({ code: 'SITE_RESTRICTED', message: 'x' }).actions).toEqual([])
-    expect(describeTaskFailure({ code: 'ACCESS_RESTRICTED', message: 'x' }).actions).toEqual([])
+  it('never offers "try again" where the page itself is the problem', () => {
+    for (const code of ['SITE_RESTRICTED', 'ACCESS_RESTRICTED', 'URL_BLOCKED', 'UNSUPPORTED_CONTENT', 'JOB_LIST', 'NOTHING_EXTRACTED']) {
+      expect(retryOf(code)).toBe('no')
+    }
   })
 
   it('still gives a sensible answer for a code it does not know, and for no error at all', () => {
-    expect(describeTaskFailure({ code: 'SOMETHING_NEW', message: 'It broke.' })).toMatchObject({ title: 'Reading the page failed', body: 'It broke.' })
+    expect(describeTaskFailure({ code: 'SOMETHING_NEW', message: 'It broke.' })).toEqual({ message: 'It broke.', retry: 'yes' })
     const none = describeTaskFailure(null)
-    expect(none.title).toBe('Reading the page failed')
-    expect(none.body).toContain('enter the job details by hand')
-  })
-
-  it('falls back to its own wording when the server sentence is empty', () => {
-    expect(describeTaskFailure({ code: 'PAGE_TIMEOUT', message: '  ' }).body).toContain('too long')
+    expect(none.retry).toBe('yes')
+    expect(none.message).toContain('enter the details yourself')
   })
 })
 
@@ -62,13 +68,19 @@ describe('describeStartError', () => {
     expect(describeStartError(apiError(422, 'SITE_RESTRICTED', 'Not for this site.'))).toEqual({ kind: 'restricted', message: 'Not for this site.' })
   })
 
-  it('has its own text for the limit (429) and for an unavailable queue (503)', () => {
+  it('asks for a key when the server says one is required (409)', () => {
+    expect(describeStartError(apiError(409, 'AI_KEY_REQUIRED'))).toEqual({ kind: 'key-required' })
+  })
+
+  it('has its own text for the limit (429) and the server sentence for an unavailable reader (503)', () => {
     const limit = describeStartError(apiError(429, 'EXTRACTION_LIMIT_REACHED'))
     expect(limit.kind).toBe('limit')
     expect(limit).toHaveProperty('title', expect.any(String))
-    const down = describeStartError(apiError(503, 'EXTRACTION_UNAVAILABLE'))
-    expect(down.kind).toBe('unavailable')
-    expect(down).toHaveProperty('body', expect.stringContaining('Try again'))
+    expect(describeStartError(apiError(503, 'EXTRACTION_UNAVAILABLE', 'Not now.'))).toEqual({ kind: 'unavailable', message: 'Not now.' })
+  })
+
+  it('uses its own sentence for an unavailable reader when the server sends none', () => {
+    expect(describeStartError(apiError(503, 'EXTRACTION_UNAVAILABLE', ''))).toEqual({ kind: 'unavailable', message: failureMessages.EXTRACTION_UNAVAILABLE })
   })
 
   it('describes anything else without showing internals', () => {

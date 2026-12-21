@@ -7,7 +7,7 @@ import {
   CANCEL_REPLACE,
   KEY_LABEL,
   KEY_WORKING,
-  OFFER_BODY,
+  PROFILE_OFFER_BODY,
   REJECTED_BODY,
   REJECTED_TITLE,
   REMOVE_BODY,
@@ -92,7 +92,7 @@ export function AiKeySection() {
         <SavedKey saved={saved} onRemove={() => setConfirming(true)} />
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{OFFER_BODY}</p>
+          <p className="text-sm text-muted-foreground">{PROFILE_OFFER_BODY}</p>
           <AiKeyForm />
         </>
       )}

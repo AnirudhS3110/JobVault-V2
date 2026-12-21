@@ -2,12 +2,14 @@
 
 export const AI_STUDIO_URL = 'https://aistudio.google.com/apikey'
 
-export const OFFER_TITLE = 'Fill in missing details with AI'
-export const OFFER_BODY =
-  "Details such as experience, skills and salary are often buried in the text of a posting. Add your own Gemini API key and Google's AI will look for them and find job matches for your preferences. Reading links works without it; reading a resume and finding matches need your key."
+export const OFFER_TITLE = 'Add your Gemini key to read job links'
+export const OFFER_BODY = 'Reading a link uses your own Gemini API key. You can also enter the job yourself.'
+/** On the profile page, where the key is for more than links. */
+export const PROFILE_OFFER_BODY =
+  'Reading a job link, reading a resume and finding job matches for your preferences all use your own Gemini API key. Adding jobs by hand never needs one.'
 export const REJECTED_TITLE = 'Google refused your Gemini API key'
 export const REJECTED_BODY =
-  'It may have been deleted or restricted, so AI help is off. Reading links still works. Reading a resume and finding matches need a working key. Add a new key to turn AI help back on.'
+  'It may have been deleted or restricted. Reading a link, reading a resume and finding matches need a working key. Add a new key to use them again.'
 
 export const GET_KEY = 'Get a key from Google AI Studio'
 export const KEY_LABEL = 'Gemini API key'
@@ -18,14 +20,10 @@ export const SAVE_KEY = 'Save key'
 export const SAVING_KEY = 'Checking with Google…'
 export const KEY_SAVED = 'Gemini API key saved'
 
-export const READ_AGAIN_TITLE = 'Your key was added after this page was read'
-export const READ_AGAIN_BODY = 'Read the page again to let AI look for what is missing. It counts as another link, and changes you made below are not kept.'
-export const READ_AGAIN = 'Read again with AI'
-
 export const SECTION_TITLE = 'AI help'
 export const SECTION_LOAD_FAILED = "Couldn't load your AI settings"
 export const TRY_AGAIN = 'Try again'
-export const KEY_WORKING = "AI looks for details a page doesn't list separately, such as experience, skills and salary, and finds job matches for your preferences. The text of almost every posting you read is sent to Google."
+export const KEY_WORKING = 'Your key reads the job links you add, reads your resume and finds job matches for your preferences. The text of each page, resume and job it reads is sent to Google.'
 export const savedOn = (date: string) => `Saved ${date}`
 export const REPLACE_KEY = 'Replace key'
 export const CANCEL_REPLACE = 'Keep the current key'

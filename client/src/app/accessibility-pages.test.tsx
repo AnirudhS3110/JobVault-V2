@@ -233,7 +233,27 @@ describe('Add job', () => {
     openAddJob(TASK_PATH, { script: [], outcome: { kind: 'failed', code: 'ACCESS_RESTRICTED' } }, (fake) =>
       fake.seed(makeTask({ status: 'FAILED', stage: 'FAILED', error: { code: 'ACCESS_RESTRICTED', message: failureMessages.ACCESS_RESTRICTED ?? '' } })),
     )
-    await screen.findByRole('heading', { name: 'The page needs a sign-in or blocks readers' }, LOAD_WAIT)
+    await screen.findByText(failureMessages.ACCESS_RESTRICTED ?? '', {}, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing when reading failed for want of a key (the notice, the key card and the form)', async () => {
+    openAddJob(
+      TASK_PATH,
+      { script: [], outcome: { kind: 'failed', code: 'AI_KEY_REJECTED' } },
+      (fake) => fake.seed(makeTask({ status: 'FAILED', stage: 'FAILED', error: { code: 'AI_KEY_REJECTED', message: failureMessages.AI_KEY_REJECTED ?? '' } })),
+      fakeAiKeyServer(makeAiKey({ status: 'REJECTED' })).handlers,
+    )
+    await screen.findByText(failureMessages.AI_KEY_REJECTED ?? '', {}, LOAD_WAIT)
+    await screen.findByRole('heading', { name: 'Google refused your Gemini API key' }, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing at the start without a key (the key card and entering by hand)', async () => {
+    openAddJob('/jobs/new', {}, undefined, fakeAiKeyServer(null).handlers)
+    await screen.findByRole('heading', { name: 'Add your Gemini key to read job links' }, LOAD_WAIT)
 
     await expectNoAxeViolations()
   }, SLOW)

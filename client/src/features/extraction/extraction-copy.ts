@@ -4,7 +4,7 @@ import { JOB_LIMITS } from '@/features/jobs/job-limits'
 // The words of the Add job page. An action keeps one name from its button to its toast (docs/DECISIONS.md O10).
 
 export const ADD_JOB_TITLE = 'Add a job'
-export const ADD_JOB_DESCRIPTION = 'Paste the link to a posting and check what we find before anything is saved.'
+export const ADD_JOB_DESCRIPTION = 'Read a posting from its link and check what we find before anything is saved, or enter it by hand.'
 
 // The link form
 export const URL_LABEL = 'Link to the job posting'
@@ -19,16 +19,14 @@ export const SIDE_DOOR_QUESTION = "No link, or the site won't let us read it?"
 export const ENTER_BY_HAND = 'Enter it by hand'
 export const USE_ANOTHER_LINK = 'Use another link'
 export const PASTE_A_LINK = 'Paste a link instead'
+export const LINKS_UNAVAILABLE = 'Reading links is not available on this server. Enter the job by hand.'
+export const LOADING_KEY_LABEL = 'Checking for your Gemini key'
 
 // Starting a task fails
 export const LIMIT_TITLE = "You've reached the limit for reading links"
 export const LIMIT_BODY = 'There is a limit on how many links can be read at once and per day. Wait for the ones in progress to finish, or enter the job by hand.'
-export const UNAVAILABLE_TITLE = "Reading links isn't available right now"
-export const UNAVAILABLE_BODY = 'The service that reads postings is not reachable. Try again in a little while, or enter the job by hand.'
 export const TRY_AGAIN = 'Try again'
 export const START_ERROR_TITLE = "Couldn't start reading the link"
-/** Shown above the manual form when the site is restricted and the server sent no sentence of its own. */
-export const RESTRICTED_FALLBACK = 'Automatic extraction is not available for this website. You can enter the job details by hand instead.'
 
 // Progress
 export const PROGRESS_TITLE = 'Reading the posting'

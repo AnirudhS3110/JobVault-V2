@@ -29,8 +29,10 @@ interface UrlFormProps {
   isSubmitting: boolean
   /** The server's complaint about the link, shown on the field until the person edits it. */
   serverError?: string
-  /** The person edited the link, so an earlier complaint no longer applies. */
-  onEdit?: () => void
+  /** What is in the box at the start, when the person typed a link before this form was last shown. */
+  defaultUrl?: string
+  /** The person edited the link (this is the text now), so an earlier complaint no longer applies. */
+  onEdit?: (url: string) => void
   /** Opens the manual form; the link typed so far comes along when it is usable. */
   onEnterByHand: (url: string) => void
 }
@@ -39,10 +41,10 @@ interface UrlFormProps {
  * The one main path of the page: a link and a button. Entering the job by hand is always one click away, because some
  * sites can never be read (docs/PRD.md section 3.2).
  */
-export function UrlForm({ onSubmit, isSubmitting, serverError, onEdit, onEnterByHand }: UrlFormProps) {
+export function UrlForm({ onSubmit, isSubmitting, serverError, defaultUrl = '', onEdit, onEnterByHand }: UrlFormProps) {
   const { register, handleSubmit, getValues, formState } = useForm<UrlFormValues>({
     resolver: zodResolver(urlFormSchema),
-    defaultValues: { url: '' },
+    defaultValues: { url: defaultUrl },
   })
   const message = formState.errors.url?.message ?? serverError
 
@@ -67,7 +69,7 @@ export function UrlForm({ onSubmit, isSubmitting, serverError, onEdit, onEnterBy
             placeholder="https://"
             aria-invalid={message ? true : undefined}
             aria-describedby="extraction-url-help"
-            {...register('url', { onChange: onEdit })}
+            {...register('url', { onChange: (event: { target: { value: string } }) => onEdit?.(event.target.value) })}
           />
         </JobFormField>
         <div>

@@ -52,17 +52,30 @@ export const STAGE_SCRIPT: readonly Pick<ExtractionTask, 'status' | 'stage'>[] =
   { status: 'PROCESSING', stage: 'NORMALIZING' },
 ]
 
+const CANT_READ = "This website can't be read. Enter the job details yourself and post it."
+const NEEDS_KEY = 'Reading links needs a working Gemini key. Add one, or enter the details yourself.'
+const NOT_FINISHED = 'Reading the link did not finish. Try again, or enter the details yourself.'
+const NOT_AVAILABLE = 'Reading links is not available right now. Try again later, or enter the details yourself.'
+
+/** The sentence the server sends for each code (docs/API.md "Extraction"). */
 export const failureMessages: Record<string, string> = {
-  SITE_RESTRICTED: 'Automatic extraction is not available for this website. You can enter the job details manually instead.',
-  ACCESS_RESTRICTED: 'This page needs a login or blocks automated access, so it could not be read. You can enter the job details manually instead.',
-  URL_BLOCKED: 'This address cannot be opened for extraction. You can enter the job details manually instead.',
-  PAGE_TIMEOUT: 'The page took too long to load. You can enter the job details manually instead.',
-  NAVIGATION_FAILED: 'The page could not be opened. You can enter the job details manually instead.',
-  UNSUPPORTED_CONTENT: 'This link does not point to a web page that can be read. You can enter the job details manually instead.',
-  NOTHING_EXTRACTED: 'No job details could be found on this page. You can enter the job details manually instead.',
-  TASK_TIMEOUT: 'Extraction did not finish in time. You can enter the job details manually instead.',
-  WORKER_ERROR: 'Extraction failed unexpectedly. You can enter the job details manually instead.',
-  QUEUE_UNAVAILABLE: 'Extraction is temporarily unavailable. You can enter the job details manually instead.',
+  SITE_RESTRICTED: CANT_READ,
+  ACCESS_RESTRICTED: CANT_READ,
+  URL_BLOCKED: CANT_READ,
+  UNSUPPORTED_CONTENT: CANT_READ,
+  PAGE_TIMEOUT: CANT_READ,
+  NAVIGATION_FAILED: CANT_READ,
+  JOB_LIST: 'This page lists several jobs. Open the one you want and paste its link, or enter the details yourself.',
+  NOTHING_EXTRACTED: 'No job was found on this page. It may have closed. Enter the details yourself if you still want to add it.',
+  AI_KEY_REQUIRED: NEEDS_KEY,
+  AI_KEY_MISSING: NEEDS_KEY,
+  AI_KEY_REJECTED: NEEDS_KEY,
+  RATE_LIMITED: 'Your Gemini key has reached its limit. Try later, or enter the details yourself.',
+  AI_UNAVAILABLE: 'The AI could not read this page just now. Try again, or enter the details yourself.',
+  TASK_TIMEOUT: NOT_FINISHED,
+  WORKER_ERROR: NOT_FINISHED,
+  QUEUE_UNAVAILABLE: NOT_AVAILABLE,
+  EXTRACTION_UNAVAILABLE: NOT_AVAILABLE,
 }
 
 export function errorEnvelope(status: number, code: string, message: string, details?: unknown) {

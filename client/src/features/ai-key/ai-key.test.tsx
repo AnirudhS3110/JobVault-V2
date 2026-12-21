@@ -2,12 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { AI_STUDIO_URL, GET_KEY, KEY_INVALID, KEY_REMOVED, KEY_SAVED, OFFER_TITLE, READ_AGAIN, REJECTED_TITLE, SECTION_LOAD_FAILED } from '@/features/ai-key/ai-key-copy'
+import { AI_STUDIO_URL, GET_KEY, KEY_INVALID, KEY_REMOVED, KEY_SAVED, OFFER_BODY, OFFER_TITLE, REJECTED_TITLE, SECTION_LOAD_FAILED } from '@/features/ai-key/ai-key-copy'
 import { LOAD_WAIT, openAddJob } from '@/test/add-job-helpers'
 import { fakeAiKeyServer, makeAiKey } from '@/test/ai-key-handlers'
 import { meSignedIn } from '@/test/auth-handlers'
 import { expectNoAxeViolations } from '@/test/axe'
-import { makeDraft, makeTask, PAGE_URL, TASK_ID } from '@/test/extraction-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
@@ -25,20 +24,22 @@ const SLOW = 20_000
 describe('on the Add job page', () => {
   function open(initial: Parameters<typeof fakeAiKeyServer>[0] = null) {
     const keys = fakeAiKeyServer(initial)
-    server.use(...keys.handlers)
-    return { keys, ...openAddJob() }
+    return { keys, ...openAddJob('/jobs/new', {}, undefined, keys.handlers) }
   }
+  const linkBox = () => screen.queryByLabelText('Link to the job posting')
 
-  it('offers a link to Google AI Studio and a masked field, next to a link form that works without them', async () => {
+  it('offers a link to Google AI Studio and a masked field in place of the link box, and keeps entering by hand', async () => {
     open()
 
     expect(await screen.findByRole('heading', { name: OFFER_TITLE }, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.getByText(OFFER_BODY)).toBeInTheDocument()
     const link = screen.getByRole('link', { name: new RegExp(GET_KEY) })
     expect(link).toHaveAttribute('href', AI_STUDIO_URL)
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(await keyField()).toHaveAttribute('type', 'password')
-    expect(screen.getByRole('button', { name: 'Read the posting' })).toBeEnabled()
+    expect(linkBox()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enter it by hand' })).toBeEnabled()
   })
 
   it('has no accessibility violations', async () => {
@@ -48,14 +49,15 @@ describe('on the Add job page', () => {
     await expectNoAxeViolations()
   }, SLOW)
 
-  it('saves the pasted key, hides the offer and keeps the key nowhere in the cache', async () => {
+  it('saves the pasted key, swaps the card for the link box and keeps the key nowhere in the cache', async () => {
     const { keys, queryClient } = open()
 
     await saveKey(userEvent.setup(), `  ${KEY} `)
 
     expect(await screen.findByText(KEY_SAVED)).toBeInTheDocument()
     expect(keys.saved).toEqual([KEY])
-    await waitFor(() => expect(screen.queryByRole('heading', { name: OFFER_TITLE })).not.toBeInTheDocument())
+    expect(await screen.findByLabelText('Link to the job posting', undefined, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: OFFER_TITLE })).not.toBeInTheDocument()
     await waitFor(() => {
       const cached = [...queryClient.getMutationCache().getAll(), ...queryClient.getQueryCache().getAll()].map((entry) => entry.state)
       expect(JSON.stringify(cached)).not.toContain(KEY)
@@ -79,50 +81,20 @@ describe('on the Add job page', () => {
     expect(screen.queryByText(/Google did not accept/)).not.toBeInTheDocument()
   })
 
-  it('warns about a key Google refused', async () => {
+  it('keeps its title for a key Google refused, with the field and entering by hand', async () => {
     open(makeAiKey({ status: 'REJECTED' }))
 
     expect(await screen.findByRole('heading', { name: REJECTED_TITLE }, LOAD_WAIT)).toBeInTheDocument()
+    expect(await keyField()).toBeInTheDocument()
+    expect(linkBox()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enter it by hand' })).toBeEnabled()
   })
 
-  it('stays out of the way when the state cannot be loaded', async () => {
-    server.use(http.get('*/api/ai-key', () => HttpResponse.json({ success: false, error: { code: 'X', message: 'x' } }, { status: 400 })))
-    openAddJob()
+  it('does not say that links can be read without a key, anywhere on the card', async () => {
+    open(makeAiKey({ status: 'REJECTED' }))
+    await screen.findByRole('heading', { name: REJECTED_TITLE }, LOAD_WAIT)
 
-    expect(await screen.findByRole('button', { name: 'Read the posting' }, LOAD_WAIT)).toBeEnabled()
-    expect(screen.queryByLabelText('Gemini API key')).not.toBeInTheDocument()
-  })
-})
-
-describe('on a draft with gaps', () => {
-  function openDraft(initial: Parameters<typeof fakeAiKeyServer>[0], data = makeDraft({ company: null })) {
-    server.use(...fakeAiKeyServer(initial).handlers)
-    return openAddJob(`/jobs/new?task=${TASK_ID}`, { outcome: { kind: 'completed', data } }, (fake) => fake.seed(makeTask()))
-  }
-  const review = () => screen.findByRole('heading', { name: 'Check the details' }, LOAD_WAIT)
-
-  it('offers to add a key, then to read the same link again', async () => {
-    const { fake } = openDraft(null)
-    const user = userEvent.setup()
-    await review()
-
-    await saveKey(user, KEY)
-    await user.click(await screen.findByRole('button', { name: READ_AGAIN }))
-
-    await waitFor(() => expect(fake.submitted).toEqual([PAGE_URL]))
-  })
-
-  it.each([
-    ['nothing is missing', null, makeDraft()],
-    ['AI already helped', null, makeDraft({ company: null, usedAi: true })],
-    ['a working key was there when the page was read', makeAiKey(), makeDraft({ company: null })],
-  ])('offers nothing when %s', async (_name, key, data) => {
-    openDraft(key, data)
-    await review()
-    await new Promise((resolve) => setTimeout(resolve, 100))
-
-    expect(screen.queryByRole('heading', { name: OFFER_TITLE })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: READ_AGAIN })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/works without|still works|AI help is off/)
   })
 })
 
