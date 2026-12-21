@@ -101,6 +101,22 @@ Extraction results are temporary until the user confirms and saves the job.
 
 Do not store secrets or raw API keys in this collection.
 
+### AiKey
+
+A user's own Gemini API key, encrypted. One per user; kept apart from User, which is loaded on every request.
+
+Fields:
+- _id
+- userId: ObjectId -> User (unique)
+- ciphertext, iv, authTag: string (AES-256-GCM, with the user id as additional authenticated data)
+- lastFour: string (the only part ever shown)
+- status: ACTIVE | REJECTED
+- savedAt: Date
+- createdAt
+- updatedAt
+
+The encryption secret (`AI_KEY_ENCRYPTION_SECRET`) is never in the database. Only the API creates, replaces and deletes these records; the worker reads them and may set `status` to REJECTED. Removing a key is a hard delete.
+
 ## 5. Relationships
 
 User -> Job:
@@ -114,6 +130,9 @@ One job can be tracked by many users.
 
 User -> ExtractionTask:
 One user can submit many extraction tasks.
+
+User -> AiKey:
+One user can have at most one saved key.
 
 ## 6. Important Business Rules
 

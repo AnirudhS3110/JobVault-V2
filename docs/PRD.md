@@ -34,7 +34,7 @@ The system:
 3. Queues it for background processing.
 4. Uses Playwright to inspect publicly accessible page content.
 5. Extracts available information using metadata and DOM parsing.
-6. Optionally uses Gemini for structured extraction.
+6. Optionally uses Gemini to fill in missing details, only for users who have added their own Gemini API key. Reading links never requires a key.
 7. Returns the extracted information for user review.
 8. Allows the user to edit the information.
 9. Allows the user to select visibility.

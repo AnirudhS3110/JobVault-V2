@@ -86,7 +86,7 @@ A shared job and a person's application to it are stored separately, so one user
 
    **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
 8. **Read the page.** The worker reads the JSON-LD, metadata and text. LinkedIn pages have their own small reader.
-9. **Fill the gaps (optional).** Only if needed and only if a Gemini key is configured, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
+9. **Fill the gaps (optional).** Only if needed and only if the user has saved their own Gemini key, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
 11. **Push.** The API reads the changed task and pushes it to the client over `GET /api/extractions/:id/events` (Server-Sent Events) until it is `COMPLETED` or `FAILED`. If the stream is unavailable, the client polls `GET /api/extractions/:id`.
 12. **Review and confirm.** The user edits the draft and chooses public or private. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.
@@ -140,7 +140,7 @@ Every response is `{ success, data }` or `{ success: false, error }`. All routes
 - A MongoDB database (MongoDB Atlas or a local server)
 - A Google OAuth client (for sign-in)
 - Docker, only for Redis, which only extraction uses
-- Optional: a Gemini API key for AI-assisted extraction
+- Optional: a Gemini API key for AI-assisted extraction. Each user creates their own in Google AI Studio and saves it in the app
 
 **1. Get the code**
 
@@ -156,7 +156,7 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `server/.env`. Every variable is described in `server/.env.example`. The required ones are `MONGODB_URI`, `SESSION_SECRET` (a long random string, at least 32 characters), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` and `CLIENT_URL`. Extraction also uses `REDIS_URL`, and the optional `GEMINI_API_KEY`, `GEMINI_MODEL_PRIMARY` and `GEMINI_MODEL_FALLBACK`. The `.env` file is git-ignored: never commit it, and never put a real key in `.env.example`.
+Fill in `server/.env`. Every variable is described in `server/.env.example`. The required ones are `MONGODB_URI`, `SESSION_SECRET` (a long random string, at least 32 characters), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` and `CLIENT_URL`. Extraction also uses `REDIS_URL`, and, for the optional AI help, `AI_KEY_ENCRYPTION_SECRET` (encrypts the users' saved keys), `GEMINI_MODEL_PRIMARY` and `GEMINI_MODEL_FALLBACK`. There is no shared Gemini key. The `.env` file is git-ignored: never commit it, and never put a real key in `.env.example`.
 
 **3. Google sign-in.** In Google Cloud, create an OAuth client of type "Web application". Allow `http://localhost:5173` as an authorized origin and `http://localhost:5000/api/auth/google/callback` as a redirect URI. It must match `GOOGLE_CALLBACK_URL` exactly.
 

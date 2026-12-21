@@ -368,6 +368,7 @@ These decisions were agreed before any extraction code was written, so the imple
   - The worker uses an honest user-agent (`JobVaultBot/1.0`); no spoofing, cookies, stealth tooling or CAPTCHA solving. `Crawl-delay` is not individually honoured (`docs/KNOWN_ISSUES.md`); one page load per task plus a global worker rate limit apply.
 
 ### J3. Process and database boundary between the API and the worker
+- **Amended 2026-12-21 by section AA (User):** the worker may also read `AiKey` and set its `status`.
 - **Source:** Docs (`docs/ARCHITECTURE.md` §2, §8); stated explicitly by the User.
 - **Detail:** the API and the worker communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker may access MongoDB for `ExtractionTask` lifecycle data only (`status`, `stage`, `finalUrl`, `extractedData`, `errorCode`, `errorMessage`; it never writes `userId`, `jobId` or `expiresAt`). **The worker must never create, read or modify Job or Application records.** A Job is created exclusively by the existing Jobs service (`createJob`), called from the confirm endpoint. Planned enforcement: an ESLint `no-restricted-imports` rule for the worker and processor files, a test that processing a task leaves `jobs` empty, and import review.
 
@@ -386,6 +387,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Detail:** one small function (a Node `http` server handling forwarding and `CONNECT`, about 150 lines) that reuses the same pinned lookup as the `robots.txt` fetch, applies the denylist per host and caps bytes per task. HTTPS stays end to end through `CONNECT`. `page.route` stays as a first layer. No further networking abstraction.
 
 ### J7. Gemini: two configurable models, bounded fallback, no quota assumptions
+- **Amended 2026-12-21 by section AA (User):** the key is each user's own, and a refused key is marked `REJECTED` instead of pausing AI for 15 minutes. The model chain is unchanged.
 - **Source:** User (models and ordering); error handling Assistant (approved plan).
 - **Detail:** primary `GEMINI_MODEL_PRIMARY` (the user's value: `gemini-3.8-flash`), fallback `GEMINI_MODEL_FALLBACK` (`gemini-3.5-flash-lite`), then deterministic extraction. The user states these IDs are verified against Google's current model documentation; the Assistant has not checked them. No model name appears in application code. AI is enabled only when the key and the primary model are both set.
   - `401`, `403`, or `400` with an invalid-key reason: account-wide; no fallback model, an in-process breaker disables AI for 15 minutes.
@@ -458,6 +460,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Detail:** export `startServer()` and `shutdown(signal, exit)` from `server.ts`, keep the file a thin entry that wires `SIGINT`/`SIGTERM`, and test close order (HTTP server, queue producer, MongoDB), exit codes, and that the three `init()` calls run before listening. Deferred with the freeze (L1). Real signal delivery on Windows would stay unverified.
 
 ### L4. The Gemini key is left as it is
+- **Amended 2026-12-21 by section AA (User):** the application no longer uses this key.
 - **Source:** User (2026-12-15: "leave it").
 - **Detail:** the earlier recommendation to rotate the key (it appeared in the chat on 2026-12-15 and never reached a commit) is not being acted on. The risk stays recorded in `docs/KNOWN_ISSUES.md` §5. The key lives only in the git-ignored `server/.env`, which the assistant never reads.
 
@@ -1064,3 +1067,27 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 ### Z4. The extraction rate limit is configurable
 - **Source:** User.
 - **Detail:** `EXTRACTION_JOBS_PER_MINUTE` (worker, 1-600, default 10 as before) is shared by all workers on the queue. At scale it is reached long before polling is a problem. Raising it helps only if `EXTRACTION_CONCURRENCY`, the number of workers and the Gemini quota allow it.
+
+## AA. Users bring their own Gemini key (2026-12-21)
+
+### AA1. No shared key
+- **Source:** User. One key for everybody would put every user's AI calls on the owner's quota and bill.
+- **Detail:** a button leads to Google AI Studio; the user pastes the key into JobVault. The worker no longer reads `GEMINI_API_KEY`, so it cannot be used for other people by mistake. The models stay a server setting.
+
+### AA2. A key unlocks AI help, not link reading
+- **Source:** User (chosen over locking all link reading).
+- **Reason:** Gemini is asked only when a page does not state the title or company, so most links never need it.
+
+### AA3. Stored encrypted until the user removes it
+- **Source:** User (chosen over keeping it only until sign-out); mechanics Assistant (approved plan).
+- **Detail:** AES-256-GCM with a random IV per save and the user id as additional authenticated data, so a record copied to another user does not decrypt. `AI_KEY_ENCRYPTION_SECRET` is shared by the API and the worker. The key never enters Redis, a task, a log or a response; only its last four characters are shown.
+- **Known limits:** whoever holds both the database and the secret can read the keys. There is no secret rotation: after a change, users save their keys again.
+
+### AA4. Checked when saved, marked when refused
+- **Source:** Assistant (approved plan).
+- **Detail:** saving asks Google to list one model, which needs a valid key and generates nothing. A `401`, `403` or invalid-key answer during an extraction marks the key `REJECTED`, unless it was replaced meanwhile, and the user is asked for a new one. A key that is missing, refused or unreadable never fails an extraction.
+- **One extractor per task:** an extractor remembers refusals and cooldowns, so sharing one would let one user's key affect others. The cost is that a model cooldown is no longer remembered between tasks.
+
+### AA5. Offering it
+- **Source:** Assistant (approved plan).
+- **Detail:** on Add job, in Profile, and on a draft whose title or company is missing. After saving a key there, the link can be read again as a new task, which counts towards the daily limit.

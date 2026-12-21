@@ -113,6 +113,8 @@ Decisions: `docs/DECISIONS.md` section J. Contract: `docs/API.md` "Extraction". 
 
 **BullMQ and Redis configuration.** Queue name `extraction`; payload `{ taskId }` only; job id = task id (so double submission cannot enqueue twice). Job options (`extraction.queue.ts`): 2 attempts, exponential backoff starting at 5 s, completed jobs kept 1 h (at most 1000), failed jobs 24 h (at most 1000). Retries are for transient faults only (a crashed browser); deterministic failures end the task without throwing, and the last failed attempt ends it as `FAILED WORKER_ERROR`. A malformed payload is an `UnrecoverableError`. The worker runs `EXTRACTION_CONCURRENCY` tasks at once (default 2, 1 to 4) with a limiter of 10 job starts per minute. The API's connection fails fast (`enableOfflineQueue: false`, one retry per request); the worker's has no retry limit. Redis for development: `docker-compose.yml` runs `redis:7-alpine` as `jobvault-redis` with append-only persistence, `maxmemory-policy noeviction` (BullMQ requires it), a 256 MB cap, a named volume, a health check and the port bound to `127.0.0.1:6379`. Local URL `redis://localhost:6379`. Without `REDIS_URL` the API runs and only the extraction endpoints answer `503`. Redis is not installed natively on Windows.
 
+**Changed 2026-12-21 (`docs/DECISIONS.md` AA):** there is no shared key any more. Each user saves their own; the worker builds one extractor per task with the owner's key, and a refused key is marked `REJECTED` instead of pausing AI for 15 minutes. The model chain below is unchanged; what it says about `GEMINI_API_KEY` is history.
+
 **Gemini configuration and fallback (worker only; J7, J10).** AI is optional and enabled only when `GEMINI_API_KEY` is set and `GEMINI_MODEL_PRIMARY` is set. The user's values at the time of writing (in `server/.env.example`, not in code): primary `gemini-3.8-flash`, fallback `gemini-3.5-flash-lite`. The key lives only in `server/.env`; a placeholder key or a key without a primary model is a startup error; an empty key disables AI. Chain: primary, then fallback once, then page data only. A `401`/`403`/invalid-key response disables AI for 15 minutes without trying the fallback; a `429` retries once after a short delay or probes the fallback once (a second `429` stops the chain); `5xx` and network errors back off (about 1 s then 2 s) with at most 2 attempts per model; a timeout moves straight to the next model; an unknown model (`404`), a safety block or output that fails Zod moves to the next model. Bounds: 4 calls and 30 s per task, 15 s per call. AI problems never fail a task. Only up to about 20,000 characters of page text leave the system (no URL, no user data); each returned value must occur in that text, otherwise it becomes `null`; JSON-LD wins over AI; AI never writes the description. Model availability was unreliable on 2026-12-15 (the primary returned `503` and timeouts in bursts; the fallback always answered) and quotas were never checked.
 
 Limits and open points: `docs/KNOWN_ISSUES.md` §3 "Extraction". **Not done:** no worker deployment configuration (Dockerfile, process manager); no metrics or queue admin view.
@@ -366,8 +368,8 @@ Added by the extraction milestone (all in `server/.env.example` with placeholder
 | `EXTRACTION_BLOCKED_DOMAINS` | API, worker | no | extra restricted domains; cannot shorten the built-in list |
 | `EXTRACTION_MAX_ACTIVE_PER_USER` | API | no | 2 (1-10) |
 | `EXTRACTION_MAX_TASKS_PER_USER_PER_DAY` | API | no | 20 (1-200) |
-| `GEMINI_API_KEY` | worker | no | a secret; only in `server/.env`. Empty disables AI; the placeholder is a startup error |
-| `GEMINI_MODEL_PRIMARY` | worker | if a key is set | model id, no default in code |
+| `AI_KEY_ENCRYPTION_SECRET` | API, worker (same value) | no | a secret of 64 hex characters; encrypts the users' own Gemini keys. Empty turns AI help off. `GEMINI_API_KEY` is no longer read by the application, only by the opt-in Gemini test |
+| `GEMINI_MODEL_PRIMARY` | worker | if `AI_KEY_ENCRYPTION_SECRET` is set | model id, no default in code |
 | `GEMINI_MODEL_FALLBACK` | worker | no | model id |
 | `EXTRACTION_CONCURRENCY` | worker | no | 2 (1-4) |
 | `EXTRACTION_JOBS_PER_MINUTE` | worker | no | 10 (1-600) |
@@ -383,7 +385,17 @@ Tests set non-secret placeholder values themselves in `server/src/test/setup-env
 
 ## 13. Test coverage and latest verification
 
-### Latest verification: frontend Stage 9b (code splitting, accessibility and responsive sweep, one motion), 2026-12-16 (HEAD `e3976c0` plus the uncommitted 9b files when run; **not committed, waiting for the user's approval**)
+### Users' own Gemini keys, 2026-12-21 (branch `feat/byo-gemini-key`)
+
+| Check | Result |
+|---|---|
+| Server: `tsc`, `eslint .`, `npm test` | clean; 45 files, 1128 passed, 2 expected failures |
+| Client: `tsc -b`, `eslint .`, `npm test` (two shards) | clean; 76 files, 815 passed |
+| The key check against the real Google API | a made-up key was refused and recognised as `REJECTED` |
+
+**Not verified:** a real key (accepted by the check, then used by the real worker), the new screens in a real browser, and the opt-in integration suites, two of which were edited (`gemini.integration`, `extraction.e2e.integration`).
+
+### Earlier verification: frontend Stage 9b (code splitting, accessibility and responsive sweep, one motion), 2026-12-16 (HEAD `e3976c0` plus the uncommitted 9b files when run; **not committed, waiting for the user's approval**)
 
 Nothing under `server/` was changed, no `.env` file was read, the backend was **not** started, no package was added, and the server suite was not re-run (frozen). **Environment:** the OneDrive copy failed in place (**47 of 67** test files, "Failed to resolve import"), so everything ran in the scratch copy `C:\Users\HP\jv-scratch9\client` (not committed). The suites ran with `--maxWorkers=3` because the machine was busy with the user's own programs.
 
@@ -669,7 +681,7 @@ Frontend, Stages 1 to 3: **Stages 1, 2 and 3 are built and committed (2026-12-16
 
 **Housekeeping that needs the user:**
 1. ~~Review and commit the uncommitted test files and documentation~~ Done 2026-12-16 (`ca33fcd`, `18ae628`, `1252081`, `242b86a`). Nothing has been pushed; pushing is the user's decision (local `main` is 19 commits ahead of `origin/main`).
-2. The Gemini key: the user decided on 2026-12-15 to leave it as it is (it was shown in the chat earlier that day). It lives only in the git-ignored `server/.env`, which the assistant never reads.
+2. The Gemini key: the user decided on 2026-12-15 to leave it as it is (it was shown in the chat earlier that day). It lives only in the git-ignored `server/.env`, which the assistant never reads. **Since 2026-12-21 the application no longer reads it (AA); replacing it in Google AI Studio before deploying is still recommended.**
 3. Running the backend locally for frontend work: `docker compose up -d redis` (repository root, only needed for extraction), then in `server/`: `npm run dev` (API) and `npm run dev:worker` (worker). Both need `server/.env` (see section 12). Real Google sign-in additionally needs the Google Cloud setup in `docs/KNOWN_ISSUES.md` §5. **As of 2026-12-16 the user reports that the Google OAuth client is created and that `MONGODB_URI`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SESSION_SECRET` are in `server/.env`** (the assistant never read the file and did not start the backend, so none of it is verified). Real sign-in remains **unverified** until it is run once, with the user's go-ahead because the backend connects to their Atlas database.
 4. Stages 2 (authentication) and 3 (shell and design system) are implemented and committed. Stage 4 is committed (`b783cd7`); Stage 5 is committed (`6bb4831`, section Q); Stage 6 is committed (section R); Stage 7 is built (section S); Stage 8 is committed (`8e0b44f`, section T; the posting-address field of the review form is an open item, T5). The real Google sign-in run is still pending and needs the user's go-ahead (it connects to their Atlas database); before it, the user should confirm that the consent screen is in testing mode with their Google account as a test user, that their IP is in the Atlas Network Access list, and that `GOOGLE_CALLBACK_URL` is unset or exactly `http://localhost:5000/api/auth/google/callback`. Stages 1, 2 and 3 are committed (`84f2378`, `a00629b`, `1252081`, `242b86a`) and so are the two server test files (`ca33fcd`); only the status-wording documentation edits made afterwards are uncommitted (section 2).
 

@@ -83,6 +83,9 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/extractions/:id/events` | session, owner | Stream an extraction task's changes (Server-Sent Events) |
 | POST | `/extractions/:id/confirm` | session, owner | Save the reviewed draft as a job (201; 200 on repeat) |
 | GET | `/dashboard` | session | The caller's summary numbers |
+| GET | `/ai-key` | session | Whether the caller has a Gemini key saved |
+| POST | `/ai-key` | session | Save or replace the caller's Gemini key |
+| DELETE | `/ai-key` | session | Remove the caller's Gemini key |
 
 ### Health
 
@@ -359,7 +362,7 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
-- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed.
+- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It is asked only when the page does not state the title or company, and only with the owner's own key (see "AI key").
 - `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry.
 - `jobId` is `null` until the task is confirmed.
 - `expiresAt` is 24 hours after creation, fixed.
@@ -410,6 +413,39 @@ Errors, sent as ordinary JSON before the stream starts: `400 VALIDATION_ERROR` (
 The user's explicit confirmation. Body: the reviewed job fields, using the same rules as `POST /api/jobs` except that **`title`, `company` and `visibility` are required** (there is no default: nothing is published by accident) and **`sourceUrl` cannot be sent** (it is the task's URL). Requires a `COMPLETED` task of the caller. Creates the Job through the existing Jobs service and responds `201` with `{ "data": { "job": { ... } } }`. Confirming the same task again returns `200` with the same job and creates nothing.
 
 Errors: `400 VALIDATION_ERROR`; `404 NOT_FOUND` (missing, expired or not the caller's); `409 EXTRACTION_NOT_COMPLETED` (still queued, processing or failed); `409 EXTRACTION_ALREADY_CONFIRMED` (the confirmed job has since been deleted).
+
+### AI key
+
+Each user can save their own Gemini API key, which turns on AI help for their extractions only (`docs/DECISIONS.md` section AA). Extraction works without one. All endpoints act on the signed-in user's own key and never accept a user id. **The key is never returned**, in full or encrypted, and never appears in an error.
+
+`GET` and `POST` answer `200` with this `data`; `key` is `null` when none is saved:
+
+```json
+{
+  "available": true,
+  "key": { "lastFour": "1a2b", "status": "ACTIVE", "savedAt": "2026-12-21T10:00:00.000Z" }
+}
+```
+
+- `available` is `false` when the server has no `AI_KEY_ENCRYPTION_SECRET`: keys cannot be saved and AI help is off.
+- `status` is `ACTIVE`, or `REJECTED` when Google refused the key during an extraction. A rejected key is not used again until it is replaced.
+
+#### `GET /api/ai-key`
+
+#### `POST /api/ai-key`
+
+Body: `{ "apiKey": "..." }` (20 to 300 letters, digits, `.`, `_` or `-`; surrounding spaces are removed). The key is checked with Google first and replaces any saved one. When a check fails, nothing changes.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | It cannot be a key |
+| 422 | `AI_KEY_REJECTED` | Google refused the key |
+| 503 | `AI_KEY_CHECK_FAILED` | Google could not be asked; try again |
+| 503 | `AI_KEYS_UNAVAILABLE` | `available` is `false` |
+
+#### `DELETE /api/ai-key`
+
+Deletes the record. Responds `200 { "success": true, "data": { "deleted": true } }`, also when there was none.
 
 ### Dashboard
 
