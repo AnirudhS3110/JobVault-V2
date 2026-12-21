@@ -1,0 +1,9 @@
+# Only what the worker image needs. Secrets are given when it runs, never built in.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+!scripts/download-model.ts
+src/**/*.test.ts
