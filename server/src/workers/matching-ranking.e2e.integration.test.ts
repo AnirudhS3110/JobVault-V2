@@ -80,13 +80,22 @@ function jobInput(overrides: Partial<CreateJobInput>): CreateJobInput {
   };
 }
 
-function labelsFromPrompt(prompt: string): string[] {
+function promptJobs(prompt: string): Record<string, unknown>[] {
   const marker = 'Data:\n';
   const index = prompt.indexOf(marker);
   const data = JSON.parse(prompt.slice(index + marker.length)) as {
-    jobs: { label: string }[];
+    jobs: Record<string, unknown>[];
   };
-  return data.jobs.map((job) => job.label);
+  return data.jobs;
+}
+
+function isQuickPrompt(prompt: string): boolean {
+  const first = promptJobs(prompt)[0];
+  return first !== undefined && !('job' in first);
+}
+
+function labelsFromPrompt(prompt: string): string[] {
+  return promptJobs(prompt).map((job) => String(job.label));
 }
 
 describe.skipIf(skipReason !== null)(
@@ -187,6 +196,9 @@ describe.skipIf(skipReason !== null)(
           generate: async (request) => {
             await gate;
             const labels = labelsFromPrompt(request.prompt);
+            if (isQuickPrompt(request.prompt)) {
+              return JSON.stringify({ jobs: labels.map((label) => ({ label, rating: 3 })) });
+            }
             return JSON.stringify({
               jobs: labels.map((label) => ({
                 label,
@@ -223,6 +235,8 @@ describe.skipIf(skipReason !== null)(
     );
     const finished = await MatchRun.findById(runId).lean();
     expect(finished?.status).toBe('COMPLETED');
+    expect(finished?.quickReadDone).toBe(true);
+    expect(finished?.scoredJobs).toBe(finished?.totalJobs);
   });
   },
 );

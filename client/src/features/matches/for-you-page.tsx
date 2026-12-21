@@ -32,6 +32,8 @@ import {
   NO_KEY_TITLE,
   NO_PREFERENCES_BODY,
   NO_PREFERENCES_TITLE,
+  NO_FURTHER_SUITABLE_BODY,
+  NO_FURTHER_SUITABLE_TITLE,
   NO_SUITABLE_BODY,
   NO_SUITABLE_TITLE,
   NOTHING_NEW_BODY,
@@ -42,6 +44,7 @@ import {
   PERCENT_MEANING,
   PROFILE_AI_HELP_PATH,
   PROFILE_PREFERENCES_PATH,
+  readingJobs,
   RUNNING_BODY,
   SHOW_WEAKER,
   TITLE,
@@ -197,6 +200,11 @@ export function ForYouPage() {
   const showNothingNew = nothingNew !== null && activeRun === null && nothingNew.runId === runId
   const showNextJobs =
     data?.run?.status === 'COMPLETED' && !data.run.incomplete && baseEligible && !showNothingNew
+  const completedWithoutFurtherJobs =
+    data?.run?.status === 'COMPLETED' &&
+    data.run.totalJobs === 0 &&
+    data.matches.length > 0 &&
+    !showNothingNew
 
   // A run that ended because Google refused the key must show that in AI help straight away.
   const runErrorCode = data?.run?.error?.code ?? null
@@ -319,9 +327,25 @@ export function ForYouPage() {
           key="running"
           icon={Clock}
           role="status"
-          title={scoredOf(activeRun.scoredJobs, activeRun.totalJobs)}
+          title={
+            activeRun.totalJobs === 0
+              ? readingJobs(activeRun.consideredJobs)
+              : scoredOf(activeRun.scoredJobs, activeRun.totalJobs)
+          }
         >
           {RUNNING_BODY}
+        </InlineNotice>,
+      )
+    }
+    if (completedWithoutFurtherJobs) {
+      notices.push(
+        <InlineNotice
+          key="no-further-suitable"
+          icon={Info}
+          role="status"
+          title={NO_FURTHER_SUITABLE_TITLE}
+        >
+          {NO_FURTHER_SUITABLE_BODY}
         </InlineNotice>,
       )
     }

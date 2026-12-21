@@ -1,6 +1,6 @@
 /** Constants shared by the API and the worker for the embedding model. No model library import. */
-export const EMBEDDING_MODEL_ID = 'Xenova/bge-small-en-v1.5';
-export const EMBEDDING_MODEL_REVISION = 'ea104dacec62c0de699686887e3f920caeb4f3e3';
+export const EMBEDDING_MODEL_ID = 'Snowflake/snowflake-arctic-embed-s';
+export const EMBEDDING_MODEL_REVISION = 'e596f507467533e48a2e17c007f0e1dacc837b33';
 export const EMBEDDING_DTYPE = 'q8';
 export const EMBEDDING_DIMENSIONS = 384;
 export const EMBEDDING_POOLING = 'cls';

@@ -16,6 +16,7 @@
     "start:worker": "node dist/workers/extraction.worker.js",
     "model:download": "tsx scripts/download-model.ts",
     "measure:matching": "tsx scripts/measure-matching.ts",
+    "evaluate:matching": "tsx scripts/evaluate-matching.ts",
     "evaluate:extraction": "tsx scripts/evaluate-extraction.ts"
   },
   "license": "ISC",

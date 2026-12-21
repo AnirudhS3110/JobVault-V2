@@ -9,8 +9,8 @@ import { cutEmbeddingText, prepareEmbeddingInput } from './embedding.text.js';
 
 describe('embedding text', () => {
   it('exposes the pinned model constants without loading the model library', () => {
-    expect(EMBEDDING_MODEL_ID).toBe('Xenova/bge-small-en-v1.5');
-    expect(EMBEDDING_MODEL_REVISION).toBe('ea104dacec62c0de699686887e3f920caeb4f3e3');
+    expect(EMBEDDING_MODEL_ID).toBe('Snowflake/snowflake-arctic-embed-s');
+    expect(EMBEDDING_MODEL_REVISION).toBe('e596f507467533e48a2e17c007f0e1dacc837b33');
     expect(EMBEDDING_MAX_CHARS).toBe(2000);
     expect(EMBEDDING_QUERY_INSTRUCTION).toBe('Represent this sentence for searching relevant passages: ');
   });

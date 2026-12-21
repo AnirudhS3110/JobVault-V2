@@ -180,6 +180,7 @@ Fields:
 - preferences: object | null (a copy; removed when the run ends)
 - jobs: { jobId, contentHash, and the job's text }[] (a copy; emptied when the run ends)
 - consideredJobs: number
+- quickReadDone: boolean (the jobs are chosen; a retry after a crash does not ask Gemini about them again)
 - totalJobs: number (0 until the quick read has chosen the jobs)
 - scoredJobs: number
 - errorCode: string | null
@@ -188,7 +189,7 @@ Fields:
 
 Indexes: unique `(userId)` where `active` is true, so a user has at most one unfinished run; `(userId, createdAt)`.
 
-The API creates the run and may end it (queue failure, timeout, deleted preferences). The worker reads it and writes only `status`, `active`, `totalJobs`, `scoredJobs`, `errorCode`, the reduction of `jobs` to the chosen ones and the removal of the copies.
+The API creates the run and may end it (queue failure, timeout, deleted preferences). The worker reads it and writes only `status`, `active`, `quickReadDone`, `totalJobs`, `scoredJobs`, `errorCode`, the reduction of `jobs` to the chosen ones and the removal of the copies.
 
 ### JobMatch
 

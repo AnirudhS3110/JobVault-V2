@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../../test/database.js';
@@ -385,6 +386,48 @@ describe('repairSearchVectors', () => {
 
     expect(queue.batches.flat().length).toBeGreaterThanOrEqual(3);
     expect(queue.batches.flat().some((item) => item.vectorId === currentRow?._id.toString())).toBe(false);
+  });
+
+  it('replaces vectors made by the previous embedding model through repair alone', async () => {
+    configureSearchIndex(null);
+    const author = new Types.ObjectId().toString();
+    const oldModelJob = await Job.create({
+      title: 'Old Model Job',
+      company: 'Acme',
+      description: 'Needs a new vector',
+      sourceUrl: 'https://example.com/old-model',
+      visibility: 'PUBLIC',
+      createdBy: author,
+    });
+    // The old bge-small hash prefix from before the model changed.
+    const oldModelTag = createHash('sha256')
+      .update('Xenova/bge-small-en-v1.5\0ea104dacec62c0de699686887e3f920caeb4f3e3')
+      .digest('hex')
+      .slice(0, 16);
+    const oldHash = `${oldModelTag}-${createHash('sha256').update('old text').digest('hex')}`;
+
+    const queue = new FakeQueue();
+    const service = createEmbeddingsService({ queue });
+    const oldVector = encodeVector(makeVector(9));
+    await SearchVector.create({
+      kind: 'JOB',
+      ownerId: oldModelJob._id,
+      contentHash: oldHash,
+      text: null,
+      vector: oldVector,
+    });
+    expect(await service.load('JOB', [oldModelJob._id.toString()])).toEqual(new Map());
+
+    configureSearchIndex(service);
+    await repairSearchVectors({ batchSize: 2 });
+
+    const repaired = await SearchVector.findOne({ kind: 'JOB', ownerId: oldModelJob._id }).lean();
+    const expectedText = buildJobSearchText(oldModelJob);
+    expect(repaired?.contentHash).toBe(service.hashText(expectedText));
+    expect(repaired?.text).toBe(expectedText);
+    expect(repaired?.vector).toBeNull();
+    expect(await service.load('JOB', [oldModelJob._id.toString()])).toEqual(new Map());
+    expect(queue.batches.flat().some((item) => item.contentHash === repaired?.contentHash)).toBe(true);
   });
 
   it('does nothing when unconfigured', async () => {

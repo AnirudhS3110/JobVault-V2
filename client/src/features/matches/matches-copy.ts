@@ -33,6 +33,7 @@ export const OUTDATED_TITLE = 'Some matches are out of date'
 export const OUTDATED_BODY = 'Your preferences or these jobs changed after they were scored.'
 
 export const scoredOf = (scored: number, total: number) => `Scored ${scored} of ${total} jobs`
+export const readingJobs = (considered: number) => `Reading ${considered} jobs to find the best ones`
 export const RUNNING_BODY = 'Matches appear below as they finish. You can leave this page and come back later.'
 export const NOTHING_NEW_TITLE = 'No other jobs fit your preferences right now'
 export const NOTHING_NEW_BODY = 'New jobs can be found later. Press Find matches again after more jobs are shared.'
@@ -42,7 +43,10 @@ export const NEVER_RUN_TITLE = 'No matches yet'
 export const NEVER_RUN_BODY = 'Press Find matches to score jobs against your preferences.'
 export const NO_SUITABLE_TITLE = 'No suitable jobs found'
 export const NO_SUITABLE_BODY =
-  'No open job fits your preferences right now. Try changing your preferences, or check again when more jobs are shared.'
+  'None of the jobs read this time fits your preferences. Change your preferences, or go on to the next jobs.'
+export const NO_FURTHER_SUITABLE_TITLE = 'No further suitable jobs found this time'
+export const NO_FURTHER_SUITABLE_BODY =
+  'None of the jobs read this time fits your preferences. Your earlier matches are still below.'
 
 export const PROFILE_PREFERENCES_PATH = '/profile#job-preferences-title'
 export const PROFILE_AI_HELP_PATH = '/profile#ai-key-title'

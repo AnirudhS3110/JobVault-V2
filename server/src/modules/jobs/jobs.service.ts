@@ -237,15 +237,15 @@ async function listJobs(
 
 // --- queries -----------------------------------------------------------------------------------
 
-/**
- * `options.id` lets a caller that must be idempotent (confirming an extraction) choose the id up
- * front: creating the same id twice fails with a duplicate-key error instead of a second Job.
- */
 function scheduleIndexUpdate(task: () => Promise<void>): void {
   // Never await indexing and never let a failure reach the caller.
   void Promise.resolve().then(task).catch(reportSearchIndexFailure);
 }
 
+/**
+ * `options.id` lets a caller that must be idempotent (confirming an extraction) choose the id up
+ * front: creating the same id twice fails with a duplicate-key error instead of a second Job.
+ */
 export async function createJob(
   userId: string,
   input: CreateJobInput,

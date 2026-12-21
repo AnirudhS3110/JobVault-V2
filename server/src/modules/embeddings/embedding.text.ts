@@ -17,7 +17,7 @@ export function cutEmbeddingText(text: string): string {
   return cut;
 }
 
-/** What is actually sent to the model: PREFERENCES get the BGE query instruction, JOB does not. */
+/** What is actually sent to the model: PREFERENCES get the query instruction, JOB does not. */
 export function prepareEmbeddingInput(kind: EmbeddingKind, text: string): string {
   const cut = cutEmbeddingText(text);
   return kind === 'PREFERENCES' ? `${EMBEDDING_QUERY_INSTRUCTION}${cut}` : cut;

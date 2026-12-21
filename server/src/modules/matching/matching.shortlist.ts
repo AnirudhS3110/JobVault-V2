@@ -1,8 +1,6 @@
 import type { JobType } from '../job-preferences/job-preferences.model.js';
 import type { PreferencesContent } from './matching.content.js';
 
-export const MATCHING_SHORTLIST_SIZE = 20;
-
 /** Words of a role that never earn role-word points on their own. */
 export const IGNORED_ROLE_WORDS: ReadonlySet<string> = new Set([
   'senior',

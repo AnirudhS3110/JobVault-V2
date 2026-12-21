@@ -43,6 +43,7 @@ export default defineConfig([
       'src/modules/resume/resume.model.ts',
       'src/modules/matching/matching.processor.ts',
       'src/modules/matching/matching.prompt.ts',
+      'src/modules/matching/matching.quick-read.ts',
       'src/modules/matching/matching.score.ts',
       'src/modules/matching/matching.ranking.ts',
       'src/modules/matching/matching.content.ts',
