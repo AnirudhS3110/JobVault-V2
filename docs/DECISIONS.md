@@ -1198,7 +1198,7 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 - **Reason:** keywords are exact for skill names but miss other wordings; embeddings catch those but are vague about exact skills. Fusing both and letting an LLM check only the top is the common design for matching people and jobs.
 - The 20 per run is only the number of jobs Gemini checks in detail, to protect the user's quota (AC8).
 
-- **Corrected on 2026-12-22 by AC14**, after measuring: keywords no longer take part in the order.
+- **Corrected on 2026-12-21 by AC14**, after measuring: keywords no longer take part in the order.
 
 ### AC11. No knowledge graph
 - **Source:** Assistant, on the User's question; approved.
