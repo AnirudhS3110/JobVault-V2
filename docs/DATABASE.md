@@ -136,6 +136,37 @@ Fields:
 
 Removing it is a hard delete.
 
+### Resume
+
+A user's PDF resume, encrypted, and the draft read from it. One per user; private to its owner.
+
+Fields:
+- _id
+- userId: ObjectId -> User (unique)
+- file: { ciphertext, iv, authTag } (binary; AES-256-GCM, with `resume:<userId>` as additional authenticated data; never loaded except to read it)
+- sizeBytes: number
+- uploadedAt: Date
+- readId: string (unique; a new UUID for every read)
+- readRequestedAt: Date
+- status: QUEUED | PROCESSING | READY | FAILED
+- draft: object | null
+- errorCode: string | null
+- createdAt
+- updatedAt
+
+Encrypted with `AI_KEY_ENCRYPTION_SECRET`. The API creates, replaces and deletes these records; the worker reads the file and writes only `status`, `draft` and `errorCode`, always matching on `readId`. Removing it is a hard delete.
+
+### ResumeRead
+
+One record per started read, only to count them (10 in 24 hours). Kept when a resume is deleted.
+
+Fields:
+- _id
+- userId: ObjectId -> User
+- createdAt (TTL: 24 hours)
+
+Index: `(userId, createdAt)`.
+
 ## 5. Relationships
 
 User -> Job:
@@ -155,6 +186,9 @@ One user can have at most one saved key.
 
 User -> JobPreferences:
 One user can have at most one set of job preferences.
+
+User -> Resume:
+One user can have at most one stored resume.
 
 ## 6. Important Business Rules
 

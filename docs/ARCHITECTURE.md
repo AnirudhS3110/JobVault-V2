@@ -237,7 +237,8 @@ Use:
 
 - The API and the worker communicate **only through BullMQ and Redis**. The queue payload is the task id and nothing else (no URL, no user data, no secrets). The worker never calls the API and the API never calls the worker.
 - After saving a change, the worker publishes the task id on the Redis channel `extraction:changed`. Each API process subscribes once and reads the task from MongoDB, the source of truth, for each open stream. A lost message is covered by the client's 30-second poll.
-- The worker may access MongoDB for **ExtractionTask lifecycle data only** (status, stage, final URL, extracted data, error code and message). It never writes `userId`, `jobId` or `expiresAt`.
+- For extraction the worker may access MongoDB for **ExtractionTask lifecycle data only** (status, stage, final URL, extracted data, error code and message). It never writes `userId`, `jobId` or `expiresAt`.
+- For resumes it may read `Resume` and write only its `status`, `draft` and `errorCode` (`docs/MATCHING_PLAN.md` stage 3).
 - The worker **never creates, reads or modifies Job or Application records.** A Job is created only by the existing Jobs service when the authenticated user confirms an extraction result and supplies the visibility explicitly.
 - `expiresAt` is enforced by the application on every read and on confirmation. MongoDB's TTL index only cleans up and runs asynchronously.
 

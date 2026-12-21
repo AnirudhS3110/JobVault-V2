@@ -89,6 +89,11 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/job-preferences` | session | The caller's job preferences |
 | POST | `/job-preferences` | session | Save or replace the caller's job preferences |
 | DELETE | `/job-preferences` | session | Remove the caller's job preferences |
+| GET | `/resume` | session | The caller's resume: status and draft, never the file |
+| POST | `/resume` | session | Upload or replace the resume and start reading it (202) |
+| POST | `/resume/read` | session | Read the stored resume again (202) |
+| DELETE | `/resume/draft` | session | Clear the draft, keep the file |
+| DELETE | `/resume` | session | Remove the resume and its draft |
 | POST | `/communities` | session | Create a community |
 | GET | `/communities` | session | The caller's communities and pending requests |
 | GET | `/communities/invites/:code` | session | What an invite link leads to |
@@ -513,6 +518,72 @@ Text is trimmed. In `roles`, `skills` and `locations`, repeats that differ only 
 #### `DELETE /api/job-preferences`
 
 Deletes the record. Responds `200 { "success": true, "data": { "deleted": true } }`, also when there was none.
+
+### Resume
+
+A PDF resume the worker reads to draft the caller's job preferences (`docs/PRD.md` 4.2). One per user, stored encrypted. All endpoints act on the signed-in user's own resume. **The file is never returned.** Nothing here changes the saved job preferences: the client shows the draft and saves it with `POST /api/job-preferences` once the user confirms.
+
+`GET` and every other endpoint except the two `DELETE`s answer with this `data`; `resume` is `null` when none is stored:
+
+```json
+{
+  "available": true,
+  "resume": {
+    "status": "READY",
+    "sizeBytes": 184320,
+    "uploadedAt": "2026-12-21T10:00:00.000Z",
+    "draft": {
+      "roles": ["Backend developer"],
+      "skills": ["Node.js", "MongoDB"],
+      "experienceYears": 0.5,
+      "summary": "Final-year B.Tech student. Built a job tracker with Express.",
+      "locations": [],
+      "jobTypes": []
+    },
+    "error": null
+  }
+}
+```
+
+- `available` is `false` when the server has no encryption secret or no queue: resumes cannot be uploaded or read. Removing one still works.
+- `status`: `QUEUED`, `PROCESSING`, `READY` or `FAILED`. Poll `GET /api/resume` while it is one of the first two. A read not finished after 5 minutes is reported as `FAILED` with `TIMEOUT`.
+- `draft` has the fields and limits of job preferences without `updatedAt`. It is `null` until `READY`, and after it was cleared.
+- `error` is `{ "code", "message" }` when `FAILED`, otherwise `null`; the message is a fixed, user-safe sentence.
+
+| `error.code` | Meaning |
+|---|---|
+| `AI_KEY_MISSING` | The Gemini key was removed before the resume was read |
+| `AI_KEY_REJECTED` | Google refused the key |
+| `RATE_LIMITED` | The key's Gemini limit is reached; try again later |
+| `NOTHING_FOUND` | No role or skill was found, for example because the file is not a resume |
+| `TIMEOUT`, `READ_FAILED`, `QUEUE_UNAVAILABLE` | Reading did not finish, failed or could not be queued |
+
+#### `GET /api/resume`
+
+#### `POST /api/resume`
+
+The body is the PDF itself with `Content-Type: application/pdf`, at most 5 MB (5,242,880 bytes). It replaces the stored resume and its draft. Responds `202`. When any check fails, the stored resume does not change.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `RESUME_INVALID` | The body is empty or is not a PDF (it must start with `%PDF-`) |
+| 409 | `AI_KEY_REQUIRED` | The caller has no working Gemini key |
+| 413 | `RESUME_TOO_LARGE` | More than 5 MB |
+| 415 | `RESUME_TYPE_NOT_SUPPORTED` | Another content type |
+| 429 | `RESUME_LIMIT_REACHED` | 10 reads were started in the last 24 hours, counting uploads and reading again |
+| 503 | `RESUME_UNAVAILABLE` | `available` is `false`, or the read could not be queued. In the second case the file is stored with status `FAILED` and `QUEUE_UNAVAILABLE` |
+
+#### `POST /api/resume/read`
+
+No body. Reads the stored file again, clears the draft and responds `202`. Errors: `404 NOT_FOUND` (nothing stored), `409 RESUME_BUSY` (already being read), and `409 AI_KEY_REQUIRED`, `429` and `503` as above.
+
+#### `DELETE /api/resume/draft`
+
+Clears the draft. Responds `200 { "success": true, "data": { "deleted": true } }`, also when there was none.
+
+#### `DELETE /api/resume`
+
+Deletes the file and the draft, also while it is being read. Same response, also when there was none. Saved job preferences stay.
 
 ### Dashboard
 

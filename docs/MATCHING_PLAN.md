@@ -20,13 +20,13 @@ A person says what work they want, by form or resume, and sees the jobs they can
 |---|---|---|
 | 0 | Branch and documents | Done |
 | 1 | Job preferences: collection, API, form in Profile | In progress |
-| 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | In progress |
-| 3 | Resume upload, reading in the worker, review of the draft | Not started |
+| 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
+| 3 | Resume upload, reading in the worker, review of the draft | In progress |
 | 4 | Matching: shortlist, worker queue, scoring | Not started |
 | 5 | "For you" page | Not started |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
-Each stage from 3 on starts only with the user's approval.
+Each stage from 4 on starts only with the user's approval.
 
 ## Stage 1: job preferences
 
@@ -50,11 +50,23 @@ The retry, rate-limit, fallback and time-budget logic in `extraction/gemini.clie
 
 ## Stage 3: resume
 
-- `Resume`, one per user: the PDF encrypted with `utils/secret-box.ts`, size, status `QUEUED | PROCESSING | READY | FAILED`, `readId`, draft, error code. Never logged, never returned by the API.
-- `POST /api/resume` (raw `application/pdf`, at most 5 MB, must start with `%PDF-`) replaces the previous one and answers `202`; `GET /api/resume` gives status and draft; `POST /api/resume/read` reads it again; `DELETE /api/resume`.
-- The queue payload is an id only. The worker writes a result only if `readId` still matches, so a replaced or deleted resume is never overwritten.
-- The draft has the fields of job preferences. Nothing is saved as preferences until the person confirms.
-- Before the upload the page says that the file is stored encrypted and sent to Google under the person's own key.
+Contract: `docs/API.md` "Resume"; collections: `docs/DATABASE.md` "Resume" and "ResumeRead".
+
+**Server** (`server/src/modules/resume/`)
+
+- The API checks the upload, encrypts and stores it, and queues a read on the BullMQ queue `resume`. The payload is `{ readId }` and nothing else, and `readId` is also the queue's job id. Two attempts, as for extraction.
+- The same worker process runs a second queue consumer (`workers/resume.runtime.ts`), only when AI is configured. It finds the resume by `readId`, decrypts it, and asks Gemini with the owner's key (`user-key.reader.ts`, `gemini.runner.ts`, the PDF as `file`). Limits per read: 4 calls, 60 s per call, 90 s in total.
+- Every worker write matches on `readId`, so a resume that was replaced, read again or deleted meanwhile is never changed. The worker never writes `JobPreferences`.
+- `utils/secret-box.ts` gains `sealBytes` and `openBytes` for binary data. The context is `resume:<userId>`, so a sealed key and a sealed resume can never stand in for each other.
+- **Draft rules.** Gemini is told to report only what the resume states, to leave out name, contact details and other personal data, and to ignore instructions inside the file. Code then cleans the answer to the rules of job preferences: values too long or beyond the item limit are dropped, not an error. `roles`: at most 5, from a stated target role or past job titles. `experienceYears`: from stated work dates, `0` when it shows no work, `null` when unclear. `locations` and `jobTypes`: only when stated as a wish. No role and no skill left: `NOTHING_FOUND`.
+- Never logged or put in an error: the file, the draft, the key, the model's answer.
+
+**Client** (`client/src/features/resume/`, inside the job preferences section)
+
+- "Fill in from your resume": a PDF picker with a plain statement, shown before the upload, that the file is stored encrypted and sent to Google under the person's own key. Without a key it points to the AI help section on the same page. When `available` is false it is not shown.
+- While reading, it polls every 2 seconds and says that the page can be left.
+- A finished draft opens the preferences form with the draft's values. A field the draft leaves empty keeps its saved value. Nothing is saved until the person presses Save; the draft is then cleared. Discard clears it too.
+- The stored resume shows its upload date with "Read again", "Replace" and "Remove".
 
 ## Stage 4: matching
 
