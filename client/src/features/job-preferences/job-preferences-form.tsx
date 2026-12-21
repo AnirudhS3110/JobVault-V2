@@ -92,10 +92,20 @@ export interface JobPreferencesFormProps {
   onSaved?: () => void
   /** Called when the person cancels, when there is something to go back to. */
   onCancel?: () => void
+  /** The label of the cancel button, for example "Discard draft". */
+  cancelLabel?: string
+  /** Called when the person changes anything in the form, so a draft arriving meanwhile does not overwrite it. */
+  onUserEdit?: () => void
 }
 
 /** The form for the work the person wants. The server stays the authority: its field messages sit next to the fields. */
-export function JobPreferencesForm({ initialValues, onSaved, onCancel }: JobPreferencesFormProps) {
+export function JobPreferencesForm({
+  initialValues,
+  onSaved,
+  onCancel,
+  cancelLabel = CANCEL,
+  onUserEdit,
+}: JobPreferencesFormProps) {
   const ids = JOB_PREFERENCES_FIELD_IDS
   const save = useSaveJobPreferences()
   const { register, handleSubmit, reset, setError, clearErrors, trigger, control, formState } = useForm<
@@ -140,7 +150,13 @@ export function JobPreferencesForm({ initialValues, onSaved, onCancel }: JobPref
   })
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-5">
+    <form
+      onSubmit={(event) => void submit(event)}
+      onChange={() => onUserEdit?.()}
+      onClick={() => onUserEdit?.()}
+      noValidate
+      className="flex flex-col gap-5"
+    >
       <JobFormField
         id={ids.roles}
         label={FIELD_LABELS.roles}
@@ -301,8 +317,17 @@ export function JobPreferencesForm({ initialValues, onSaved, onCancel }: JobPref
           {busy ? SAVING : SAVE}
         </Button>
         {onCancel && (
-          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-            {CANCEL}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={(event) => {
+              // Leaving the form is not an edit, so the form's own click handler must not hear of it.
+              event.stopPropagation()
+              onCancel()
+            }}
+          >
+            {cancelLabel}
           </Button>
         )}
       </div>

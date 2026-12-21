@@ -4,14 +4,15 @@ export const AI_STUDIO_URL = 'https://aistudio.google.com/apikey'
 
 export const OFFER_TITLE = 'Fill in missing details with AI'
 export const OFFER_BODY =
-  "Details such as experience, skills and salary are often buried in the text of a posting. Add your own Gemini API key and Google's AI will look for them. Reading links works without it."
+  "Details such as experience, skills and salary are often buried in the text of a posting. Add your own Gemini API key and Google's AI will look for them. Reading links works without it; reading a resume needs your key."
 export const REJECTED_TITLE = 'Google refused your Gemini API key'
-export const REJECTED_BODY = 'It may have been deleted or restricted, so AI help is off. Reading links still works. Add a new key to turn AI help back on.'
+export const REJECTED_BODY =
+  'It may have been deleted or restricted, so AI help is off. Reading links still works. Reading a resume needs a working key. Add a new key to turn AI help back on.'
 
 export const GET_KEY = 'Get a key from Google AI Studio'
 export const KEY_LABEL = 'Gemini API key'
 export const KEY_HELP =
-  "Stored encrypted and used only for links you read. The page's text is sent to Google under your account, so Google's terms, limits and any charges for your key apply."
+  "Stored encrypted and used to read links you ask it to read and your uploaded resume. The page's text or your resume is sent to Google under your account, so Google's terms, limits and any charges for your key apply."
 export const KEY_INVALID = "That doesn't look like an API key. Copy it again from Google AI Studio."
 export const SAVE_KEY = 'Save key'
 export const SAVING_KEY = 'Checking with Google…'

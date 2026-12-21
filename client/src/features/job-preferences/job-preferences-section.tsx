@@ -23,9 +23,13 @@ import { JOB_PREFERENCES_FIELD_IDS } from '@/features/job-preferences/job-prefer
 import { toJobPreferencesFormValues } from '@/features/job-preferences/job-preferences-schema'
 import { useDeleteJobPreferences, useJobPreferences } from '@/features/job-preferences/use-job-preferences'
 import { InlineNotice } from '@/features/extraction/inline-notice'
+import { DISCARD_DRAFT } from '@/features/resume/resume-copy'
+import { mergeResumeDraft } from '@/features/resume/resume-draft'
+import { ResumePanel } from '@/features/resume/resume-panel'
+import { useClearResumeDraft, useResume } from '@/features/resume/use-resume'
 import { describeError } from '@/lib/describe-error'
 
-type View = 'loading' | 'error' | 'empty' | 'summary' | 'edit'
+type View = 'loading' | 'error' | 'empty' | 'summary' | 'edit' | 'draft'
 
 function summaryRows(preferences: JobPreferences): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = []
@@ -79,12 +83,26 @@ function SavedPreferences({
 export function JobPreferencesSection() {
   const preferences = useJobPreferences()
   const remove = useDeleteJobPreferences()
+  const resumeQuery = useResume()
+  const clearDraft = useClearResumeDraft()
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [formTouched, setFormTouched] = useState(false)
+  const [dismissedDraftKey, setDismissedDraftKey] = useState<string | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const editButtonRef = useRef<HTMLButtonElement>(null)
+
   const saved = preferences.data?.preferences ?? null
-  const view: View = !preferences.data ? (preferences.isError ? 'error' : 'loading') : saved ? (editing ? 'edit' : 'summary') : 'empty'
+  const rawResume = resumeQuery.data?.available ? resumeQuery.data.resume : null
+  const rawDraft = rawResume?.status === 'READY' ? rawResume.draft : null
+  const draftKey = rawDraft && rawResume ? `${rawResume.uploadedAt}|${JSON.stringify(rawDraft)}` : null
+  const activeDraft =
+    preferences.data && rawDraft && draftKey && draftKey !== dismissedDraftKey ? rawDraft : null
+  const draftOpen = Boolean(activeDraft && !editing && !formTouched)
+  const draftWaiting = Boolean(activeDraft && !draftOpen)
+  const draftState = draftOpen ? 'open' : draftWaiting ? 'waiting' : 'none'
+  const baseView: View = !preferences.data ? (preferences.isError ? 'error' : 'loading') : saved ? (editing ? 'edit' : 'summary') : 'empty'
+  const view: View = draftOpen ? 'draft' : baseView
 
   const previousViewRef = useRef<View>(view)
   useEffect(() => {
@@ -93,18 +111,57 @@ export function JobPreferencesSection() {
     if (previous === view) return
     if (previous === 'summary' && view === 'edit') {
       document.getElementById(JOB_PREFERENCES_FIELD_IDS.roles)?.focus()
-    } else if (view === 'summary' && (previous === 'edit' || previous === 'empty')) {
+    } else if (view === 'draft') {
+      // A draft can open by itself. Move focus only when it was on something this view replaced (such as the "Review
+      // draft" button), never away from the page heading on arrival or from another field in use.
+      if (previous !== 'loading' && document.activeElement === document.body) {
+        document.getElementById(JOB_PREFERENCES_FIELD_IDS.roles)?.focus()
+      }
+    } else if (view === 'summary' && (previous === 'edit' || previous === 'empty' || previous === 'draft')) {
       editButtonRef.current?.focus()
-    } else if (previous === 'summary' && view === 'empty') {
+    } else if ((previous === 'summary' || previous === 'draft') && view === 'empty') {
       headingRef.current?.focus()
     }
   }, [view])
+
+  const clearDraftAfterAction = () => {
+    setDismissedDraftKey(draftKey)
+    setEditing(false)
+    setFormTouched(false)
+    clearDraft.mutate(undefined)
+  }
+
+  const handleEdit = () => {
+    setEditing(true)
+    setFormTouched(false)
+  }
+
+  const handleCancelEdit = () => {
+    setEditing(false)
+    setFormTouched(Boolean(activeDraft))
+  }
+
+  const handleSaved = () => {
+    setEditing(false)
+    setFormTouched(Boolean(activeDraft))
+  }
+
+  const handleReviewDraft = () => {
+    setEditing(false)
+    setFormTouched(false)
+  }
 
   return (
     <section aria-labelledby="job-preferences-title" className="mt-8 flex max-w-xl flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
       <h2 id="job-preferences-title" ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
         {SECTION_TITLE}
       </h2>
+      <ResumePanel
+        draftState={draftState}
+        onReviewDraft={handleReviewDraft}
+        onResumeRead={() => setDismissedDraftKey(null)}
+        onResumeRemoved={() => setDismissedDraftKey(null)}
+      />
       {view === 'loading' ? (
         <LoadingSkeleton label={LOADING} count={2} />
       ) : view === 'error' ? (
@@ -125,16 +182,26 @@ export function JobPreferencesSection() {
         <SavedPreferences
           preferences={saved}
           editButtonRef={editButtonRef}
-          onEdit={() => setEditing(true)}
+          onEdit={handleEdit}
           onRemove={() => setConfirming(true)}
+        />
+      ) : view === 'draft' && activeDraft ? (
+        <JobPreferencesForm
+          key="draft"
+          initialValues={mergeResumeDraft(saved, activeDraft)}
+          onSaved={clearDraftAfterAction}
+          onCancel={clearDraftAfterAction}
+          cancelLabel={DISCARD_DRAFT}
         />
       ) : (
         <>
           {view === 'empty' && <p className="text-sm text-muted-foreground">{INTRO}</p>}
           <JobPreferencesForm
+            key={view}
             initialValues={view === 'edit' && saved ? toJobPreferencesFormValues(saved) : undefined}
-            onSaved={() => setEditing(false)}
-            onCancel={view === 'edit' ? () => setEditing(false) : undefined}
+            onSaved={handleSaved}
+            onCancel={view === 'edit' ? handleCancelEdit : undefined}
+            onUserEdit={() => setFormTouched(true)}
           />
         </>
       )}

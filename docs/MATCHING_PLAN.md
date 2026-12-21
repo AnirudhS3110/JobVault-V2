@@ -21,9 +21,9 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 0 | Branch and documents | Done |
 | 1 | Job preferences: collection, API, form in Profile | Done |
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
-| 3 | Resume upload, reading in the worker, review of the draft | In progress |
-| 4 | Matching: shortlist, worker queue, scoring | Approved, starts after stage 3 |
-| 5 | "For you" page | Approved, starts after stage 3 |
+| 3 | Resume upload, reading in the worker, review of the draft | Done |
+| 4 | Matching: shortlist, worker queue, scoring | In progress |
+| 5 | "For you" page | In progress |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
 Stage 6 starts only with the user's approval.
