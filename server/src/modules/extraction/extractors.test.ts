@@ -276,6 +276,21 @@ describe('the content for the language model', () => {
     ]);
   });
 
+  it('leaves experience and salary out of the job data lines', () => {
+    const posting = {
+      '@type': 'JobPosting',
+      title: 'Backend Engineer',
+      experienceRequirements: { monthsOfExperience: 96 },
+      baseSalary: { currency: 'INR', value: { value: 420000, unitText: 'YEAR' } },
+    };
+
+    const { content } = extractFromHtml(page(jsonLd(posting), '<main><h1>Backend Engineer</h1></main>'));
+
+    expect(content).toContain('Job data - title: Backend Engineer');
+    expect(content).not.toContain('Job data - experience:');
+    expect(content).not.toContain('Job data - salary:');
+  });
+
   it('does not repeat a title, and lists at most 10 headings', () => {
     const headings = Array.from({ length: 15 }, (_item, index) => `<h2>Part ${index}</h2>`).join('');
     const { content } = extractFromHtml(page('<meta property="og:title" content="Careers">', `${headings}<h1>Dev</h1><h2>Part 1</h2>`));

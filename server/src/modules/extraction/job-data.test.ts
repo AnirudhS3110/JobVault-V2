@@ -153,6 +153,69 @@ describe('salary', () => {
   });
 });
 
+describe('placeholder values', () => {
+  const placeholders = ['-', '--', 'NA', 'N/A', 'null', 'None', 'not specified', 'Not disclosed.', 'not mentioned', 'Not available.'];
+
+  it.each(placeholders)('treats %j as nothing in every field', (placeholder) => {
+    const data = read(
+      posting({
+        title: placeholder,
+        hiringOrganization: { name: placeholder },
+        description: placeholder,
+        employmentType: placeholder,
+        experienceRequirements: placeholder,
+        skills: [placeholder, 'Go'],
+        validThrough: placeholder,
+        jobLocation: { address: { addressLocality: placeholder, addressRegion: placeholder, addressCountry: placeholder } },
+      }),
+      [],
+    );
+
+    expect(data).toMatchObject({
+      title: null,
+      company: null,
+      description: null,
+      location: null,
+      employmentType: null,
+      experience: null,
+      skills: ['Go'],
+      closingDate: null,
+    });
+  });
+
+  it('has no skills when every skill is a placeholder', () => {
+    expect(read(posting({ skills: ['-', 'N/A.', 'none'] }), [])?.skills).toEqual([]);
+  });
+});
+
+describe('addresses', () => {
+  const location = (address: unknown): string | null | undefined =>
+    read(posting({ jobLocation: { address } }), [])?.location;
+
+  it.each([
+    [
+      { addressLocality: ['Ahmedabad'], addressRegion: ['Ahmedabad'], addressCountry: '-' },
+      'Ahmedabad',
+    ],
+    [
+      { addressLocality: 'India', addressRegion: 'India', addressCountry: 'IN' },
+      'India, IN',
+    ],
+    [
+      { addressLocality: 'Bengaluru / Bangalore, Karnataka, India', addressRegion: 'Karnataka', addressCountry: 'IN' },
+      'Bengaluru / Bangalore, Karnataka, India, IN',
+    ],
+  ])('reads address %j as %j', (address, expected) => {
+    expect(location(address)).toBe(expected);
+  });
+
+  it('joins the good values of a list part', () => {
+    expect(location({ addressLocality: ['Ahmedabad', 'Gandhinagar'], addressRegion: ['-'] })).toBe(
+      'Ahmedabad, Gandhinagar',
+    );
+  });
+});
+
 describe('experience', () => {
   const experience = (value: unknown): string | null | undefined =>
     read(posting({ experienceRequirements: value }), [])?.experience;

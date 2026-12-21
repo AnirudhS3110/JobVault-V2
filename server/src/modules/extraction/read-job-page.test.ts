@@ -138,6 +138,74 @@ describe('buildDraft', () => {
     ).toBeNull();
   });
 
+  describe('experience and salary from the page', () => {
+    it('uses the page words for experience and salary over the site numbers', () => {
+      const jobData: SiteJobData = {
+        ...NO_JOB_DATA,
+        title: 'Engineer',
+        experience: '1 months',
+        salary: 'INR 420000 per year',
+      };
+      const draft = buildDraft(
+        page({ jobData }),
+        reading({ fields: { experience: '0 - 5 years', salary: '₹ 3 LPA - 4.2 LPA' } }),
+      );
+
+      expect(draft).toMatchObject({ experience: '0 - 5 years', salary: '₹ 3 LPA - 4.2 LPA', usedAi: true });
+    });
+
+    it('keeps the site experience and salary when Gemini does not give them', () => {
+      const jobData: SiteJobData = { ...NO_JOB_DATA, title: 'Engineer', experience: '1 months', salary: 'INR 420000 per year' };
+
+      expect(buildDraft(page({ jobData }), reading())).toMatchObject({
+        experience: '1 months',
+        salary: 'INR 420000 per year',
+      });
+    });
+
+    it('still keeps experience and salary that only the job data has', () => {
+      const jobData: SiteJobData = { ...NO_JOB_DATA, title: 'Engineer', experience: '8 years', salary: 'INR 420000 per year' };
+
+      expect(buildDraft(page({ jobData }), null)).toMatchObject({
+        experience: '8 years',
+        salary: 'INR 420000 per year',
+      });
+    });
+  });
+
+  describe('codes before a company name', () => {
+    const companyDraft = (siteCompany: string, geminiCompany: string | null): string | null =>
+      buildDraft(
+        page({ jobData: { ...NO_JOB_DATA, title: 'Engineer', company: siteCompany } }),
+        reading({ fields: { company: geminiCompany } }),
+      ).company;
+
+    it.each([
+      ['ADUS-Adobe Inc.', 'Adobe', 'Adobe Inc.'],
+      ['100 Salesforce, Inc.', 'Salesforce', 'Salesforce, Inc.'],
+      ['ADUS-Adobe Inc.', 'adobe inc.', 'Adobe Inc.'],
+    ])('removes the code from %j when Gemini says %j', (site, gemini, expected) => {
+      expect(companyDraft(site, gemini)).toBe(expected);
+    });
+
+    it.each([
+      ['100 Thieves', '100 Thieves'],
+      ['HCL-Technologies', 'HCL Technologies'],
+      ['ADUS-Adobe Inc.', 'Adob'],
+      ['ADUS-Adobe Inc.', 'Adobe Systems'],
+      ['ADUS-Adobe Inc.', 'Systems'],
+      ['1-Acme', 'Acme'],
+      ['ABCDEF-Acme', 'Acme'],
+      ['ACME-', 'Acme'],
+    ])('leaves %j unchanged when Gemini says %j', (site, gemini) => {
+      expect(companyDraft(site, gemini)).toBe(site);
+    });
+
+    it('leaves the company unchanged without a Gemini company', () => {
+      expect(companyDraft('ADUS-Adobe Inc.', null)).toBe('ADUS-Adobe Inc.');
+    });
+  });
+
   describe('place modes from Gemini', () => {
     const locationDraft = (siteLocation: string, geminiLocation: string): string | null =>
       buildDraft(

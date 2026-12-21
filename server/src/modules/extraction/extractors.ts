@@ -27,8 +27,6 @@ function jobDataLines(jobData: SiteJobData): string[] {
     ['company', jobData.company],
     ['location', jobData.location],
     ['employment type', jobData.employmentType],
-    ['experience', jobData.experience],
-    ['salary', jobData.salary],
     ['skills', jobData.skills.join(', ') || null],
     ['closing date', jobData.closingDate],
   ];

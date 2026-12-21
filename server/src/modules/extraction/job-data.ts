@@ -97,9 +97,23 @@ function asList(value: unknown): unknown[] {
   return Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
 }
 
+const SAYS_NOTHING = /^(?:-|--|na|n\/a|null|none|not specified|not disclosed|not mentioned|not available)\.?$/i;
+
+/** True when a value only says that there is nothing to tell. */
+function isPlaceholder(value: string): boolean {
+  return SAYS_NOTHING.test(value);
+}
+
+/** True when `part` appears inside `text` as whole words, ignoring case. */
+function containsWholeWords(text: string, part: string): boolean {
+  const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+}
+
 /** Plain text without markup: sites leave codes such as `&amp;`, or whole tags, inside values. */
 function plain(value: unknown, maxLength: number): string | null {
-  return clean(typeof value === 'string' && /[&<]/.test(value) ? htmlToText(value) : value, maxLength);
+  const text = clean(typeof value === 'string' && /[&<]/.test(value) ? htmlToText(value) : value, maxLength);
+  return text !== null && isPlaceholder(text) ? null : text;
 }
 
 function nameOf(value: unknown, maxLength: number): string | null {
@@ -114,9 +128,17 @@ function formatAddress(address: unknown): string | null {
   if (!isObject(address)) {
     return plain(address, 200);
   }
-  const parts = [address['addressLocality'], address['addressRegion'], address['addressCountry']]
-    .map((part) => nameOf(part, 100))
-    .filter((part) => part !== null);
+  const parts: string[] = [];
+  for (const raw of [address['addressLocality'], address['addressRegion'], address['addressCountry']]) {
+    const part = asList(raw)
+      .map((item) => nameOf(item, 100))
+      .filter((item): item is string => item !== null)
+      .join(', ');
+    if (part === '' || parts.some((earlier) => containsWholeWords(earlier, part))) {
+      continue;
+    }
+    parts.push(part);
+  }
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
@@ -180,7 +202,7 @@ function experienceOf(posting: JsonObject): string | null {
     return months === null ? null : months % 12 === 0 ? `${months / 12} years` : `${months} months`;
   }
   const text = plain(requirements, 200);
-  if (text === null || /^(?:no requirements|none|n\/a|not specified)\.?$/i.test(text)) {
+  if (text === null || /^no requirements\.?$/i.test(text)) {
     return null;
   }
   return text;
@@ -193,7 +215,7 @@ function skillsOf(posting: JsonObject): string[] {
   const skills: string[] = [];
   for (const item of items) {
     const skill = clean(item, 50);
-    if (skill && !seen.has(skill.toLowerCase())) {
+    if (skill && !isPlaceholder(skill) && !seen.has(skill.toLowerCase())) {
       seen.add(skill.toLowerCase());
       skills.push(skill);
     }
@@ -254,7 +276,7 @@ function descriptionOf(posting: JsonObject): string | null {
   if (/<\/?[a-z][^>]*>/i.test(text)) {
     text = htmlToText(text);
   }
-  return text === '' ? null : text.slice(0, 20000);
+  return text === '' || isPlaceholder(text) ? null : text.slice(0, 20000);
 }
 
 /**

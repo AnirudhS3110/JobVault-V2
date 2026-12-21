@@ -24,6 +24,22 @@ const GEMINI_FAILURE_CODES: Record<GeminiFailureReason, ExtractionErrorCode> = {
 
 const PLACE_MODES = new Set(['remote', 'hybrid', 'on-site', 'onsite']);
 
+/** True when Gemini's company starts `rest` as whole words, ignoring case. */
+function startsWithWords(rest: string, prefix: string): boolean {
+  const start = prefix.trim().toLowerCase();
+  if (start === '' || !rest.toLowerCase().startsWith(start)) {
+    return false;
+  }
+  return !/[\p{L}\p{N}]/u.test(rest.charAt(start.length));
+}
+
+/** Removes a leading code such as "ADUS-" or "100 " when Gemini confirms the name that follows. */
+function withoutCompanyCode(company: string, geminiCompany: string): string {
+  const match = /^(?:\d{2,5} |[A-Z]{2,5}-)(.+)$/.exec(company);
+  const rest = match?.[1];
+  return rest !== undefined && startsWithWords(rest, geminiCompany) ? rest : company;
+}
+
 /** Adds the place modes Gemini found when the site's place wins, without repeating or overflowing. */
 function withPlaceModes(siteLocation: string, geminiLocation: string): string {
   let location = siteLocation;
@@ -60,11 +76,17 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
     const { fields, description, model } = reading;
     const before = { ...draft };
     const siteLocation = draft.location;
+    const siteCompany = draft.company;
     for (const field of EXTRACTED_FIELDS_FOR_AI) {
       draft[field] ??= fields[field];
     }
+    draft.experience = fields.experience ?? draft.experience;
+    draft.salary = fields.salary ?? draft.salary;
     if (siteLocation !== null && fields.location !== null) {
       draft.location = withPlaceModes(siteLocation, fields.location);
+    }
+    if (siteCompany !== null && fields.company !== null) {
+      draft.company = withoutCompanyCode(siteCompany, fields.company);
     }
     draft.closingDate ??= fields.closingDate;
     if (draft.skills.length === 0 && fields.skills.length > 0) {
