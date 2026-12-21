@@ -19,8 +19,8 @@ const answer = {
   internshipDuration: null,
   skills: [],
   closingDate: null,
-  descriptionStart: null,
-  descriptionEnd: null,
+  descriptionFirstLine: null,
+  descriptionLastLine: null,
 };
 
 const service = createAiKeysService({ encryptionSecret: SECRET, checkKey: () => Promise.resolve('VALID') });

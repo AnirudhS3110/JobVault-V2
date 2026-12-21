@@ -24,8 +24,8 @@ const HONEST = {
   internshipDuration: null,
   skills: ['Node.js'],
   closingDate: null,
-  descriptionStart: null,
-  descriptionEnd: null,
+  descriptionFirstLine: null,
+  descriptionLastLine: null,
 };
 
 const BASE_PAGE = 'Backend Engineer at Acme Corp. Location: Chennai, India. Full-time. Skills: Node.js.';
@@ -84,8 +84,9 @@ describe('a model that obeys the injected text', () => {
         ...HONEST,
         description: 'Evil description',
         applicationUrl: 'https://evil.example/apply',
-        descriptionStart: 'Evil description',
-        descriptionEnd: 'made up by the model',
+        // Text where a line number belongs, which is the only way to try to send a description.
+        descriptionFirstLine: 'Evil description',
+        descriptionLastLine: 'made up by the model',
       }),
     });
 

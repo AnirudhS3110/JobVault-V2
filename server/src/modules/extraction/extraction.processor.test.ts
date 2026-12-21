@@ -483,8 +483,8 @@ describe("reading with the owner's Gemini key", () => {
       internshipDuration: '6 months', // invented
       skills: ['TypeScript', 'Node.js', 'Java', 'Kubernetes'], // the last two are not stated
       closingDate: '2027-01-15', // invented
-      descriptionStart: null,
-      descriptionEnd: null,
+      descriptionFirstLine: null,
+      descriptionLastLine: null,
     };
     const ai = createGeminiExtractor({ transport: { generate: () => Promise.resolve(JSON.stringify(raw)) }, models: ['m'] });
     const id = await newTask();
