@@ -24,8 +24,8 @@ export interface UserKeyAccess {
 export type UserKeyReader = (userId: string) => Promise<UserKeyAccess | null>;
 
 /**
- * Finds the active Gemini key of a user and decrypts it, or null. It never throws, because a
- * missing or broken key must not fail an extraction.
+ * Finds the active Gemini key of a user and decrypts it, or null. It never throws: the caller
+ * decides what a missing key means, and a broken one must not stop the worker.
  */
 export function createUserKeyReader(options: UserKeyReaderOptions): UserKeyReader {
   const box = createSecretBox(options.encryptionSecret);
