@@ -3,7 +3,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import { loginAgent, registerFakeGoogleStrategy, type TestGoogleClaims } from '../../test/auth.js';
+import { saveTestKeyFor, TEST_ENCRYPTION_SECRET } from '../../test/ai-key.js';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../../test/database.js';
+import { AiKey } from '../ai-keys/ai-key.model.js';
 import { User } from '../auth/user.model.js';
 import { Job } from '../jobs/job.model.js';
 import { ExtractionTask } from './extraction.model.js';
@@ -58,10 +60,14 @@ interface Harness {
 }
 
 async function harness(extraction: Parameters<typeof createApp>[0] = {}): Promise<Harness> {
-  const app = createApp({ extraction: { queue, ...(extraction?.extraction ?? {}) } });
+  const app = createApp({
+    extraction: { queue, encryptionSecret: TEST_ENCRYPTION_SECRET, ...(extraction?.extraction ?? {}) },
+  });
   // createApp() installs the real Google strategy; swap the fake back in before signing in.
   registerFakeGoogleStrategy();
-  return { app, alice: await loginAgent(app, aliceClaims), bob: await loginAgent(app, bobClaims) };
+  const agents = { alice: await loginAgent(app, aliceClaims), bob: await loginAgent(app, bobClaims) };
+  await Promise.all([aliceClaims, bobClaims].map(({ email }) => saveTestKeyFor(email)));
+  return { app, ...agents };
 }
 
 async function submit(agent: Agent, url: string = JOB_URL): Promise<request.Response> {
@@ -106,7 +112,7 @@ let bob: Agent;
 
 beforeAll(async () => {
   await startTestDatabase();
-  await Promise.all([User.init(), Job.init(), ExtractionTask.init()]);
+  await Promise.all([User.init(), Job.init(), ExtractionTask.init(), AiKey.init()]);
 });
 afterAll(stopTestDatabase);
 beforeEach(async () => {
@@ -353,6 +359,62 @@ describe('POST /api/extractions', () => {
     const stored = await ExtractionTask.findOne();
     expect(stored).toMatchObject({ status: 'FAILED', stage: 'FAILED', errorCode: 'QUEUE_UNAVAILABLE' });
     expect(stored?.errorMessage).not.toContain('s3cret-pass');
+  });
+});
+
+describe('POST /api/extractions without a working Gemini key', () => {
+  const NEEDS_KEY = 'Reading links needs a working Gemini key. Add one, or enter the details yourself.';
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['no key', () => AiKey.deleteMany({})],
+    ['a key that Google refused', () => saveTestKeyFor('alice@example.com', 'REJECTED')],
+    ['a key that cannot be decrypted', () => AiKey.updateMany({}, { $set: { authTag: 'AAAAAAAAAAAAAAAAAAAAAA==' } })],
+  ])('is 409 AI_KEY_REQUIRED for a user with %s: no task, nothing queued', async (_label, arrange) => {
+    await arrange();
+
+    const res = await submit(alice);
+
+    expect(res.status).toBe(409);
+    expect((res.body as ErrorBody).error).toEqual({ code: 'AI_KEY_REQUIRED', message: NEEDS_KEY });
+    expect(await ExtractionTask.countDocuments()).toBe(0);
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('depends on the key of the caller, not on that of somebody else', async () => {
+    await saveTestKeyFor('alice@example.com', 'REJECTED');
+
+    expect((await submit(alice)).status).toBe(409);
+    expect((await submit(bob)).status).toBe(202);
+  });
+
+  it('checks the address first', async () => {
+    await AiKey.deleteMany({});
+
+    expect((await submit(alice, 'https://www.linkedin.com/jobs/view/4500977840/')).status).toBe(422);
+    expect((await submit(alice, 'http://127.0.0.1/jobs')).status).toBe(400);
+  });
+
+  it('answers 503 on a server that cannot store keys', async () => {
+    const off = await harness({ extraction: { encryptionSecret: null } });
+
+    const res = await submit(off.alice);
+
+    expect(res.status).toBe(503);
+    expect((res.body as ErrorBody).error).toEqual({
+      code: 'EXTRACTION_UNAVAILABLE',
+      message: 'Reading links is not available right now. Try again later, or enter the details yourself.',
+    });
+    expect(await ExtractionTask.countDocuments()).toBe(0);
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('still lets the user open and confirm a task that was already read', async () => {
+    const id = await submitOk(alice);
+    await complete(id);
+    await AiKey.deleteMany({});
+
+    expect((await alice.get(`/api/extractions/${id}`)).status).toBe(200);
+    expect((await alice.post(`/api/extractions/${id}/confirm`).send(reviewed)).status).toBe(201);
   });
 });
 

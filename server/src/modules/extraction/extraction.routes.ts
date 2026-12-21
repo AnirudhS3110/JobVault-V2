@@ -13,6 +13,8 @@ import type { ExtractionStreams } from './extraction.stream.js';
 export interface ExtractionRouterOptions {
   /** Absent or `null` means no Redis: submitting answers 503. */
   queue?: ExtractionQueue | null;
+  /** Absent or `null` means users cannot save a Gemini key, which reading needs: submitting answers 503. */
+  encryptionSecret?: string | null;
   /** Absent or `null` means no Redis: the event stream answers 503 and clients poll. */
   streams?: ExtractionStreams | null;
   limits?: ExtractionLimits;
@@ -27,6 +29,7 @@ export interface ExtractionRouterOptions {
 export function createExtractionRouter(options: ExtractionRouterOptions = {}): Router {
   const service = createExtractionService({
     queue: options.queue ?? null,
+    encryptionSecret: options.encryptionSecret ?? null,
     limits: options.limits ?? DEFAULT_EXTRACTION_LIMITS,
     extraRestrictedDomains: options.extraRestrictedDomains ?? [],
     allowedPorts: options.allowedPorts,

@@ -70,7 +70,7 @@ async function start(): Promise<void> {
   }
 
   if (!env.AI_KEY_ENCRYPTION_SECRET) {
-    console.warn('AI_KEY_ENCRYPTION_SECRET is not set: users cannot save their own Gemini key');
+    console.warn('AI_KEY_ENCRYPTION_SECRET is not set: users cannot save their own Gemini key, so links cannot be read');
   }
 
   configureSearchIndex(createEmbeddingsService({ queue: embeddingProducer ?? null }));
@@ -86,6 +86,7 @@ async function start(): Promise<void> {
       queue: matchingProducer ?? null,
     },
     extraction: {
+      encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null,
       queue: extractionProducer ?? null,
       streams: extractionStreams ?? null,
       limits: {

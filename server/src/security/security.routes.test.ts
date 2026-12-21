@@ -7,6 +7,7 @@ import { User } from '../modules/auth/user.model.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ExtractionQueue } from '../modules/extraction/extraction.service.js';
 import { Job } from '../modules/jobs/job.model.js';
+import { saveTestKey, TEST_ENCRYPTION_SECRET } from '../test/ai-key.js';
 import { callbackPath, loginAgent, registerFakeGoogleStrategy, type TestGoogleClaims } from '../test/auth.js';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../test/database.js';
 
@@ -95,7 +96,7 @@ async function counts(): Promise<{ jobs: number; applications: number; tasks: nu
 beforeAll(async () => {
   await startTestDatabase();
   await Promise.all([User.init(), Job.init(), Application.init(), ExtractionTask.init()]);
-  app = createApp({ extraction: { queue: fakeQueue() } });
+  app = createApp({ extraction: { queue: fakeQueue(), encryptionSecret: TEST_ENCRYPTION_SECRET } });
   registerFakeGoogleStrategy();
 });
 afterAll(stopTestDatabase);
@@ -106,6 +107,7 @@ beforeEach(async () => {
   bob = await loginAgent(app, bobClaims);
   aliceId = await userId('alice@example.com');
   bobId = await userId('bob@example.com');
+  await Promise.all([saveTestKey(aliceId), saveTestKey(bobId)]);
 });
 
 // --- 2.1 ---------------------------------------------------------------------------------------

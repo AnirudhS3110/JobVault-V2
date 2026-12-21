@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AiKey, type IAiKey } from '../ai-keys/ai-key.model.js';
+import { createWorkingKeyCheck } from '../ai-keys/working-key.js';
 import { AppError } from '../../utils/app-error.js';
 import { createSecretBox, type SecretBox } from '../../utils/secret-box.js';
 import { RESUME_ERROR_MESSAGES, RESUME_REQUEST_MESSAGES } from './resume.messages.js';
@@ -85,6 +85,7 @@ export function createResumeService(options: ResumeServiceOptions) {
   const box: SecretBox | null =
     options.encryptionSecret === null ? null : createSecretBox(options.encryptionSecret);
   const available = box !== null && queue !== null;
+  const hasWorkingKey = createWorkingKeyCheck(options.encryptionSecret);
 
   function requireAvailable(): { box: SecretBox; queue: ResumeQueue } {
     if (!box || !queue) {
@@ -103,23 +104,6 @@ export function createResumeService(options: ResumeServiceOptions) {
       },
       { $set: { status: 'FAILED', draft: null, errorCode: 'TIMEOUT' } },
     );
-  }
-
-  /** A working key exists, is ACTIVE and can be decrypted on this server. */
-  async function hasWorkingKey(userId: string): Promise<boolean> {
-    if (!box) {
-      return false;
-    }
-    const key = await AiKey.findOne({ userId, status: 'ACTIVE' }).lean<IAiKey>();
-    if (!key) {
-      return false;
-    }
-    try {
-      box.open(key, userId);
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   async function requireWorkingKey(userId: string): Promise<void> {

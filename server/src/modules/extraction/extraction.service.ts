@@ -1,7 +1,8 @@
 import { Types } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
+import { createWorkingKeyCheck } from '../ai-keys/working-key.js';
 import { createJob, getJob, type JobView } from '../jobs/jobs.service.js';
-import { EXTRACTION_ERROR_MESSAGES } from './extraction.messages.js';
+import { AI_KEY_REQUIRED_MESSAGE, EXTRACTION_ERROR_MESSAGES } from './extraction.messages.js';
 import {
   ExtractionTask,
   type ExtractionErrorCode,
@@ -25,6 +26,8 @@ export interface ExtractionLimits {
 export interface ExtractionServiceOptions {
   /** `null` when Redis is not configured: submitting answers 503, everything else still works. */
   queue: ExtractionQueue | null;
+  /** Opens the users' Gemini keys. `null` when it is not set: submitting answers 503. */
+  encryptionSecret: string | null;
   limits: ExtractionLimits;
   /** Added to the built-in restricted domains; can never shorten them. */
   extraRestrictedDomains: readonly string[];
@@ -86,7 +89,8 @@ function isDuplicateKeyError(error: unknown): boolean {
 }
 
 export function createExtractionService(options: ExtractionServiceOptions) {
-  const { queue, limits, now, staleAfterMs } = options;
+  const { queue, encryptionSecret, limits, now, staleAfterMs } = options;
+  const hasWorkingKey = createWorkingKeyCheck(encryptionSecret);
 
   /** Expiry is enforced here on every read; MongoDB's TTL deletion is only clean-up. */
   const unexpired = () => ({ expiresAt: { $gt: now() } });
@@ -155,8 +159,12 @@ export function createExtractionService(options: ExtractionServiceOptions) {
     url.hash = '';
     const sourceUrl = url.href;
 
-    if (!queue) {
+    if (!queue || encryptionSecret === null) {
       throw new AppError(503, 'EXTRACTION_UNAVAILABLE', EXTRACTION_ERROR_MESSAGES.QUEUE_UNAVAILABLE);
+    }
+    // Before anything is stored, so a refusal does not count towards the daily limit.
+    if (!(await hasWorkingKey(userId))) {
+      throw new AppError(409, 'AI_KEY_REQUIRED', AI_KEY_REQUIRED_MESSAGE);
     }
 
     await failStaleTasks({ userId });
