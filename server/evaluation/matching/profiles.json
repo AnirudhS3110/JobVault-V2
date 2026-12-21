@@ -1,0 +1,122 @@
+[
+  {
+    "id": "P01",
+    "description": "Backend fresher with Node.js and MongoDB projects looking for a first backend role or internship.",
+    "preferences": {
+      "roles": ["Backend Developer", "Backend Engineer"],
+      "skills": ["Node.js", "Express.js", "TypeScript", "JavaScript", "MongoDB", "REST APIs", "Git", "Docker", "SQL", "Redis"],
+      "experienceYears": 0,
+      "summary": "Final-year B.Tech Computer Science student in Pune. Built a college placement portal and a URL shortener with Node.js, Express and MongoDB, and deployed them on Render. Comfortable with Git, REST APIs and basic Docker; looking for a backend developer role or internship where I can learn from a senior team.",
+      "locations": ["Bengaluru", "Hyderabad", "Pune", "Remote"],
+      "jobTypes": ["FULL_TIME", "INTERNSHIP"]
+    }
+  },
+  {
+    "id": "P02",
+    "description": "Second-year student seeking a frontend or React internship.",
+    "preferences": {
+      "roles": ["Frontend Developer Intern", "React Intern"],
+      "skills": ["React", "JavaScript", "HTML", "CSS", "Tailwind CSS", "TypeScript", "Git"],
+      "experienceYears": null,
+      "summary": null,
+      "locations": ["Pune", "Mumbai", "Remote"],
+      "jobTypes": ["INTERNSHIP"]
+    }
+  },
+  {
+    "id": "P03",
+    "description": "Data analyst with two years of experience in SQL, Power BI and Excel.",
+    "preferences": {
+      "roles": ["Data Analyst", "BI Analyst"],
+      "skills": ["SQL", "Excel", "Power BI", "Python", "Pandas", "Tableau", "Data Visualization"],
+      "experienceYears": 2,
+      "summary": "Data analyst with two years at a retail analytics firm, building Power BI dashboards, writing SQL queries against PostgreSQL and automating weekly reports in Python and Pandas. I also use Tableau for ad-hoc analysis and enjoy turning messy business questions into clear metrics.",
+      "locations": ["Delhi", "Gurugram", "Noida", "Bengaluru"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "P04",
+    "description": "Machine learning engineer with four years building NLP and computer-vision models.",
+    "preferences": {
+      "roles": ["Machine Learning Engineer", "ML Engineer", "Data Scientist (ML)"],
+      "skills": ["Python", "PyTorch", "TensorFlow", "scikit-learn", "NumPy", "Pandas", "SQL", "Docker", "Kubernetes", "AWS", "MLflow", "NLP", "Deep Learning", "Computer Vision", "Git"],
+      "experienceYears": 4,
+      "summary": "Machine learning engineer with four years of experience taking models from notebook to production. I work mostly in Python with PyTorch and TensorFlow, have shipped NLP and computer-vision services on AWS, and use Docker, Kubernetes and MLflow for deployment and experiment tracking.",
+      "locations": ["Bengaluru", "Hyderabad", "Remote", "Pune"],
+      "jobTypes": ["FULL_TIME", "CONTRACT"]
+    }
+  },
+  {
+    "id": "P05",
+    "description": "DevOps engineer with six years automating cloud infrastructure on AWS and Azure.",
+    "preferences": {
+      "roles": ["DevOps Engineer", "Site Reliability Engineer", "Platform Engineer"],
+      "skills": ["AWS", "Azure", "Terraform", "Kubernetes", "Docker", "Jenkins", "GitHub Actions", "Linux", "Python", "Bash", "Ansible", "Prometheus", "Grafana", "CI/CD"],
+      "experienceYears": 6,
+      "summary": "DevOps engineer with six years of experience running production infrastructure on AWS and Azure. I manage Kubernetes clusters, write Terraform modules, and build CI/CD pipelines with Jenkins and GitHub Actions. I automate with Python and Bash, configure Linux servers, and own monitoring with Prometheus and Grafana.",
+      "locations": ["Bengaluru", "Hyderabad", "Remote"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "P06",
+    "description": "Android developer with one and a half years of Kotlin experience.",
+    "preferences": {
+      "roles": ["Android Developer", "Mobile Application Developer"],
+      "skills": ["Kotlin", "Java", "Android SDK", "Jetpack Compose", "REST APIs", "Git", "Firebase"],
+      "experienceYears": 1.5,
+      "summary": null,
+      "locations": ["Chennai", "Bengaluru", "Remote"],
+      "jobTypes": ["FULL_TIME", "CONTRACT"]
+    }
+  },
+  {
+    "id": "P07",
+    "description": "QA automation engineer with three years testing web and API products.",
+    "preferences": {
+      "roles": ["QA Engineer", "Test Engineer", "Software Test Engineer", "QA Automation Engineer"],
+      "skills": ["Selenium", "Java", "TestNG", "API Testing", "Postman", "Jira", "Cucumber", "SQL", "Git"],
+      "experienceYears": 3,
+      "summary": "QA automation engineer with three years of experience testing web and API products. I write Selenium suites in Java with TestNG, run BDD scenarios with Cucumber, validate REST APIs in Postman, and track defects in Jira. I also write SQL queries to verify data.",
+      "locations": ["Bengaluru", "Chennai", "Hyderabad", "Pune"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "P08",
+    "description": "Mechanical design engineer with one year of CAD experience.",
+    "preferences": {
+      "roles": ["Mechanical Design Engineer", "CAD Engineer"],
+      "skills": ["SolidWorks", "AutoCAD", "CATIA", "GD&T", "ANSYS", "Sheet Metal Design", "2D Drafting"],
+      "experienceYears": 1,
+      "summary": "Mechanical design engineer with one year of experience designing sheet-metal enclosures and small assemblies. I model in SolidWorks and CATIA, produce 2D drafting drawings in AutoCAD, apply GD&T on manufacturing drawings, and run basic structural checks in ANSYS.",
+      "locations": ["Pune", "Chennai", "Ahmedabad", "Coimbatore"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "P09",
+    "description": "Fresh commerce graduate looking for entry-level HR, marketing or finance roles.",
+    "preferences": {
+      "roles": ["HR Executive", "Digital Marketing Executive", "Financial Analyst"],
+      "skills": ["MS Excel", "PowerPoint", "Canva", "Recruitment", "Google Analytics", "Tally"],
+      "experienceYears": 0,
+      "summary": null,
+      "locations": ["Mumbai", "Thane", "Navi Mumbai", "Pune"],
+      "jobTypes": ["FULL_TIME", "INTERNSHIP"]
+    }
+  },
+  {
+    "id": "P10",
+    "description": "Vague profile listing only two broad roles, with no skills, summary or stated experience.",
+    "preferences": {
+      "roles": ["Software Developer", "IT Executive"],
+      "skills": [],
+      "experienceYears": null,
+      "summary": null,
+      "locations": ["Bengaluru", "Pune"],
+      "jobTypes": []
+    }
+  }
+]

@@ -1,0 +1,98 @@
+[
+  {
+    "id": "H01",
+    "description": "Full-stack fresher looking for a first web development job.",
+    "preferences": {
+      "roles": ["Full Stack Developer", "Web Developer"],
+      "skills": ["ReactJS", "Node.js", "MongoDB", "Express", "JavaScript", "HTML", "CSS", "Git"],
+      "experienceYears": 0,
+      "summary": "Final-year B.Tech CSE student in Pune. I have built a college notice-board app with React and Node, and a small storefront with Express and Mongo. Looking for my first full-time or internship role where I can work on both frontend and backend.",
+      "locations": ["Pune", "Mumbai", "Remote"],
+      "jobTypes": ["FULL_TIME", "INTERNSHIP"]
+    }
+  },
+  {
+    "id": "H02",
+    "description": "Operations professional with 3 years' experience switching into data analytics.",
+    "preferences": {
+      "roles": ["Data Analyst", "Business Intelligence Analyst", "Data Science Trainee"],
+      "skills": ["SQL", "Python", "Power BI", "MS-Excel", "Tableau", "Pandas", "Statistics", "Data Cleaning"],
+      "experienceYears": 3,
+      "summary": "I have spent 3 years in operations at a logistics company and I am now changing careers into data analytics. I completed a six-month analytics certificate, built sales dashboards in Power BI and a few SQL and Python projects. Looking for an entry-level or junior data role where my business experience helps.",
+      "locations": ["Bengaluru", "Hyderabad", "Remote"],
+      "jobTypes": ["FULL_TIME", "CONTRACT"]
+    }
+  },
+  {
+    "id": "H03",
+    "description": "One year into IT and still exploring frontend, support and business analysis.",
+    "preferences": {
+      "roles": ["Frontend Developer", "IT Support Engineer", "Business Analyst"],
+      "skills": ["JavaScript", "React", "HTML", "CSS", "SQL", "MS-Excel", "Windows", "Networking"],
+      "experienceYears": 1,
+      "summary": "have 1 year experience in a small IT company in chennai, i do front-end fixes, desktop & network support and some client reporting. open to roles in any of these areas, still deciding what to specialise in",
+      "locations": ["Chennai", "Bengaluru", "Remote"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "H04",
+    "description": "System administrator with 2 years in Windows and Linux support.",
+    "preferences": {
+      "roles": ["System Administrator", "IT Support Engineer", "Desktop Support Engineer"],
+      "skills": ["Windows Server", "Active Directory", "Linux", "Networking", "TCP/IP", "VPN", "PowerShell", "Troubleshooting"],
+      "experienceYears": 2,
+      "summary": "System administrator at a 200-seat manufacturer in Noida for 2 years. I manage Windows and Linux servers, user accounts in Active Directory, VPN access, patching and the internal helpdesk. Comfortable with on-call rotation and night shifts.",
+      "locations": ["Noida", "Delhi NCR", "Gurugram"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "H05",
+    "description": "Product/UX designer with 3 years in B2B SaaS.",
+    "preferences": {
+      "roles": ["Product Designer", "UX Designer", "UI/UX Designer"],
+      "skills": ["Figma", "Wireframing", "Prototyping", "User Research", "Design Systems", "Adobe XD", "Usability Testing"],
+      "experienceYears": 3,
+      "summary": "Product designer with 3 years at a B2B SaaS startup in Bengaluru. I run discovery interviews, draw wireframes, build prototypes in Figma, maintain our component library and run usability sessions for web dashboards.",
+      "locations": ["Bengaluru", "Hyderabad", "Remote"],
+      "jobTypes": ["FULL_TIME", "CONTRACT"]
+    }
+  },
+  {
+    "id": "H06",
+    "description": "Electrical engineer with 2 years in plant maintenance.",
+    "preferences": {
+      "roles": ["Electrical Engineer", "Maintenance Engineer", "Site Engineer"],
+      "skills": ["AutoCAD", "PLC", "SCADA", "Electrical Design", "Preventive Maintenance", "MS-Excel"],
+      "experienceYears": 2,
+      "summary": "Electrical engineer with 2 years at a packaging machinery plant in Ahmedabad. I prepare panel drawings in AutoCAD, troubleshoot PLC and SCADA issues on the shop floor, plan preventive maintenance and track spares in spreadsheets.",
+      "locations": ["Ahmedabad", "Vadodara", "Pune"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "H07",
+    "description": "Accounts executive with 1 year in Tally and GST.",
+    "preferences": {
+      "roles": ["Accounts Executive", "Finance Executive", "Junior Accountant"],
+      "skills": ["Tally", "GST", "MS-Excel", "Accounts Payable", "Bank Reconciliation", "Invoice Processing"],
+      "experienceYears": 1,
+      "summary": "Accounts executive with one year at a trading company in Jaipur. I do daily entries in Tally, vendor invoice booking, bank reconciliation and help with monthly GST returns and MIS in Excel.",
+      "locations": ["Jaipur", "Delhi NCR", "Remote"],
+      "jobTypes": ["FULL_TIME"]
+    }
+  },
+  {
+    "id": "H08",
+    "description": "Very short profile: software tester with two skills and no other details.",
+    "preferences": {
+      "roles": ["Software Tester"],
+      "skills": ["Manual Testing", "Selenium"],
+      "experienceYears": null,
+      "summary": null,
+      "locations": [],
+      "jobTypes": []
+    }
+  }
+]

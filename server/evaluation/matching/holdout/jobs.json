@@ -1,0 +1,3350 @@
+[
+  {
+    "id": "K001",
+    "title": "Frontend Engineer – React",
+    "company": "Nirvaan Labs",
+    "description": "Nirvaan Labs is hiring a junior frontend engineer for our customer portal team. You will build screens in React, wire them to REST services written in Node and keep components tidy. Familiarity with modern ES6 syntax, browser styling and a version control tool such as GitHub is expected. We review every pull request together and pair on tricky layouts. This is a full-time remote role within India with two optional office days in Pune each month.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "0-1 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "React",
+      "Node",
+      "REST APIs",
+      "ES6"
+    ]
+  },
+  {
+    "id": "K002",
+    "title": "Product Engineer, Web",
+    "company": "Aekam Interactive",
+    "description": "Aekam Interactive builds booking tools for small travel operators. As our next product engineer you will own small features end to end: sketch data flow with the design team, write server routes with ExpressJS, store records in Mongo and render accessible pages with React. We care more about curiosity than a long CV, so final-year students and recent graduates are welcome. Full-time, remote within India.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4.5–7 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K003",
+    "title": "UI Engineer",
+    "company": "Sutradhar Systems",
+    "description": "Sutradhar Systems is looking for a UI engineer to turn product mockups into responsive web pages. You will write component markup and styling by hand, add light interactions with ES6, call backend APIs in Node and review code in GitHub. One to two years is fine; fresh graduates with solid projects can apply. The role is remote, with quarterly team meetups in Mumbai.",
+    "location": "Remote",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Responsive UI",
+      "React",
+      "Node",
+      "REST"
+    ]
+  },
+  {
+    "id": "K004",
+    "title": "Associate Application Developer",
+    "company": "Kaveri Ridge Systems",
+    "description": "Kaveri Ridge Systems is hiring an associate application developer for its internal tools team. Day to day you will fix front-end issues in React, add endpoints with ExpressJS, query documents in Mongo and push changes through GitHub. We provide a laptop, a mentor and a learning budget. Full-time and fully remote, with an optional desk in Pune.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹5–8.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "React",
+      "ExpressJS",
+      "Mongo",
+      "REST"
+    ]
+  },
+  {
+    "id": "K005",
+    "title": "Software Engineer – Web Platform",
+    "company": "Varnika Software",
+    "description": "Varnika Software is adding a junior engineer to its web platform squad. You will build internal dashboards using React, connect them to services running on Node and save form data in Mongo. Basic knowledge of browser styling and ES6 is enough; we will teach the rest. The role is fully remote and open to freshers.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "0-1 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "React",
+      "Node",
+      "Mongo",
+      "ES6"
+    ]
+  },
+  {
+    "id": "K006",
+    "title": "Full Stack Developer",
+    "company": "Meghdoot Cloud Labs",
+    "description": "Meghdoot Cloud Labs builds fleet and delivery software for regional logistics companies. Our tracking dashboard follows more than 4,000 vehicles for twenty-two transport partners across western India, and our small engineering team of fourteen owns everything from the driver app to the billing screens. We work in two-week sprints, review every pull request in pairs and keep a shared demo every Friday afternoon.\n\nWe are hiring a Full Stack Developer for our Pune office to work on the logistics tracking dashboard. This is a junior-friendly role with a clear first-year plan: the first month is spent shadowing a senior engineer, fixing small bugs and learning our deployment checklist, after which you will take on your own features.\n\nWhat you will do:\n- Build new screens in ReactJS for dispatch managers and warehouse supervisors.\n- Write REST APIs with Node.js and Express, including validation and basic tests.\n- Model collections in MongoDB and keep queries tidy as the data grows.\n- Test your JavaScript carefully before release and join the weekly bug triage.\n- Write short notes in the handbook whenever you learn something the next person should know.\n\nWhat we look for:\n- A portfolio of personal, freelance or college projects that you can explain clearly.\n- Comfort with at least one modern web stack; exposure to our exact tools is a bonus.\n- Willingness to ask questions early and take feedback on code reviews.\n\nWhat we offer: a full-time role in our Pune office, twenty days of paid leave, a learning budget of ₹15,000 per year, health cover for you and dependants, and a hybrid schedule with two remote days each week after the first three months. Freshers with a strong portfolio of personal or college projects are encouraged to apply.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹6–10 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "ReactJS",
+      "Node.js",
+      "MongoDB",
+      "Express",
+      "JavaScript"
+    ]
+  },
+  {
+    "id": "K007",
+    "title": "Web Developer",
+    "company": "Tanmay Web Studio",
+    "description": "Tanmay Web Studio is looking for a web developer to build marketing sites and small web apps for its clients. You will write clean HTML and CSS, add interactivity with JavaScript, build a few components in ReactJS and keep everything in Git. We are a remote-first studio of eleven people and welcome applicants with less than a year of experience.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4–7 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "ReactJS",
+      "Git"
+    ]
+  },
+  {
+    "id": "K008",
+    "title": "MERN Stack Developer",
+    "company": "Oorja Analytics",
+    "description": "Oorja Analytics is hiring a MERN stack developer for a customer analytics dashboard in Mumbai. You will build reusable screens, connect them to REST endpoints and work with data stored in document collections. Our stack is MongoDB, Express, ReactJS and Node.js; we will consider freshers who can show a working project on GitHub or a live demo. Full-time, five days in office.",
+    "location": "Mumbai",
+    "employmentType": "FULL_TIME",
+    "experience": "0-1 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "MongoDB",
+      "Express",
+      "ReactJS",
+      "Node.js"
+    ]
+  },
+  {
+    "id": "K009",
+    "title": "Full Stack Engineer",
+    "company": "Shreyas Software",
+    "description": "Shreyas Software is hiring a full stack engineer for its Pune office. You will work across our React front end and Node services, write clean JavaScript, HTML and CSS, keep code in Git and test REST APIs before each release. Freshers with side projects and a willingness to learn are welcome; we pair new joiners with a senior engineer for the first three months.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "JavaScript",
+      "HTML",
+      "CSS",
+      "Git",
+      "REST APIs"
+    ]
+  },
+  {
+    "id": "K010",
+    "title": "Junior Web Developer",
+    "company": "Sparsh Digital",
+    "description": "Sparsh Digital offers a six-month paid web development internship in Pune with a full-time offer for good performers. You will build landing pages, forms and small features using ReactJS, Node.js and MongoDB, and learn code reviews and deployment basics along the way. Final-year students and recent graduates are welcome; a stipend of ₹20,000 per month is provided.",
+    "location": "Pune",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹20,000 per month",
+    "internshipDuration": "6 months",
+    "skills": [
+      "ReactJS",
+      "Node.js",
+      "MongoDB"
+    ]
+  },
+  {
+    "id": "K011",
+    "title": "ReactJS & JavaScript Trainer",
+    "company": "Chetana Edge Academy",
+    "description": "Chetana Edge Academy is hiring a part-time trainer to teach front-end fundamentals to college students. Sessions cover ReactJS components, JavaScript basics, HTML, CSS and simple Node.js exercises. This is a teaching role, not a development job; no product code is written. Three evenings a week, online.",
+    "location": "Remote (India)",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹2,500 per session",
+    "internshipDuration": null,
+    "skills": [
+      "ReactJS",
+      "JavaScript",
+      "HTML",
+      "CSS",
+      "Node.js"
+    ]
+  },
+  {
+    "id": "K012",
+    "title": "Technical Writer – Developer Documentation",
+    "company": "Lantern Logic",
+    "description": "Lantern Logic needs a technical writer for its API documentation portal. You will write setup guides and tutorials covering ReactJS, Node.js, MongoDB and Express, and keep code samples in JavaScript, HTML and CSS tidy. This is a documentation role in the developer relations team, not a software development position.",
+    "location": "Bengaluru",
+    "employmentType": "CONTRACT",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K013",
+    "title": "UI & Frontend Trainer (Freelance)",
+    "company": "Peacock Fern Academy",
+    "description": "Peacock Fern Academy is looking for a freelance trainer for a weekend bootcamp on interface design and front-end basics. Topics include Figma, Prototyping, Wireframing, User Research, HTML, CSS, JavaScript and ReactJS components, aimed at aspiring UX Designer and Frontend Developer students. You will teach live online sessions and review assignments; this is a training contract, not a product design or developer role.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "3-6 years",
+    "salary": "₹3,500 per session",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K014",
+    "title": "Pre-sales Executive – Web Development Services",
+    "company": "Indravati Solutions",
+    "description": "Indravati Solutions is hiring a pre-sales executive to qualify leads and prepare proposals for its website and web application projects. You will discuss ReactJS, Node.js, MongoDB and Express with client technical teams, build slide decks and hand over requirements to delivery. This is a sales and bid-management role with a variable incentive; you will not write code.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "1-4 years",
+    "salary": "₹6–9 LPA plus incentives",
+    "internshipDuration": null,
+    "skills": [
+      "ReactJS",
+      "Node.js",
+      "MongoDB",
+      "Express",
+      "CRM"
+    ]
+  },
+  {
+    "id": "K015",
+    "title": "Recruiter – Full Stack Developer Hiring",
+    "company": "Sthira Talent Bridge",
+    "description": "Sthira Talent Bridge is hiring an in-house recruiter to screen and schedule candidates for a client's Full Stack Developer openings. You will read resumes for ReactJS, Node.js, MongoDB and Express experience, run initial phone screens and coordinate interviews. This is an HR recruiting role, not a development role. Zero to two years of recruiting experience is preferred.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing"
+    ]
+  },
+  {
+    "id": "K016",
+    "title": "Senior Full Stack Developer",
+    "company": "Kalpavriksha Tech",
+    "description": "Kalpavriksha Tech is looking for a senior full stack developer with at least 7 years of experience building production web applications. You will lead a team of five engineers, own architecture for our ReactJS and Node.js platform, review work across MongoDB and Express services and mentor juniors. Strong JavaScript, HTML and CSS skills are expected. Hybrid role in Pune.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22–32 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "ReactJS",
+      "Node.js",
+      "MongoDB",
+      "Express",
+      "JavaScript"
+    ]
+  },
+  {
+    "id": "K017",
+    "title": "Lead Web Developer",
+    "company": "Blue Peacock Labs",
+    "description": "Blue Peacock Labs is hiring a lead web developer to own its customer-facing web platform. You will set front-end standards in JavaScript, ReactJS, HTML and CSS, guide two junior developers and work with Node.js services. The role requires 6+ years of relevant experience, including leadership of a small team.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": "₹18–26 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "JavaScript",
+      "ReactJS",
+      "Node.js",
+      "HTML",
+      "CSS"
+    ]
+  },
+  {
+    "id": "K018",
+    "title": "Full Stack Engineering Manager",
+    "company": "Dhruva Cloudworks",
+    "description": "Dhruva Cloudworks is looking for a full stack engineering manager to lead a team of eight developers in Mumbai. The role requires 9+ years of software engineering experience, including at least three years managing engineers, and hands-on familiarity with ReactJS, Node.js, MongoDB, Express and Git. You will own delivery planning, hiring and architecture reviews.",
+    "location": "Mumbai",
+    "employmentType": "FULL_TIME",
+    "experience": "9+ years",
+    "salary": "₹35–50 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "ReactJS",
+      "Node.js",
+      "MongoDB",
+      "Express",
+      "Git"
+    ]
+  },
+  {
+    "id": "K019",
+    "title": "Business Analyst – Retail Insights",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring a business analyst for its retail insights team in Bengaluru. You will gather requirements from category managers, pull numbers from our Postgres warehouse, build clean spreadsheet models, prepare PowerBI dashboards and present findings to store operations. Entry-level candidates with one or two years in analytics or operations are welcome; a commerce or engineering background is fine.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹7–10 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Postgres",
+      "PowerBI",
+      "Stakeholder Management"
+    ]
+  },
+  {
+    "id": "K020",
+    "title": "Reporting & Insights Associate",
+    "company": "Saffron Kite Technologies",
+    "description": "Saffron Kite Technologies is looking for a reporting and insights associate to support its subscription business. You will collect raw sales files from spreadsheets, tidy messy records, write queries in Postgres, refresh visual dashboards and explain weekly trends to the growth team. This is an entry-level role in Bengaluru; freshers with an internship or one year of experience may apply.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Postgres",
+      "Looker Studio",
+      "Spreadsheet Modelling"
+    ]
+  },
+  {
+    "id": "K021",
+    "title": "Junior BI Consultant",
+    "company": "Prakalp Systems",
+    "description": "Prakalp Systems is hiring a junior BI consultant to help retail clients replace manual reports. You will write Postgres queries, clean spreadsheet exports, assemble PowerBI pages and document definitions for business teams. Training will be provided for the first month; we are open to candidates with up to two years of experience and a strong analytical bent.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K022",
+    "title": "MIS Executive – Sales Reporting",
+    "company": "Vridhi Retail Tech",
+    "description": "Vridhi Retail Tech needs an MIS executive for its sales reporting desk in Bengaluru. You will maintain daily spreadsheets, import data from Postgres tables, prepare PowerBI summaries for regional managers and flag mismatches in targets. The role suits someone with 0-2 years of experience who is careful with numbers and comfortable talking to sales teams.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹5–7.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Spreadsheets",
+      "Postgres",
+      "PowerBI"
+    ]
+  },
+  {
+    "id": "K023",
+    "title": "Data Science Trainee",
+    "company": "Hillfort Data Works",
+    "description": "Hillfort Data Works is starting a data science trainee programme for candidates who can code in Python and are comfortable with Pandas, basic Statistics and Data Cleaning. Over six months you will work on customer churn models, prepare datasets and present results to mentors. This is a full-time paid trainee role in Hyderabad; career switchers with strong motivation are welcome.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "Fresher",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Python",
+      "Pandas",
+      "Statistics",
+      "Data Cleaning"
+    ]
+  },
+  {
+    "id": "K024",
+    "title": "Data Analyst – Growth",
+    "company": "Banyan Fern Analytics",
+    "description": "Banyan Fern Analytics is hiring a data analyst to support a consumer app's growth team in Bengaluru. You will write SQL to pull funnel numbers, build Power BI dashboards, maintain MS-Excel trackers for experiments and run small Python analyses when needed. The ideal candidate has 2 to 4 years of experience, can explain findings plainly and is comfortable with messy event data.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹10–14 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "SQL",
+      "Power BI",
+      "MS-Excel",
+      "Python"
+    ]
+  },
+  {
+    "id": "K025",
+    "title": "Business Intelligence Analyst",
+    "company": "Copper Diya Technologies",
+    "description": "Copper Diya Technologies is looking for a business intelligence analyst to own dashboards for its manufacturing clients in Hyderabad. You will clean source data, model tables, build reports in Power BI and Tableau and write SQL views with the data engineering team. You should be able to talk to plant managers and turn their questions into clear visuals. One to three years of experience is preferred.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Power BI",
+      "Tableau",
+      "SQL",
+      "Data Cleaning"
+    ]
+  },
+  {
+    "id": "K026",
+    "title": "Data Analyst (Entry Level)",
+    "company": "Sundial Stack",
+    "description": "Sundial Stack is hiring an entry-level data analyst for its operations team in Bengaluru. You will pull daily reports with SQL, tidy them in MS-Excel, refresh Power BI dashboards, write small Python scripts with Pandas and check numbers before they go to clients. Fresh graduates or candidates with up to two years of experience are welcome. This is not a work-from-home role.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "SQL",
+      "MS-Excel",
+      "Power BI",
+      "Python",
+      "Pandas"
+    ]
+  },
+  {
+    "id": "K027",
+    "title": "Junior Data Scientist",
+    "company": "Peacock Fern Software",
+    "description": "Peacock Fern Software is hiring a junior data scientist to work on recommendation experiments for e-commerce clients. You will clean transaction logs, explore them with Python, Pandas and SQL, run basic Statistics checks and share clear summaries with product managers. One to three years of analytics experience or a strong project portfolio is required. Fully remote within India.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹9–13 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Python",
+      "Pandas",
+      "Statistics",
+      "Data Cleaning",
+      "SQL"
+    ]
+  },
+  {
+    "id": "K028",
+    "title": "Data & Reporting Analyst",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems is looking for a data and reporting analyst to support its finance and delivery teams in Hyderabad. You will build Tableau reports, maintain SQL queries for monthly revenue packs, check numbers in MS-Excel and apply simple Statistics to spot unusual trends. Two to four years of experience in reporting or analytics is preferred; exposure to a services business is a plus.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Tableau",
+      "SQL",
+      "MS-Excel",
+      "Statistics"
+    ]
+  },
+  {
+    "id": "K029",
+    "title": "SQL & Power BI Trainer (Weekend Batch)",
+    "company": "Chetana Edge Academy",
+    "description": "Chetana Edge Academy is hiring a weekend trainer for its analytics batch. You will teach SQL joins, Power BI dashboards, MS-Excel basics and a little Python to college students and working professionals preparing for Data Analyst and Business Analyst interviews. Please note this is a teaching role paid per session, not an analyst job with an employer.",
+    "location": "Remote (India)",
+    "employmentType": "PART_TIME",
+    "experience": "2-5 years",
+    "salary": "₹3,000 per session",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K030",
+    "title": "Pre-sales Consultant – Analytics & Finance Reporting",
+    "company": "Rishabh Infotech",
+    "description": "Rishabh Infotech sells reporting and finance automation software to mid-size manufacturers. We need a pre-sales consultant to run product demos, prepare solution notes and answer RFPs covering SQL, Power BI, MS-Excel, Tally and GST reporting. You will work with our sales team and a Business Analyst to shape proposals. This is a customer-facing sales support role, not a hands-on analyst or accounts position.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹8–12 LPA plus incentives",
+    "internshipDuration": null,
+    "skills": [
+      "Pre-sales",
+      "SQL",
+      "Power BI",
+      "MS-Excel",
+      "Tally",
+      "GST"
+    ]
+  },
+  {
+    "id": "K031",
+    "title": "Corporate Trainer – Advanced MS-Excel, Power BI & Tally",
+    "company": "Peacock Fern Academy",
+    "description": "Peacock Fern Academy delivers short corporate workshops for finance and analytics teams. We are looking for a trainer to run two-day sessions on Advanced MS-Excel, Power BI, SQL basics, Tally and GST for Accounts Executive and Data Analyst groups. This is freelance training work, not a full-time finance or analyst role.",
+    "location": "Delhi NCR",
+    "employmentType": "CONTRACT",
+    "experience": null,
+    "salary": "₹4,000 per day",
+    "internshipDuration": null,
+    "skills": [
+      "MS-Excel",
+      "Power BI",
+      "Tally",
+      "GST",
+      "SQL"
+    ]
+  },
+  {
+    "id": "K032",
+    "title": "Technical Writer – Accounting & Analytics Help Centre",
+    "company": "Mango Loom Studios",
+    "description": "Mango Loom Studios is looking for a technical writer to write help articles and release notes for an accounting and reporting software suite. You will document Tally exports, GST return screens, MS-Excel templates, SQL-based reports and Power BI dashboards in plain language. This is a writing and documentation job, not an accounting or analytics role.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Technical Writing",
+      "SQL",
+      "MS-Excel",
+      "Tally",
+      "GST",
+      "Power BI"
+    ]
+  },
+  {
+    "id": "K033",
+    "title": "Recruiter – Data Analyst & Accounts Executive Openings",
+    "company": "Vridhi Talent Partners",
+    "description": "Vridhi Talent Partners is hiring a recruiter to manage hiring for its analytics and finance clients in Bengaluru. You will source and screen candidates for Data Analyst, Business Intelligence Analyst and Accounts Executive roles, checking for hands-on SQL, Power BI, MS-Excel, Tally and GST experience. This is an internal HR recruiting position; you will not build dashboards or file returns.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing"
+    ]
+  },
+  {
+    "id": "K034",
+    "title": "Research Assistant – Social Science Survey Data",
+    "company": "Deccan Social Research Collective",
+    "description": "A state university research project on household migration is hiring a part-time research assistant for six months in Hyderabad. You will clean survey responses, run descriptive Statistics in Python, maintain codebooks in MS-Excel and support field coordinators with sampling checks. This is an academic research role in a sociology department, not a company data analyst or business intelligence position.",
+    "location": "Hyderabad",
+    "employmentType": "PART_TIME",
+    "experience": "0-1 years",
+    "salary": "₹25,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Statistics",
+      "Data Cleaning",
+      "MS-Excel",
+      "Python"
+    ]
+  },
+  {
+    "id": "K035",
+    "title": "Senior Data Analyst",
+    "company": "Banyan Fern Analytics",
+    "description": "Banyan Fern Analytics is looking for a senior data analyst with 8+ years of experience in product analytics. You will own experimentation frameworks, write advanced SQL, build Python and Power BI models, lead dashboard reviews in Tableau and mentor two junior analysts. Prior experience with consumer subscription businesses is preferred.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "8+ years",
+    "salary": "₹25–35 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "SQL",
+      "Python",
+      "Power BI",
+      "Tableau",
+      "Statistics"
+    ]
+  },
+  {
+    "id": "K036",
+    "title": "Analytics Manager",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring an analytics manager to lead a team of six analysts supporting category and supply teams. The right person has at least 9 years of experience in retail analytics, strong SQL and Power BI skills, and has managed Python-based forecasting projects and senior stakeholders. You will set the roadmap for reporting and present monthly insights to the leadership team.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹30–40 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "SQL",
+      "Python",
+      "Power BI",
+      "Statistics"
+    ]
+  },
+  {
+    "id": "K037",
+    "title": "Lead Business Intelligence Analyst",
+    "company": "Copper Diya Technologies",
+    "description": "Copper Diya Technologies is hiring a lead business intelligence analyst to own its reporting platform for manufacturing clients in Hyderabad. You will design semantic models in Power BI, review Tableau dashboards, tune SQL queries, guide data cleaning standards and coach a team of three analysts. At least 7+ years of relevant experience is required.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "7+ years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Power BI",
+      "Tableau",
+      "SQL",
+      "DAX",
+      "Data Cleaning"
+    ]
+  },
+  {
+    "id": "K038",
+    "title": "Service Desk Analyst",
+    "company": "Kavach Systems",
+    "description": "Kavach Systems is hiring a service desk analyst for its Noida office. You will be the first point of contact for staff issues: reset passwords in AD accounts, unlock domain profiles, fix Windows 11 laptops, log tickets in our service desk tool and escalate network faults to the infrastructure team. Fresh graduates or candidates with one to two years of support experience are welcome. Night shift rotation applies.",
+    "location": null,
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹3.5–5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows 11",
+      "Service Desk",
+      "ITIL",
+      "Ticketing"
+    ]
+  },
+  {
+    "id": "K039",
+    "title": "Infrastructure Support Associate",
+    "company": "Vayu Networks",
+    "description": "Vayu Networks is looking for an infrastructure support associate to help maintain servers and office connectivity. You will provision Ubuntu virtual machines, manage user groups through Group Policy, handle DNS and DHCP requests, support LAN/WAN links and keep asset records up to date. We provide on-the-job training; 0 to 2 years of experience is fine.",
+    "location": null,
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4–6 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K040",
+    "title": "Desktop Engineer – L1",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems is hiring a desktop engineer (L1) to support end users across two office floors. You will image laptops with Windows 11, replace faulty hardware, set up Outlook profiles, resolve printing and remote-access issues and keep the asset register current. One to two years of desktop support experience is preferred; good communication matters more than certifications.",
+    "location": null,
+    "employmentType": "FULL_TIME",
+    "experience": "1-2 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Windows 11",
+      "Hardware",
+      "Imaging",
+      "Outlook"
+    ]
+  },
+  {
+    "id": "K041",
+    "title": "NOC Technician",
+    "company": "Shreyas Software",
+    "description": "Shreyas Software runs a 24x7 network operations centre and needs a NOC technician for the night shift. You will monitor alerts from routers and switches, triage incidents, follow runbooks, update tickets and call on-call engineers when a link goes down. This is a monitoring and escalation role rather than a server administration position; 1 to 3 years in a NOC or service desk is preferred.",
+    "location": null,
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹4.5–6.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Monitoring",
+      "Incident Management",
+      "SNMP"
+    ]
+  },
+  {
+    "id": "K042",
+    "title": "IT Operations Associate",
+    "company": "Prakalp Systems",
+    "description": "Prakalp Systems is looking for an IT operations associate in Noida to keep day-to-day office technology running. Your tasks will include setting up new hire laptops with Windows 11 and Office 365, tracking assets, triaging tickets to the right team and checking backups each morning. This is an entry-level operations role; 0 to 2 years of experience is welcome.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3.8–5.2 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows 11",
+      "Ticket Triage",
+      "Asset Management",
+      "Office 365"
+    ]
+  },
+  {
+    "id": "K043",
+    "title": "System Administrator",
+    "company": "Kavach Systems",
+    "description": "Kavach Systems designs and runs secure IT environments for hospitals, schools and mid-size manufacturers. Our Noida office hosts a small data centre and supports more than 600 staff devices across three buildings. The infrastructure team has six administrators, a shared on-call rota and a strong habit of writing runbooks before changing anything in production.\n\nWe are hiring a System Administrator to join that team in Noida. You will help keep servers healthy, respond to user escalations and take part in maintenance windows after hours as part of the on-call rotation.\n\nYour responsibilities:\n- Manage Windows Server 2019/2022 hosts, including patching, backups and disk checks.\n- Maintain Active Directory users, groups and organisational units for staff and lab accounts.\n- Patch Linux servers used by our monitoring and file-sharing services.\n- Troubleshoot Networking and VPN connectivity issues for office and remote users.\n- Keep documentation current so the next person on call can follow the same steps.\n\nRequirements:\n- Two to four years of hands-on experience in a similar environment.\n- Clear spoken and written communication for ticket updates and handovers.\n- Willingness to work occasional evening maintenance windows, compensated with time off.\n\nBenefits include health insurance for you and your family, an annual certification allowance, night-shift meals during maintenance weeks and a yearly performance bonus. This is a full-time on-site role in Noida.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Linux",
+      "Networking",
+      "VPN"
+    ]
+  },
+  {
+    "id": "K044",
+    "title": "IT Support Engineer",
+    "company": "Vayu Networks",
+    "description": "Vayu Networks needs an IT support engineer to handle L2 desktop and network issues for a 300-user client in Noida. You will support Windows Server file shares, reset Active Directory accounts, diagnose TCP/IP and VPN faults, troubleshoot hardware and document fixes in the knowledge base. Two to four years of experience in IT support is required.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹4.5–6.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "TCP/IP",
+      "Troubleshooting",
+      "VPN"
+    ]
+  },
+  {
+    "id": "K045",
+    "title": "Desktop Support Engineer",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems is looking for a desktop support engineer for a client site in Gurugram. You will install and troubleshoot desktop applications, manage basic Active Directory password resets, connect users to shared drives on Windows Server, assist with Linux laptops and close tickets within SLA. One to three years of experience is preferred.",
+    "location": "Gurugram",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹3.5–5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Linux",
+      "Troubleshooting"
+    ]
+  },
+  {
+    "id": "K046",
+    "title": "Linux Systems Administrator",
+    "company": "Dhruva Cloudworks",
+    "description": "Dhruva Cloudworks is looking for a Linux systems administrator to manage a fleet of Ubuntu and RHEL servers for its SaaS customers in Noida. You will handle patching, user access, Networking and TCP/IP troubleshooting, write PowerShell scripts for routine checks, monitor backups and support VPN access for remote staff. Two to five years of Linux administration experience required.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹8–12 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Linux",
+      "Networking",
+      "TCP/IP",
+      "PowerShell",
+      "Troubleshooting"
+    ]
+  },
+  {
+    "id": "K047",
+    "title": "IT Infrastructure Engineer",
+    "company": "Kalpavriksha Tech",
+    "description": "Kalpavriksha Tech is hiring an IT infrastructure engineer to support its internal product teams in Noida. You will maintain Windows Server and Active Directory services, configure VPN access, automate user onboarding with PowerShell and coordinate backups with the cloud team. Diagnosing issues and clear handovers are part of the daily routine. Two to four years of relevant experience required.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "VPN",
+      "PowerShell"
+    ]
+  },
+  {
+    "id": "K048",
+    "title": "Recruiter – System Administrator & IT Support Engineer",
+    "company": "Vridhi Talent Partners",
+    "description": "Vridhi Talent Partners is hiring a recruiter for IT infrastructure roles in Noida. You will source and screen candidates for System Administrator and IT Support Engineer positions, check hands-on experience in Windows Server, Active Directory and Networking, schedule interviews and maintain the applicant tracker. This is a recruiting job, not a hands-on admin role.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "1-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing",
+      "Screening"
+    ]
+  },
+  {
+    "id": "K049",
+    "title": "Trainer – Windows Server & Active Directory Administration",
+    "company": "Peacock Fern Academy",
+    "description": "Peacock Fern Academy runs short hands-on workshops for working IT professionals in Delhi NCR. Our labs are built on small virtual environments, and most of our trainers are practitioners who teach a few days each month alongside their full-time jobs.\n\nWe are looking for an experienced trainer to deliver a five-day corporate workshop on Windows Server, Active Directory, Networking basics and PowerShell scripting for a group of sixteen system administrators.\n\nYour responsibilities as a trainer:\n- Prepare lab exercises and a day-by-day plan based on the client's shared objectives.\n- Deliver clear sessions on Windows Server administration, Active Directory tasks, Networking basics and PowerShell scripting.\n- Help participants troubleshoot their own lab errors during practice blocks.\n- Evaluate participants through short practical assessments and share a written summary with the client.\n\nYou should have at least three years of hands-on administration experience and confident classroom presence in English and Hindi. This is a freelance teaching assignment paid per day, with travel and accommodation covered outside Delhi NCR. It is not an operations role and does not involve managing production servers.",
+    "location": "Delhi NCR",
+    "employmentType": "CONTRACT",
+    "experience": "3-6 years",
+    "salary": "₹5,000 per session",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Networking",
+      "PowerShell"
+    ]
+  },
+  {
+    "id": "K050",
+    "title": "Pre-sales Solution Consultant – Managed IT Services",
+    "company": "Vayu Networks",
+    "description": "Vayu Networks is hiring a pre-sales solution consultant to help sales win managed IT services deals in Gurugram. You will run discovery calls, design proposals around Active Directory, VPN and Networking support, price service desks and present to client IT heads. This is a sales-support role with targets; you will not administer servers.",
+    "location": "Gurugram",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹10–15 LPA plus incentives",
+    "internshipDuration": null,
+    "skills": [
+      "Pre-sales",
+      "Active Directory",
+      "VPN",
+      "Networking",
+      "Proposals"
+    ]
+  },
+  {
+    "id": "K051",
+    "title": "Technical Writer – Server Administration Guides",
+    "company": "Lantern Logic",
+    "description": "Lantern Logic is looking for a technical writer to update runbooks and administrator guides for a managed hosting product. Topics include Windows Server patching, PowerShell automation, VPN setup and backup procedures. You will work with subject-matter experts and publish in the docs portal. This is a documentation contract, not a sysadmin position.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Technical Writing",
+      "Windows Server",
+      "PowerShell",
+      "VPN"
+    ]
+  },
+  {
+    "id": "K052",
+    "title": "Senior System Administrator",
+    "company": "Kavach Systems",
+    "description": "Kavach Systems is looking for a senior system administrator with 8+ years of experience to lead its infrastructure team in Noida. You will own Windows Server and Active Directory architecture, manage Linux hosts, design Networking and VPN policies, automate patching with PowerShell and mentor two engineers. Strong incident-management skills are essential.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "8+ years",
+    "salary": "₹16–22 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Linux",
+      "Networking",
+      "PowerShell",
+      "VPN"
+    ]
+  },
+  {
+    "id": "K053",
+    "title": "IT Infrastructure Manager",
+    "company": "Dhruva Cloudworks",
+    "description": "Dhruva Cloudworks is hiring an IT infrastructure manager to run a team of eight administrators across two offices in Gurugram. Candidates should have at least 7 years of experience in Windows Server, Active Directory, Linux and Networking operations, including budget ownership and vendor management. You will set service levels, review security patches and report to the CTO.",
+    "location": "Gurugram",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹24–32 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Linux",
+      "Networking"
+    ]
+  },
+  {
+    "id": "K054",
+    "title": "Lead Systems Administrator",
+    "company": "Prakalp Systems",
+    "description": "Prakalp Systems needs a lead systems administrator to take ownership of a mixed Windows and Linux environment in Noida. You will design Active Directory policies, secure Windows Server estates, troubleshoot TCP/IP and PowerShell automation, and guide junior admins. At least 6+ years of administration experience is required.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "Linux",
+      "TCP/IP",
+      "PowerShell",
+      "Troubleshooting"
+    ]
+  },
+  {
+    "id": "K055",
+    "title": "Senior Desktop Support Engineer",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems is hiring a senior desktop support engineer for a banking client in Gurugram. The role requires at least 6 years of experience supporting Windows Server access, Active Directory accounts, VPN clients and VIP users, plus mentoring two L1 engineers. You will own escalations and improve the ticket knowledge base.",
+    "location": "Gurugram",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹8–11 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Windows Server",
+      "Active Directory",
+      "VPN",
+      "Troubleshooting"
+    ]
+  },
+  {
+    "id": "K056",
+    "title": "Experience Designer – B2B SaaS",
+    "company": "Udbhav Labs",
+    "description": "Udbhav Labs is hiring an experience designer to shape workflows for a B2B invoicing product. You will interview customers, map journeys, draw low-fidelity flows in Miro, build clickable prototypes for testing and hand off clean specs to engineers. We are looking for 1 to 3 years of design experience and a portfolio that shows how you solved a messy workflow. Based in Bengaluru with hybrid working.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹8–12 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Interaction Design",
+      "Journey Mapping",
+      "Miro",
+      "Accessibility"
+    ]
+  },
+  {
+    "id": "K057",
+    "title": "Interaction Designer",
+    "company": "Mango Loom Studios",
+    "description": "Mango Loom Studios is looking for an interaction designer for client dashboards and mobile flows. You will turn rough requirements into screen flows, sketch states, produce clickable prototypes, run short feedback sessions and share files in Figma. We value clear thinking over fancy visuals; 2 to 4 years of relevant experience preferred. Remote contract considered for the right person.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Motion Basics",
+      "Rapid Sketching"
+    ]
+  },
+  {
+    "id": "K058",
+    "title": "Design Associate (Product Team)",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring a design associate to support its product team in Bengaluru. You will prepare screen mockups, keep the component library organised, sit in on customer calls, take notes and help prepare clickable prototypes for weekly reviews. This role is open to candidates with one to four years of experience, or a strong student portfolio and a modern interface tool on their laptop.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K059",
+    "title": "UX Research & Design Associate",
+    "company": "Copper Diya Technologies",
+    "description": "Copper Diya Technologies is looking for a UX research and design associate to support its enterprise analytics suite in Hyderabad. You will recruit participants, write interview guides, run usability sessions, synthesise findings into journey maps and work with designers on small interface changes. One to three years of experience in a product or consulting team is preferred. Hyderabad location, five days in office.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹7–10 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Interview Guides",
+      "Journey Maps",
+      "Usability Sessions",
+      "Synthesis"
+    ]
+  },
+  {
+    "id": "K060",
+    "title": "Product Design Consultant",
+    "company": "Nilgiri Byte Labs",
+    "description": "Nilgiri Byte Labs is a small climate-tech startup looking for a product design consultant on a six-month renewable contract. You will shape rough ideas into screen flows, prepare visual assets, join customer calls and refine clickable demos with the founding team. One to four years of design experience and a small portfolio are required. Remote within India.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "1-4 years",
+    "salary": "₹60,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K061",
+    "title": "Product Designer",
+    "company": "Kalpavriksha Tech",
+    "description": "Kalpavriksha Tech makes HR software for growing companies: attendance, payroll inputs, leave planning and performance reviews in one web app used by more than 150 small businesses. Our product team of eleven includes four designers, and we are trying to make complicated HR workflows feel calm and obvious.\n\nWe are hiring a Product Designer to own end-to-end design for our HR-tech web app in Bengaluru. You will report to the head of product and work in a squad with three engineers and a product manager.\n\nIn this role you will:\n- Plan user research with HR managers and employees, turn interviews into clear problem notes and share findings with the squad.\n- Create wireframes for new modules, from simple forms to multi-step approval flows.\n- Build interactive prototypes in Figma and test key journeys before engineering starts.\n- Present design decisions to engineers and customers, and keep a tidy handoff in our shared library.\n- Join weekly support call reviews to see where real users get stuck.\n\nAbout you: two to four years of product design experience, ideally on B2B software, with a portfolio that shows how you framed a problem, explored options and measured whether a change worked. You should be comfortable asking hard questions and explaining trade-offs without jargon.\n\nWhat we offer: a full-time role in Bengaluru with flexible hours, health insurance, twenty-four days of leave, a design conference budget and one remote day each week.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹12–18 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Wireframing",
+      "Prototyping",
+      "User Research"
+    ]
+  },
+  {
+    "id": "K062",
+    "title": "UX Designer",
+    "company": "Vridhi Retail Tech",
+    "description": "Vridhi Retail Tech is looking for a UX designer for its storefront and seller tools in Hyderabad. You will run usability testing sessions, maintain patterns in our design systems, move legacy Adobe XD files into Figma, prototype new checkout flows and work closely with product managers. The role needs 3 to 5 years of experience in e-commerce or consumer apps.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹14–20 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Usability Testing",
+      "Design Systems",
+      "Adobe XD",
+      "Prototyping"
+    ]
+  },
+  {
+    "id": "K063",
+    "title": "UI/UX Designer",
+    "company": "Sparsh Digital",
+    "description": "Sparsh Digital is hiring a UI/UX designer to design marketing websites and customer portals for mid-size brands in Bengaluru. You will turn briefs into wireframes, create page designs and prototypes in Figma, and work with developers through handoff. Two to four years of experience and a portfolio of responsive web work are required.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹9–13 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Wireframing",
+      "Prototyping"
+    ]
+  },
+  {
+    "id": "K064",
+    "title": "Product Designer – Consumer App",
+    "company": "Banyan Byte Solutions",
+    "description": "Banyan Byte Solutions is looking for a product designer for a consumer wellness app. You will interview users, turn insights into wireframes, evolve the design systems in Figma and test flows with small usability groups. Three to five years of experience designing mobile apps is required. Fully remote team with quarterly meetups.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "3-5 years",
+    "salary": "₹15–22 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "User Research",
+      "Wireframing",
+      "Design Systems"
+    ]
+  },
+  {
+    "id": "K065",
+    "title": "UX Designer (Web)",
+    "company": "Meghdoot Cloud Labs",
+    "description": "Meghdoot Cloud Labs is hiring a UX designer for its logistics dashboard in Bengaluru. You will gather requirements from operations teams, design clear data-heavy screens in Figma, prototype key workflows and run usability testing with drivers and dispatchers. Two to four years of experience with complex web applications is preferred.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Prototyping",
+      "Usability Testing"
+    ]
+  },
+  {
+    "id": "K066",
+    "title": "UX & Frontend Trainer (Weekend)",
+    "company": "Chetana Edge Academy",
+    "description": "Chetana Edge Academy is looking for a weekend trainer for its design-plus-code foundation course. You will teach Figma, Prototyping, Wireframing, User Research basics, HTML, CSS, JavaScript and simple ReactJS components to college students aiming to become a UX Designer or Frontend Developer, and give feedback on their projects. This is a teaching role paid per session, not a product design or frontend job.",
+    "location": "Remote (India)",
+    "employmentType": "PART_TIME",
+    "experience": "2-5 years",
+    "salary": "₹3,500 per session",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K067",
+    "title": "Pre-sales Consultant – Design Tooling (Figma, Adobe XD)",
+    "company": "Blue Peacock Labs",
+    "description": "Blue Peacock Labs is hiring a pre-sales consultant for an enterprise design collaboration platform in Bengaluru. You will run demos, help prospects organise Design Systems, show workflows in Figma and Adobe XD, and respond to security questionnaires with the sales team. This is a quota-carrying sales role, not a product design position.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Pre-sales",
+      "Figma",
+      "Adobe XD",
+      "Design Systems"
+    ]
+  },
+  {
+    "id": "K068",
+    "title": "Technical Writer – Design Systems & Component Docs",
+    "company": "Lantern Logic",
+    "description": "Lantern Logic is looking for a technical writer to document a component library used by product teams. You will write usage guidelines for Design Systems, explain Figma and Prototyping workflows, record Wireframing conventions and keep HTML, CSS, JavaScript and ReactJS code samples up to date. This is a documentation contract, not a design or development role.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Technical Writing",
+      "Figma",
+      "Design Systems",
+      "Prototyping",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "ReactJS"
+    ]
+  },
+  {
+    "id": "K069",
+    "title": "Recruiter – Product Designer & UX Designer Roles",
+    "company": "Sthira Talent Bridge",
+    "description": "Sthira Talent Bridge is hiring a recruiter to build product and design teams for startup clients in Bengaluru. You will source and screen candidates for Product Designer and UX Designer mandates, review portfolios for Figma, Prototyping and User Research skills, and manage interview schedules. This is an internal recruiting role, not a design role.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "0-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing",
+      "Screening"
+    ]
+  },
+  {
+    "id": "K070",
+    "title": "Graphic Designer – Marketing Collateral",
+    "company": "Peacock Fern Software",
+    "description": "Peacock Fern Software is looking for a graphic designer to produce campaign banners, social posts, brochures and email templates in Hyderabad. You will work in Figma and Adobe XD, use basic Prototyping and Wireframing for landing page mockups, and edit HTML, CSS and JavaScript snippets in email tools. This is a marketing design role focused on brand collateral, not a product or UX design position.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Adobe XD",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "Prototyping",
+      "Wireframing"
+    ]
+  },
+  {
+    "id": "K071",
+    "title": "Senior Product Designer",
+    "company": "Sundial Stack",
+    "description": "Sundial Stack builds planning and forecasting software for mid-size manufacturers. Our enterprise planning suite is used by supply chain teams to plan production, inventory and dispatch, and we are refreshing the whole experience over the next eighteen months. The design team has six people and sits inside the product organisation.\n\nWe are looking for a Senior Product Designer to lead design for this suite in Bengaluru. You will own discovery through delivery for two squads and report to the head of design.\n\nIn this role you will:\n- Own discovery for complex planning workflows and turn findings into a clear product direction.\n- Run user research with planners and operations managers, and present insights to product and engineering leaders.\n- Evolve our design systems and component usage across web and data-heavy screens.\n- Guide two product designers through critiques, reviews and goal setting.\n- Present prototypes and design rationale to C-level stakeholders before major releases.\n\nRequirements: 8+ years of experience in product design, including in-house work on complex B2B software. You should have a strong portfolio showing how you handled constraints, technical complexity and multiple stakeholders.\n\nWe offer a senior full-time role in Bengaluru, competitive salary, leadership coaching, health cover and twenty-five days of leave.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "8+ years",
+    "salary": "₹28–38 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "User Research",
+      "Design Systems",
+      "Prototyping",
+      "Usability Testing"
+    ]
+  },
+  {
+    "id": "K072",
+    "title": "Design Manager – UX",
+    "company": "Kalpavriksha Tech",
+    "description": "Kalpavriksha Tech is hiring a design manager to lead its UX practice of seven designers in Hyderabad. Candidates should have at least 7 years of experience in product design, including people management, and deep hands-on knowledge of Figma, design systems, user research and prototyping. You will set design quality standards and partner with product heads.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹30–42 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Design Systems",
+      "User Research",
+      "Prototyping"
+    ]
+  },
+  {
+    "id": "K073",
+    "title": "Lead UX Designer",
+    "company": "Vridhi Retail Tech",
+    "description": "Vridhi Retail Tech needs a lead UX designer to own the end-to-end experience for its seller platform in Bengaluru. You will lead workshops, review wireframing and prototyping quality in Figma, run usability testing programs and maintain design systems across three squads. 6+ years of experience designing large web applications is required.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": "₹22–30 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Figma",
+      "Wireframing",
+      "Prototyping",
+      "Usability Testing",
+      "Design Systems"
+    ]
+  },
+  {
+    "id": "K074",
+    "title": "Senior UI/UX Engineer",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring a senior UI/UX engineer to bridge design and front-end delivery for its e-commerce platform in Bengaluru. You should have at least 8 years of experience across HTML, CSS, JavaScript and ReactJS on the engineering side, and Figma, wireframing, prototyping and design systems on the design side. You will lead a small squad of four and set component standards.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹24–34 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "ReactJS",
+      "Figma",
+      "Prototyping",
+      "Design Systems",
+      "Wireframing"
+    ]
+  },
+  {
+    "id": "K075",
+    "title": "Shift Engineer – Utilities",
+    "company": "Suryakiran Machinery Works",
+    "description": "Suryakiran Machinery Works is hiring a shift engineer for its utilities block in Ahmedabad. You will monitor compressors, chillers, motors and LT panels, attend breakdowns on the shop floor, isolate faulty switchgear and record shift readings. A diploma or B.E. in electrical engineering with 1 to 3 years of plant experience is preferred; freshers with strong fundamentals may apply.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4–6 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "LT Panels",
+      "Motors",
+      "Switchgear",
+      "Drives"
+    ]
+  },
+  {
+    "id": "K076",
+    "title": "Plant Maintenance Executive",
+    "company": "Sabarmati Auto Components",
+    "description": "Sabarmati Auto Components is looking for a plant maintenance executive in Vadodara. You will plan daily work orders for fitters, handle machine breakdowns, track spare parts, inspect gearboxes and pumps, and maintain safety compliance on the shop floor. Two years of experience in a manufacturing plant is preferred. Knowledge of preventive schedules and basic spreadsheets will help.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4.5–7 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Breakdown Handling",
+      "Spare Parts",
+      "Gearboxes",
+      "Safety Compliance"
+    ]
+  },
+  {
+    "id": "K077",
+    "title": "Projects Associate – Power Distribution",
+    "company": "Sthira Power Projects",
+    "description": "Sthira Power Projects is hiring a projects associate for power distribution works in Pune. You will draft substation layouts in AutoCAD Electrical, prepare cable schedules, coordinate with contractors on site and review bills of quantity. A diploma or degree in electrical engineering and 1 to 3 years of experience are preferred; site visits are part of the role.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD Electrical",
+      "Substation Layouts",
+      "Cable Schedules",
+      "Site Coordination"
+    ]
+  },
+  {
+    "id": "K078",
+    "title": "Electrical Supervisor",
+    "company": "Suryakiran Machinery Works",
+    "description": "Suryakiran Machinery Works needs an electrical supervisor to lead a team of six technicians on the assembly floor in Ahmedabad. You will supervise panel wiring, test motors and pumps, check safety permits and report daily progress to the production manager. Two to four years of supervisory experience in a machinery plant is preferred.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹3.5–5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Wiring",
+      "Panel Assembly",
+      "Motor Testing",
+      "Safety"
+    ]
+  },
+  {
+    "id": "K079",
+    "title": "Maintenance Planner",
+    "company": "Sabarmati Auto Components",
+    "description": "Sabarmati Auto Components is hiring a maintenance planner for its press shop in Vadodara. You will build weekly job plans, track breakdown history, monitor spare inventory, coordinate shutdown work with contractors and prepare monthly uptime reports in spreadsheets. Two to four years of experience in plant maintenance planning is required; a diploma in electrical or mechanical engineering is preferred.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K080",
+    "title": "Electrical Engineer",
+    "company": "Prakalp Machinery",
+    "description": "Prakalp Machinery builds packaging and filling lines for food and personal-care factories. Our Ahmedabad plant has two assembly bays, a fabrication shop and a test floor where every machine is run with product before dispatch. The electrical team of nine engineers supports new machine builds and customer upgrades across India and east Africa.\n\nWe are hiring an Electrical Engineer for our Ahmedabad plant. You will work on new machine projects from drawing release through to testing, with support from the senior electrical lead during your first three months.\n\nKey responsibilities:\n- Prepare panel drawings in AutoCAD and keep bills of material aligned with the latest revision.\n- Support Electrical Design changes for new machines, including component selection and wiring schedules.\n- Troubleshoot PLC-controlled lines on the shop floor and at customer sites during commissioning.\n- Plan Preventive Maintenance schedules for test-floor equipment and document checks.\n- Maintain test records, calibration logs and as-built drawings for handover files.\n\nWhat we are looking for: a diploma or degree in electrical engineering with one to three years of experience in industrial electrical systems. You should be comfortable reading schematic diagrams, working safely around live panels and asking for help when a fault is unclear. Experience with packaging machinery is a bonus, not a requirement.\n\nWe offer five-day working weeks, plant transport, canteen lunch, group medical insurance and an annual training allowance. The role is based full-time at our Ahmedabad plant.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹5–8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "PLC",
+      "Electrical Design",
+      "Preventive Maintenance"
+    ]
+  },
+  {
+    "id": "K081",
+    "title": "Maintenance Engineer",
+    "company": "Suryakiran Machinery Works",
+    "description": "Suryakiran Machinery Works is looking for a maintenance engineer for its Vadodara unit. You will own Preventive Maintenance plans for CNC and packaging machines, diagnose PLC and SCADA faults, supervise technicians and track spares and downtime in MS-Excel. Two to four years of experience in a manufacturing plant is required.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹5.5–8.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Preventive Maintenance",
+      "PLC",
+      "SCADA",
+      "MS-Excel"
+    ]
+  },
+  {
+    "id": "K082",
+    "title": "Site Engineer – MEP",
+    "company": "Sthira Power Projects",
+    "description": "Sthira Power Projects is hiring a site engineer for MEP works at a commercial project in Pune. You will review Electrical Design drawings in AutoCAD, coordinate with electrical contractors, check material deliveries, update measurement sheets in MS-Excel and report progress weekly. Two to four years of site experience in electrical works is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹5–7.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "MS-Excel",
+      "Electrical Design"
+    ]
+  },
+  {
+    "id": "K083",
+    "title": "Electrical Engineer – Projects",
+    "company": "Utkarsh Switchgear Works",
+    "description": "Utkarsh Switchgear Works is hiring an electrical engineer for project execution in Pune. You will develop Electrical Design packages in AutoCAD, review PLC and SCADA logic with automation vendors, track project billing in MS-Excel and support factory acceptance tests at customer sites. Two to five years of experience in switchgear or control panels is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹7–11 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "SCADA",
+      "PLC",
+      "Electrical Design",
+      "MS-Excel"
+    ]
+  },
+  {
+    "id": "K084",
+    "title": "Maintenance Engineer – Plant",
+    "company": "Sabarmati Auto Components",
+    "description": "Sabarmati Auto Components is hiring a maintenance engineer for its Ahmedabad press shop. You will troubleshoot PLC faults on transfer presses, execute Preventive Maintenance checklists, maintain spare parts records in MS-Excel and coordinate with production supervisors during breakdowns. One to three years of experience is preferred.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "PLC",
+      "Preventive Maintenance",
+      "MS-Excel"
+    ]
+  },
+  {
+    "id": "K085",
+    "title": "Trainer – AutoCAD, Electrical Design & PLC",
+    "company": "Peacock Fern Academy",
+    "description": "Peacock Fern Academy is looking for a trainer to run a four-week evening course on AutoCAD Electrical, Electrical Design fundamentals, PLC programming and SCADA basics for junior engineers in Pune. You will prepare exercises and assess assignments. This is a teaching role paid per session, not a plant engineering job.",
+    "location": "Pune",
+    "employmentType": "PART_TIME",
+    "experience": "3-6 years",
+    "salary": "₹4,500 per session",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "Electrical Design",
+      "PLC",
+      "SCADA"
+    ]
+  },
+  {
+    "id": "K086",
+    "title": "Pre-sales Engineer – SCADA & PLC Automation",
+    "company": "Prakalp Systems",
+    "description": "Prakalp Systems is hiring a pre-sales engineer to support its industrial automation business in Pune. You will prepare demos, size SCADA and PLC solutions, read Electrical Design drawings and respond to tenders with the sales team. This is a customer-facing bid role with travel and variable pay, not a maintenance or site role.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Pre-sales",
+      "SCADA",
+      "PLC",
+      "Electrical Design"
+    ]
+  },
+  {
+    "id": "K087",
+    "title": "Technical Writer – Automation Manuals",
+    "company": "Lantern Logic",
+    "description": "Lantern Logic is looking for a technical writer to produce operation and maintenance manuals for industrial control panels in Ahmedabad. You will document PLC logic descriptions, SCADA screen references, Preventive Maintenance schedules and safety procedures from engineer notes. This is a documentation contract, not an engineering role.",
+    "location": "Ahmedabad",
+    "employmentType": "CONTRACT",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Technical Writing",
+      "PLC",
+      "SCADA",
+      "Preventive Maintenance"
+    ]
+  },
+  {
+    "id": "K088",
+    "title": "Recruiter – Electrical & Maintenance Engineers",
+    "company": "Vridhi Talent Partners",
+    "description": "Vridhi Talent Partners is hiring a recruiter to source plant engineering candidates for manufacturing clients in Vadodara. You will screen resumes for Electrical Engineer and Maintenance Engineer vacancies, check hands-on AutoCAD, PLC and SCADA experience, and coordinate plant interviews. This is an HR recruiting role, not an engineering position.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": "0-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing"
+    ]
+  },
+  {
+    "id": "K089",
+    "title": "Civil Site Engineer",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders is hiring a civil site engineer for a warehouse project in Vadodara. You will supervise concrete and masonry work, check layouts in AutoCAD, record daily labour and material quantities in MS-Excel and coordinate with subcontractors. One to three years of civil site experience is required. This is a civil construction role, not an electrical or plant maintenance opening.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹4–6 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "MS-Excel",
+      "Site Supervision",
+      "Surveying"
+    ]
+  },
+  {
+    "id": "K090",
+    "title": "Senior Electrical Engineer",
+    "company": "Sthira Power Projects",
+    "description": "Sthira Power Projects is hiring a senior electrical engineer for substation and industrial power projects in Pune. You will lead Electrical Design reviews in AutoCAD, approve SCADA and PLC architectures, mentor three junior engineers and interface with clients. At least 7+ years of experience in power distribution projects is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "7+ years",
+    "salary": "₹16–24 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "Electrical Design",
+      "SCADA",
+      "PLC"
+    ]
+  },
+  {
+    "id": "K091",
+    "title": "Maintenance Manager – Electrical",
+    "company": "Sabarmati Auto Components",
+    "description": "Sabarmati Auto Components is looking for a maintenance manager to lead its electrical and automation team across two plants in Ahmedabad. The role requires at least 8 years of experience in plant maintenance, strong PLC and SCADA knowledge, Preventive Maintenance planning and budget control. You will manage a team of twelve technicians and report to the plant head.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18–26 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Preventive Maintenance",
+      "PLC",
+      "SCADA",
+      "MS-Excel"
+    ]
+  },
+  {
+    "id": "K092",
+    "title": "Lead Electrical Design Engineer",
+    "company": "Utkarsh Switchgear Works",
+    "description": "Utkarsh Switchgear Works is hiring a lead electrical design engineer for control panel and switchgear projects in Pune. You will own Electrical Design standards, review AutoCAD drawings, check PLC and SCADA interfaces, approve bills of material and guide a team of four designers. 6+ years of relevant design experience is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": "₹15–22 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "AutoCAD",
+      "Electrical Design",
+      "SCADA",
+      "PLC",
+      "MS-Excel"
+    ]
+  },
+  {
+    "id": "K093",
+    "title": "Principal Plant Maintenance Engineer",
+    "company": "Prakalp Machinery",
+    "description": "Prakalp Machinery is searching for a principal plant maintenance engineer to define reliability strategy across its Vadodara factory. Candidates must have at least 9 years of experience in heavy machinery maintenance, with deep PLC, SCADA and Preventive Maintenance expertise and the ability to lead capital projects. AutoCAD familiarity is helpful.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22–30 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Preventive Maintenance",
+      "PLC",
+      "SCADA",
+      "AutoCAD"
+    ]
+  },
+  {
+    "id": "K094",
+    "title": "Finance Associate",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links is hiring a finance associate for its Jaipur office. You will record daily entries in Zoho Books, match purchase orders with vendor bills, prepare e-invoicing records, manage TDS working files and keep vouchers ready for audit. Zero to two years of experience is fine; a B.Com graduate who is careful with numbers can learn quickly.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3–4.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Bookkeeping",
+      "Zoho Books",
+      "TDS",
+      "E-invoicing"
+    ]
+  },
+  {
+    "id": "K095",
+    "title": "Billing Associate",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is looking for a billing associate in Delhi NCR to prepare customer invoices, verify purchase orders, track collections in spreadsheets and help with month-end statements. You will work with the accounts team and coordinate with sales on billing queries. Freshers with a commerce degree are welcome.",
+    "location": "Delhi NCR",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹2.8–4 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Billing",
+      "Zoho Invoice",
+      "TDS"
+    ]
+  },
+  {
+    "id": "K096",
+    "title": "Junior Accounts Associate",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links needs a junior accounts associate for day-to-day bookkeeping in Jaipur. You will enter purchase and sales vouchers, verify vendor statements, file indirect tax papers, assist with bank statement matching and prepare simple reports in spreadsheets. A B.Com fresher or someone with under two years of experience is welcome; attention to detail is key.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹2.5–3.8 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K097",
+    "title": "Payables Executive",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is hiring a payables executive to work remotely with its Jaipur accounts team. You will verify vendor bills against purchase orders, schedule payments, reconcile vendor statements, deduct TDS correctly and maintain digital records in Zoho Books. One to three years of experience in vendor payables is preferred.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹3.5–5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Vendor Reconciliation",
+      "TDS",
+      "Zoho Books"
+    ]
+  },
+  {
+    "id": "K098",
+    "title": "Accounting Associate – Receivables",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is hiring an accounting associate for its receivables desk in Jaipur. You will raise sales invoices, record customer receipts, follow up on overdue payments, prepare ageing reports in spreadsheets and support the monthly closing. Zero to two years of experience and a B.Com background are preferred.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹2.8–4.2 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Receivables",
+      "Bookkeeping",
+      "E-invoicing"
+    ]
+  },
+  {
+    "id": "K099",
+    "title": "Accounts Executive",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links is hiring an accounts executive for its Jaipur head office. You will pass daily entries in Tally, check vendor bills and Accounts Payable ageing, prepare monthly GST working papers, reconcile ledgers in MS-Excel and support the statutory auditor during year-end. One to three years of experience in a trading or manufacturing company is required.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4–6 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K100",
+    "title": "Finance Executive",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is looking for a finance executive to manage billing and collections for its outsourcing clients in Jaipur. You will do Bank Reconciliation every week, handle Invoice Processing for client vendors, build MIS reports in MS-Excel and respond to client finance queries. One to three years of experience in finance operations is preferred.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹4.5–6.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "MS-Excel",
+      "Bank Reconciliation",
+      "Invoice Processing"
+    ]
+  },
+  {
+    "id": "K101",
+    "title": "Junior Accountant",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links is looking for a junior accountant to support its accounts team in Jaipur. You will record day-to-day entries in Tally, help prepare monthly GST returns, perform Bank Reconciliation and file purchase and sales documents. Freshers with a B.Com degree and a basic Tally course are encouraged to apply; up to two years of experience is fine.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3.2–4.8 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Tally",
+      "GST",
+      "Bank Reconciliation"
+    ]
+  },
+  {
+    "id": "K102",
+    "title": "Accounts Executive – Payables",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is hiring an accounts executive for the payables desk of a client warehouse in Delhi NCR. You will process vendor invoices in Tally, review Accounts Payable ageing, check GST input credits in MS-Excel and clear vendor queries before weekly payment runs. Strong Invoice Processing discipline and two to four years of payables experience are required.",
+    "location": "Delhi NCR",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹5–7.5 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K103",
+    "title": "Junior Accountant – GST & TDS",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links is hiring a junior accountant for its Jaipur finance team. You will prepare GST returns, reconcile tax credits, pass entries in Tally, match bank statements for Bank Reconciliation, verify Invoice Processing records and maintain trackers in MS-Excel. One to two years of experience is preferred.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹3.8–5.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Tally",
+      "GST",
+      "MS-Excel",
+      "Bank Reconciliation",
+      "Invoice Processing"
+    ]
+  },
+  {
+    "id": "K104",
+    "title": "Purchase Executive – Procurement",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring a purchase executive in Delhi NCR to manage vendor sourcing for store supplies. You will raise purchase orders, follow up deliveries, check vendor bills in Tally, track credit notes in MS-Excel and coordinate Invoice Processing with the accounts team. This is a procurement role in the supply chain team, not an accounts executive position.",
+    "location": "Delhi NCR",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹3.5–5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Procurement",
+      "Tally",
+      "MS-Excel",
+      "Invoice Processing"
+    ]
+  },
+  {
+    "id": "K105",
+    "title": "Senior Accounts Executive",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is looking for a senior accounts executive to lead its client accounting desk in Jaipur. You will review GST filings, approve Tally entries, monitor Accounts Payable and Bank Reconciliation, prepare MS-Excel MIS packs and guide three juniors. At least 6+ years of experience in accounting is required.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": "₹9–13 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Tally",
+      "GST",
+      "MS-Excel",
+      "Accounts Payable",
+      "Bank Reconciliation"
+    ]
+  },
+  {
+    "id": "K106",
+    "title": "Finance Analytics Manager",
+    "company": "Tarang Retail Tech",
+    "description": "Tarang Retail Tech is hiring a finance analytics manager to connect its accounting and business reporting teams in Hyderabad. Candidates should have at least 8 years of experience across finance operations and analytics, with hands-on SQL, Power BI and MS-Excel skills plus working knowledge of Tally and GST. You will lead a team of five, own monthly forecasting packs and present to the CFO.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹24–34 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "SQL",
+      "Power BI",
+      "MS-Excel",
+      "Tally",
+      "GST"
+    ]
+  },
+  {
+    "id": "K107",
+    "title": "Senior Finance Executive",
+    "company": "Rangoli Trade Links",
+    "description": "Rangoli Trade Links is hiring a senior finance executive for its Delhi NCR office. You will own month-end closing in Tally, review GST returns, supervise Accounts Payable and Invoice Processing, and prepare MS-Excel reports for management. At least 5+ years of relevant experience is required.",
+    "location": "Delhi NCR",
+    "employmentType": "FULL_TIME",
+    "experience": "5+ years",
+    "salary": "₹8–12 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Tally",
+      "GST",
+      "MS-Excel",
+      "Accounts Payable",
+      "Invoice Processing"
+    ]
+  },
+  {
+    "id": "K108",
+    "title": "Accounts Manager",
+    "company": "Chandan Business Services",
+    "description": "Chandan Business Services is looking for an accounts manager to run its Jaipur accounting practice for SME clients. The role requires at least 7 years of experience in Tally, GST compliance, MS-Excel reporting and Bank Reconciliation, including managing a team of six accountants and reviewing audit schedules.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹14–20 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Tally",
+      "GST",
+      "MS-Excel",
+      "Bank Reconciliation"
+    ]
+  },
+  {
+    "id": "K109",
+    "title": "QA Engineer – Web Apps",
+    "company": "Saffron Kite Technologies",
+    "description": "Saffron Kite Technologies is looking for a QA engineer to test its web applications in Pune. You will read requirement notes, write test cases, run regression testing before releases, log clear defects in Jira and check APIs with Postman. Zero to two years of experience is welcome; we will train you on our release process and automation suite.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹4–6.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Test Cases",
+      "Regression Testing",
+      "Jira",
+      "API Testing",
+      "Postman"
+    ]
+  },
+  {
+    "id": "K110",
+    "title": "Test Engineer",
+    "company": "Shreyas Software",
+    "description": "Shreyas Software is hiring a test engineer for its insurance claims product in Bengaluru. You will prepare functional test scenarios, execute checks on new features, reproduce customer issues, record bug tracking tickets and run browser automation in Playwright. Fresh graduates or candidates with up to two years of experience are welcome.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹4.5–7 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Functional Testing",
+      "Bug Tracking",
+      "SQL",
+      "Playwright"
+    ]
+  },
+  {
+    "id": "K111",
+    "title": "Quality Analyst – L1",
+    "company": "Blue Peacock Labs",
+    "description": "Blue Peacock Labs is looking for a quality analyst (L1) to verify its mobile and web releases in Hyderabad. You will follow test checklists, record results, raise defect logging tickets, retest fixes and join daily stand-ups. This is an entry-level role for someone with zero to two years of experience who is patient and detail-oriented.",
+    "location": "Hyderabad",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3.5–5.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Test Execution",
+      "Defect Logging",
+      "Jira",
+      "Agile"
+    ]
+  },
+  {
+    "id": "K112",
+    "title": "QA Automation Trainee",
+    "company": "Aekam Interactive",
+    "description": "Aekam Interactive is offering a six-month QA automation traineeship with a chance of full-time conversion, remote within India. You will learn to write web automation scripts in Cypress, read JavaScript test helpers, raise defects in Jira and run smoke suites before each release. No prior work experience is required; final-year students and fresh graduates may apply.",
+    "location": "Remote (India)",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹18,000 per month",
+    "internshipDuration": "6 months",
+    "skills": [
+      "Cypress",
+      "JavaScript",
+      "Git"
+    ]
+  },
+  {
+    "id": "K113",
+    "title": "Junior QA Associate",
+    "company": "Tanmay Web Studio",
+    "description": "Tanmay Web Studio is hiring a junior QA associate to test client websites and small web apps in Pune. You will check pages across browsers, follow written checklists, log issues with screenshots, retest fixes and help prepare release notes. This is a first job for someone with zero to one year of experience and good written communication.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "0-1 years",
+    "salary": "₹3–4.5 LPA",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K114",
+    "title": "Software Tester",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems builds lending and accounting tools for small finance companies. Our internal finance application handles loan schedules, collections and month-end reports for twelve clients, and our QA team of four checks every release before it reaches them.\n\nWe are hiring a Software Tester for our Noida office to own day-to-day quality checks on this application. You will report to the QA lead and work closely with three developers during each two-week release cycle.\n\nYour work will include:\n- Reading requirement notes and writing clear Manual Testing cases for new features and bug fixes.\n- Executing test cases on web and desktop builds and recording evidence for each result.\n- Maintaining smoke suites in Selenium so that basic checks run before every build.\n- Raising defects in Jira with steps to reproduce, severity and screenshots.\n- Working with developers during TestNG regression runs and retesting fixes before sign-off.\n\nWe are open to fresh graduates and candidates with up to two years of experience. A testing certification is not required; what matters is patience, careful observation and the ability to describe a bug so someone else can reproduce it in one attempt.\n\nBenefits: full-time role in Noida, fixed day shift, health insurance, twenty days of leave, monthly team lunch and a small learning budget for courses.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3.5–5.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Manual Testing",
+      "Selenium",
+      "Jira",
+      "TestNG"
+    ]
+  },
+  {
+    "id": "K115",
+    "title": "Software Tester – Manual & Automation",
+    "company": "Saffron Kite Technologies",
+    "description": "Saffron Kite Technologies is looking for a Software Tester to own quality for its booking platform in Pune. You will design Manual Testing scenarios, automate repeatable checks with Selenium, validate APIs and track issues in Jira. One to three years of experience in web testing is preferred.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹5–7.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Manual Testing",
+      "Selenium",
+      "Jira",
+      "API Testing"
+    ]
+  },
+  {
+    "id": "K116",
+    "title": "QA Engineer (Selenium)",
+    "company": "Nirvaan Labs",
+    "description": "Nirvaan Labs is hiring a QA engineer to strengthen its browser automation suite in Bengaluru. You will write and maintain Selenium tests in Java with TestNG, review failures, raise defects and support release verification. One to three years of automation experience is preferred; candidates with strong coding projects and no prior job will also be considered.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹6–9 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Java",
+      "TestNG",
+      "Git"
+    ]
+  },
+  {
+    "id": "K117",
+    "title": "Manual Testing Engineer",
+    "company": "Kitewire Software",
+    "description": "Kitewire Software is looking for a Manual Testing Engineer to check its retail billing application in Chennai. You will prepare test scenarios, verify calculations against SQL queries, test APIs with Postman and log defects in Jira. Zero to two years of experience is enough; attention to detail matters more than tool knowledge.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹3.5–5.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Manual Testing",
+      "SQL",
+      "Jira",
+      "Postman"
+    ]
+  },
+  {
+    "id": "K118",
+    "title": "Automation Test Engineer – Selenium",
+    "company": "Prakalp Systems",
+    "description": "Prakalp Systems is hiring an automation test engineer to build regression suites for a logistics portal, remote within India. You will write Selenium scripts in Python with Pytest, maintain test data, review nightly failures and report coverage to the QA lead. One to three years of experience in test automation is preferred.",
+    "location": "Remote (India)",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹6–8.5 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Python",
+      "Pytest",
+      "Git"
+    ]
+  },
+  {
+    "id": "K119",
+    "title": "QA Automation Trainer – Selenium, Manual Testing & JavaScript",
+    "company": "Chetana Edge Academy",
+    "description": "Chetana Edge Academy is looking for a part-time trainer for its Software Tester track. You will teach Manual Testing fundamentals, Selenium automation, JavaScript basics, ReactJS app testing, HTML and CSS selectors to students preparing for QA interviews. This is a teaching assignment paid per session, not a testing job.",
+    "location": "Remote (India)",
+    "employmentType": "PART_TIME",
+    "experience": "3-6 years",
+    "salary": "₹4,000 per session",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Manual Testing",
+      "JavaScript",
+      "ReactJS",
+      "HTML",
+      "CSS"
+    ]
+  },
+  {
+    "id": "K120",
+    "title": "Pre-sales Consultant – Test Automation Platform",
+    "company": "Sundial Stack",
+    "description": "Sundial Stack is hiring a pre-sales consultant for its test automation platform in Bengaluru. You will run demos for Software Tester teams, explain how Selenium and Manual Testing workflows move into our cloud grid, prepare trial accounts and answer technical RFPs with sales. This is a customer-facing sales support role, not a QA position.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹10–15 LPA plus incentives",
+    "internshipDuration": null,
+    "skills": [
+      "Pre-sales",
+      "Selenium",
+      "Manual Testing",
+      "Software Tester"
+    ]
+  },
+  {
+    "id": "K121",
+    "title": "Technical Writer – Selenium & Manual Testing Guides",
+    "company": "Lantern Logic",
+    "description": "Lantern Logic is looking for a technical writer to create onboarding guides for a QA tool used by Software Tester teams, remote within India. You will explain Selenium setup, Manual Testing checklists and reporting features in clear articles and videos. This is a documentation contract, not a Software Tester role.",
+    "location": "Remote (India)",
+    "employmentType": "CONTRACT",
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Technical Writing",
+      "Selenium",
+      "Manual Testing",
+      "Software Tester"
+    ]
+  },
+  {
+    "id": "K122",
+    "title": "Recruiter – Software Tester Openings",
+    "company": "Vridhi Talent Partners",
+    "description": "Vridhi Talent Partners is hiring a recruiter to screen candidates for Software Tester vacancies at IT services clients in Pune. You will review resumes for Manual Testing and Selenium experience, schedule technical interviews and keep the candidate tracker updated. This is an HR recruiting role, not a testing position.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Recruiting",
+      "Sourcing"
+    ]
+  },
+  {
+    "id": "K123",
+    "title": "Senior Software Tester",
+    "company": "Kavach Systems",
+    "description": "Kavach Systems is looking for a senior Software Tester to lead quality for its enterprise payroll product in Gurugram. You will define test strategy, review Manual Testing coverage, build Selenium regression frameworks, mentor three testers and own release sign-off. At least 6+ years of testing experience is required.",
+    "location": "Gurugram",
+    "employmentType": "FULL_TIME",
+    "experience": "6+ years",
+    "salary": "₹12–18 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Manual Testing",
+      "Selenium",
+      "Test Strategy",
+      "Jira"
+    ]
+  },
+  {
+    "id": "K124",
+    "title": "QA Lead – Selenium",
+    "company": "Shreyas Software",
+    "description": "Shreyas Software is hiring a QA lead to manage a team of five Software Tester professionals in Bengaluru. Candidates should have at least 7 years of experience in Manual Testing and Selenium test automation, including framework ownership, release planning and stakeholder communication. You will set quality metrics and coordinate with product and engineering leaders.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹16–22 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Manual Testing",
+      "Test Planning",
+      "Java"
+    ]
+  },
+  {
+    "id": "K125",
+    "title": "Senior QA Automation Engineer",
+    "company": "Nirvaan Labs",
+    "description": "Nirvaan Labs is looking for a senior QA automation engineer to design robust Selenium frameworks for its fintech products in Bengaluru. You will own test architecture, review Java and TestNG code, mentor junior Software Tester colleagues and improve CI pipelines. At least 5+ years of hands-on automation experience is required.",
+    "location": "Bengaluru",
+    "employmentType": "FULL_TIME",
+    "experience": "5+ years",
+    "salary": "₹14–20 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Java",
+      "TestNG",
+      "API Testing"
+    ]
+  },
+  {
+    "id": "K126",
+    "title": "Test Manager",
+    "company": "Sthira Systems",
+    "description": "Sthira Systems is hiring a test manager to run its quality assurance practice across three products in Noida. The role requires at least 9 years of experience in software testing, including team management, Manual Testing governance and Selenium automation oversight. You will own budgets, vendor relationships and quarterly quality goals.",
+    "location": "Noida",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22–30 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Selenium",
+      "Manual Testing",
+      "Test Management",
+      "Jira"
+    ]
+  },
+  {
+    "id": "K127",
+    "title": "DevOps Engineer – Selenium Grid & Test Infrastructure",
+    "company": "Dhruva Cloudworks",
+    "description": "Dhruva Cloudworks is looking for a DevOps engineer to maintain browser test infrastructure on Linux servers in Pune. You will manage Selenium Grid nodes, troubleshoot Networking and PowerShell deployment scripts, and support teams that run Manual Testing jobs. This is an infrastructure role, not a Software Tester position; you will not write test cases yourself.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹8–13 LPA",
+    "internshipDuration": null,
+    "skills": [
+      "Linux",
+      "Networking",
+      "PowerShell",
+      "Selenium",
+      "Docker"
+    ]
+  },
+  {
+    "id": "K128",
+    "title": "Staff Nurse – Multi-Speciality Hospital",
+    "company": "Vindhya Care Hospital",
+    "description": "Vindhya Care Hospital in Indore needs a staff nurse for its 40-bed medical ward. You will monitor vitals, administer medicines, assist doctors on rounds, maintain patient charts and support families during admission and discharge. A GNM or B.Sc Nursing degree with 1 to 3 years of ward experience is required. Rotational shifts and night duty are part of the role.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–26,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K129",
+    "title": "Staff Nurse – Operation Theatre",
+    "company": "Godavari Multispeciality Hospital",
+    "description": "Godavari Multispeciality Hospital is hiring a staff nurse for its operation theatre in Nashik. You will prepare theatre sets, assist surgeons during procedures, maintain sterilisation logs and handle instrument counts before and after surgery. Two to four years of OT experience and a valid nursing registration are preferred.",
+    "location": "Nashik",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K130",
+    "title": "Pharmacist – Retail Pharmacy",
+    "company": "Wellnest Pharmacy",
+    "description": "Wellnest Pharmacy is looking for a qualified pharmacist for its Lucknow store. You will verify prescriptions, dispense medicines, counsel customers on dosage, manage stock expiry and handle daily billing at the counter. A D.Pharm or B.Pharm degree with 0 to 2 years of retail experience is required.",
+    "location": "Lucknow",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹14,000–18,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K131",
+    "title": "Clinical Pharmacist",
+    "company": "Vindhya Care Hospital",
+    "description": "Vindhya Care Hospital is hiring a clinical pharmacist to join its pharmacy and therapeutics team in Indore. You will review medication charts, flag drug interactions, counsel patients before discharge and support antibiotic stewardship rounds with doctors. One to three years of hospital pharmacy experience is preferred.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K132",
+    "title": "Dental Assistant",
+    "company": "Mint Leaf Dental Clinic",
+    "description": "Dental assistant needed for a busy Coimbatore clinic; chairside help, sterilisation and X-ray support. Freshers welcome.",
+    "location": "Coimbatore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹12,000–16,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K133",
+    "title": "Physiotherapist",
+    "company": "StrideWell Rehab Centre",
+    "description": "StrideWell Rehab Centre in Kochi is hiring a physiotherapist for its outpatient orthopaedic and sports caseload. You will assess patients, plan manual therapy and exercise programmes, track progress and teach home routines. A BPT degree with 1 to 3 years of clinical experience is required.",
+    "location": "Kochi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹25,000–35,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K134",
+    "title": "Veterinary Assistant",
+    "company": "Green Pastures Animal Clinic",
+    "description": "Green Pastures Animal Clinic needs a veterinary assistant to support its small-animal practice in Nashik. You will restrain pets during examinations, prepare vaccination records, clean kennels and assist the vet during minor procedures. Prior clinic or farm experience is helpful but not mandatory.",
+    "location": "Nashik",
+    "employmentType": null,
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K135",
+    "title": "Medical Laboratory Technician",
+    "company": "AccuLab Diagnostics",
+    "description": "AccuLab Diagnostics runs a chain of pathology collection centres and a referral lab in central India. Our Bhopal centre handles more than 250 samples on a weekday, covering routine blood work, diabetes panels and pre-employment health checks for local companies.\n\nWe are hiring a Medical Laboratory Technician for our Bhopal sample collection centre. You will work with two phlebotomists and report to the centre in-charge.\n\nDay-to-day duties:\n- Draw blood from adult and paediatric patients with care and explain the process plainly.\n- Process samples, label tubes correctly and run routine haematology tests on our analyzers.\n- Calibrate analyzers each morning and record quality control values.\n- Report results to the pathologist for review and call urgent values to referring doctors.\n- Keep bench areas clean and manage consumable stock at the end of each shift.\n\nA DMLT qualification with one to two years of lab experience is required. You should be comfortable with early morning shifts and able to stay calm during busy collection hours.\n\nBenefits include a full-time role in Bhopal, fixed shift timings, health insurance and an annual attendance bonus.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K136",
+    "title": "Radiology Technician",
+    "company": "Vindhya Care Hospital",
+    "description": "Vindhya Care Hospital is looking for a radiology technician in Indore to operate X-ray and CT equipment. You will position patients safely, follow radiation safety protocols, prepare contrast trays and share images with reporting radiologists. One to three years of hospital imaging experience is preferred.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K137",
+    "title": "Optometrist",
+    "company": "ClearSight Eye Clinic",
+    "description": "ClearSight Eye Clinic in Nagpur is hiring an optometrist for its optical store and eye clinic. You will perform refraction and vision tests, assist the ophthalmologist with basic screening, recommend lenses and maintain patient prescriptions. A diploma or degree in optometry with 0 to 2 years of experience is welcome.",
+    "location": "Nagpur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹20,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K138",
+    "title": "Counselling Psychologist",
+    "company": "Calm Harbour Counselling Centre",
+    "description": "Calm Harbour Counselling Centre is looking for a part-time counselling psychologist in Kolkata to see clients three days a week. You will conduct intake sessions, use CBT techniques, keep confidential case notes and refer complex cases to a supervising psychiatrist. A master's degree and 1 to 3 years of practice are required.",
+    "location": "Kolkata",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹600 per session",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K139",
+    "title": "Hospital Front Desk Executive",
+    "company": "Godavari Multispeciality Hospital",
+    "description": "Godavari Multispeciality Hospital needs a front desk executive for its Nashik reception. You will greet patients, book appointments, verify insurance cards, handle cash collections and direct visitors to departments. Zero to one year of experience is fine; good Marathi, Hindi and English communication is important.",
+    "location": "Nashik",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹13,000–17,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K140",
+    "title": "Paramedic – Ambulance",
+    "company": "RapidAid Ambulance Services",
+    "description": "RapidAid Ambulance Services is hiring a paramedic for its advanced life support ambulances in Surat. You will respond to emergency calls, stabilise patients during transport, operate oxygen and defibrillator equipment and hand over clearly at hospitals. A paramedic diploma, ACLS certification and 1 to 3 years of emergency experience are required.",
+    "location": "Surat",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K141",
+    "title": "Nursing Tutor",
+    "company": "Anand Institute of Nursing",
+    "description": "Anand Institute of Nursing in Rajkot is hiring a nursing tutor for its GNM programme. You will teach classroom lessons, supervise clinical postings at the attached hospital, prepare question papers and mentor students through practical exams. A B.Sc Nursing or M.Sc Nursing degree with 2 to 4 years of teaching or clinical experience is preferred.",
+    "location": "Rajkot",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹25,000–32,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K142",
+    "title": "Pharmacy Assistant",
+    "company": "Wellnest Pharmacy",
+    "description": "Part-time pharmacy assistant required at our Lucknow counter for evening shifts. Duties include arranging stock, checking expiry dates, billing customers and keeping the counter clean.",
+    "location": "Lucknow",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹10,000–13,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K143",
+    "title": "Dietitian",
+    "company": "Sattvic Nutrition Clinic",
+    "description": "Sattvic Nutrition Clinic in Thane is looking for a dietitian to counsel clients on weight, diabetes and PCOS plans. You will take diet histories, prepare personalised meal charts, log follow-ups and run monthly group workshops. A degree in nutrition or dietetics with 1 to 3 years of counselling experience is required.",
+    "location": "Thane",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22,000–30,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K144",
+    "title": "Blood Bank Technician",
+    "company": "Vindhya Care Hospital",
+    "description": "Vindhya Care Hospital is hiring a blood bank technician for its licensed blood centre in Indore. You will collect donations, run cross-matching tests, maintain cold chain logs and prepare components under standard operating procedures. A DMLT degree with 1 to 3 years of blood bank experience is required.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K145",
+    "title": "Hospital Billing Executive / Medical Records Assistant",
+    "company": "Godavari Multispeciality Hospital",
+    "description": "Godavari Multispeciality Hospital is a 180-bed multispeciality hospital in Nashik with a 24x7 emergency department, a cardiac care unit, an oncology day-care centre and a standalone dialysis block. We serve patients from Nashik and the surrounding districts and work with more than thirty empanelled insurers and government schemes. Our hospital is accredited for quality standards and runs a digital health record system across all inpatient and outpatient departments.\n\nWe are hiring for two positions in our patient services and medical records office: a Hospital Billing Executive and a Medical Records Assistant. Both roles sit near our front office and report to the patient services manager.\n\nFor the Hospital Billing Executive role, you will prepare estimates for planned admissions, verify insurance and scheme eligibility, raise final bills for discharge, explain deductions to families and coordinate with the billing helpdesk for queries. You should be comfortable with billing software, insurance claims paperwork and daily collection reconciliation. Experience of one to three years in a hospital billing or health insurance desk is preferred.\n\nFor the Medical Records Assistant role, you will file and retrieve case papers, assign record numbers, follow retention and confidentiality rules, scan old files into the digital system and support doctors who request previous records. Freshers with a healthcare administration certificate may apply for this position.\n\nWhat we offer: a five-day week with alternating Saturday duty, on-the-job training on our hospital information system, staff medical cover for you and two dependents, a canteen allowance and free transport on two routes within Nashik city. Both positions require basic computer skills and polite spoken Marathi and Hindi; English is helpful at the insurance desk.\n\nGodavari Multispeciality Hospital also runs weekly free screening camps in nearby villages and has a dedicated patient help desk for scheme paperwork. New joiners in the billing and records office complete a two-day induction covering confidentiality, infection control basics, fire safety and our billing and records software. The team works in two shifts between 7 am and 9 pm on rotation, and Sunday duty is shared fairly among the six members of the patient services office.\n\nWe are looking for someone who stays calm with waiting families, checks figures twice and is willing to learn the insurance rules for different schemes. Previous experience with a hospital information system is welcome but not mandatory for the records position.\n\nTo apply, share your brief experience summary and preferred position at the hospital front office or use the careers form on the hospital noticeboard. Shortlisted candidates will be asked to complete a short practical exercise on billing or filing. We usually complete interviews within one week and expect selected candidates to join within thirty days.",
+    "location": "Nashik",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K146",
+    "title": "Primary School Teacher",
+    "company": "Little Steps Public School",
+    "description": "Little Steps Public School in Patna is hiring a primary school teacher for classes 3 and 4. You will teach English, EVS and basic mathematics, plan activity-based lessons, correct notebook work and meet parents each term. A B.Ed or D.El.Ed with 1 to 3 years of classroom experience is preferred.",
+    "location": "Patna",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–24,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K147",
+    "title": "Mathematics Teacher – Secondary",
+    "company": "Gyan Deep Senior Secondary School",
+    "description": "Mathematics teacher required for classes 9 and 10 at our Bhopal campus. Must handle CBSE syllabus, doubt-clearing sessions and monthly tests.",
+    "location": null,
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹28,000–38,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K148",
+    "title": "Science Teacher",
+    "company": "Gyan Deep Senior Secondary School",
+    "description": "Gyan Deep Senior Secondary School in Bhopal is looking for a science teacher for middle school classes. You will teach physics and chemistry basics, run simple lab demonstrations, prepare worksheets and supervise science club activities. One to three years of teaching experience is preferred.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K149",
+    "title": "Spoken English Trainer",
+    "company": "ClearTalk English Academy",
+    "description": "ClearTalk English Academy is looking for a part-time spoken English trainer in Kochi. You will take evening group classes for college students and job seekers, focus on grammar and conversation confidence and conduct mock interviews twice a month. One to three years of teaching experience is welcome.",
+    "location": "Kochi",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹500 per hour",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K150",
+    "title": "Special Educator",
+    "company": "Little Steps Public School",
+    "description": "Little Steps Public School needs a special educator for its inclusive learning centre in Patna. You will assess students with learning difficulties, write individual education plans, adapt worksheets with class teachers and meet parents every month. One to three years of special education experience is required.",
+    "location": "Patna",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22,000–30,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K151",
+    "title": "School Librarian",
+    "company": "Gyan Deep Senior Secondary School",
+    "description": "Gyan Deep Senior Secondary School in Bhopal is hiring a school librarian. You will catalogue new books, manage student borrowing, run reading periods with junior classes and organise a book fair each year. One to three years of library experience is preferred.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K152",
+    "title": "Preschool Teacher",
+    "company": "Tiny Blossoms Playschool",
+    "description": "Tiny Blossoms Playschool in Coimbatore is hiring a preschool teacher for its nursery class. You will plan circle time, storytelling and craft activities, keep the classroom safe and share daily updates with parents. Zero to two years of experience and a genuine liking for young children are needed.",
+    "location": "Coimbatore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹12,000–16,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K153",
+    "title": "Physical Education Teacher",
+    "company": "Little Steps Public School",
+    "description": "Little Steps Public School is looking for a physical education teacher in Patna to coach junior and middle school students. You will plan games periods, organise inter-house athletics, maintain playground equipment and give basic first aid when needed. Zero to two years of coaching experience is fine.",
+    "location": "Patna",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K154",
+    "title": "Chemistry Lecturer – Junior College",
+    "company": "Gyan Deep Junior College",
+    "description": "Gyan Deep Junior College in Nashik needs a chemistry lecturer for its science stream. You will teach organic and physical chemistry for board exams, conduct practical labs, evaluate answer sheets and mentor students preparing for entrance tests. Two to five years of teaching experience is preferred.",
+    "location": "Nashik",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹30,000–40,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K155",
+    "title": "Academic Coordinator",
+    "company": "Gyan Deep Senior Secondary School",
+    "description": "Gyan Deep Senior Secondary School in Bhopal is hiring an academic coordinator to manage timetables, teacher leave records, exam schedules and parent-teacher meetings across its senior wing. You will also support the principal with curriculum plans and inspection files. Three to five years of school coordination experience is required.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K156",
+    "title": "Music Teacher",
+    "company": "Tiny Blossoms Playschool",
+    "description": "urgent requirement!!! music teacher for playschool in coimbatore. need someone who can teach keyboard and simple rhymes to small children three days a week. timings 10 am to 12 pm. salary per class, negotiable for right person. please contact the school office for details!!!",
+    "location": null,
+    "employmentType": null,
+    "experience": null,
+    "salary": "₹400 per class",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K157",
+    "title": "History Teacher",
+    "company": "Gyan Deep Senior Secondary School",
+    "description": "Gyan Deep Senior Secondary School is hiring a history teacher for classes 7 to 10 in Bhopal. You will cover the state and national board syllabus, assign project work, run map exercises and prepare students for term exams. One to three years of teaching experience is preferred.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K158",
+    "title": "Civil Site Supervisor",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders is hiring a civil site supervisor for a warehouse project in Vadodara. You will oversee RCC work, check shuttering and reinforcement, manage daily labour deployment and record progress against the site schedule. Two to four years of construction supervision experience is required.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹25,000–32,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K159",
+    "title": "Structural Design Engineer",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders builds warehouses, industrial sheds and commercial blocks across western India. Our Pune design office supports twelve active sites and works closely with our own site teams, so drawings are checked against real site conditions rather than handed over a wall.\n\nWe are looking for a Structural Design Engineer for our Pune office. You will join a team of five designers and report to the structural lead.\n\nThe role involves:\n- Modelling structures in STAAD Pro for industrial buildings and warehouses.\n- Designing RCC and steel members, connections and foundations to relevant Indian codes.\n- Reviewing drawings from drafters and checking quantities before release.\n- Visiting sites when needed to answer technical queries from site engineers.\n- Coordinating with architects, contractors and steel fabricators to close design queries quickly.\n\nWe need two to five years of structural design experience on industrial or commercial projects. You should be able to explain your calculations clearly and work to tight drawing release dates without cutting checks.\n\nWhat we offer: a full-time Pune office role, five-day week, medical insurance for family, annual bonus linked to project delivery and reimbursement for professional membership fees.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹35,000–50,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K160",
+    "title": "Quantity Surveyor",
+    "company": "Ridgeway Constructions",
+    "description": "Ridgeway Constructions is hiring a quantity surveyor for its Chennai office. You will prepare bills of quantities, take off quantities from drawings, track variation claims and update cost estimates using PlanSwift. One to three years of civil estimation experience is required.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹25,000–35,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K161",
+    "title": "Land Surveyor",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders needs a land surveyor for a township layout in Vadodara. You will operate the total station, run levelling checks, peg boundaries, record field notes and prepare survey drawings for the design team. One to three years of site surveying experience is preferred.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹20,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K162",
+    "title": "Architect",
+    "company": "Anantam Design Atelier",
+    "description": "Anantam Design Atelier is an Ahmedabad-based architecture and interior design studio with a focus on courtyards, daylight and climate-friendly homes. The studio of eighteen has completed forty residential projects and a handful of small offices and retail spaces across Gujarat, and we prefer working closely with clients from the first sketch to the final site visit.\n\nWe are hiring an Architect with two to five years of practice experience to join our core design team.\n\nYou will:\n- Develop concepts in SketchUp and test massing, light and ventilation options.\n- Prepare working drawings with our drafting team and coordinate structural, plumbing and electrical consultants.\n- Build 3D views and walkthroughs in Revit when projects need client presentations.\n- Attend Site Visits during construction to check work against drawings and resolve queries.\n- Help junior designers with detailing and document lessons for the studio handbook.\n\nWe are looking for someone who can draw by hand as well as on screen, explain design choices to clients without jargon and stay organised across two or three live projects. Registration with the Council of Architecture is preferred.\n\nWhat we offer: a full-time role in Ahmedabad, five-day week with alternate Saturdays, medical insurance, one annual studio retreat and support for registration and software training.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹35,000–55,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K163",
+    "title": "Civil Draftsperson",
+    "company": "Ridgeway Constructions",
+    "description": "Ridgeway Constructions in Chennai is looking for a civil draftsperson to prepare bar bending schedules, plot layouts and construction detail sheets for ongoing projects. You should be fast with 2D drafting tools and able to read structural drawings. One to three years of drafting experience is preferred.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K164",
+    "title": "Construction Supervisor – Roads (and Survey Assistant)",
+    "company": "Ridgeway Constructions",
+    "description": "Ridgeway Constructions is hiring for two positions on a road widening project near Coimbatore: a Construction Supervisor – Roads and a Survey Assistant. For the supervisor role you will manage earthwork crews, check compaction and layer thickness, record daily quantities and coordinate with the client engineer; three to five years of road construction experience is required. For the survey assistant role you will help the surveyor with levelling, chainage marking and field book entries; freshers with a civil diploma may apply. Site accommodation and travel allowance are provided for both roles.",
+    "location": "Coimbatore",
+    "employmentType": "FULL_TIME",
+    "experience": "3-5 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K165",
+    "title": "Plumber – Construction Site",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders is hiring plumbers for a residential tower site in Vadodara. You will install water supply and drainage pipes, fit sanitary fixtures, test for leaks and follow the plumbing drawings from the site engineer. Two to four years of construction plumbing experience is required.",
+    "location": "Vadodara",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–24,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K166",
+    "title": "Building Maintenance Technician – Civil",
+    "company": "Green Harbour Facilities",
+    "description": "Building maintenance technician needed in Thane for a residential complex: masonry, painting and minor repairs.",
+    "location": "Thane",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹18,000–23,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K167",
+    "title": "Construction Store Keeper",
+    "company": "Ridgeway Constructions",
+    "description": "Ridgeway Constructions is looking for a construction store keeper for its Chennai site stores. You will receive cement, steel and fittings, verify delivery challans, issue materials to contractors, maintain the stock register and assist monthly stock checks. One to three years of stores experience in construction is preferred.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K168",
+    "title": "Interior Site Coordinator",
+    "company": "Anantam Design Atelier",
+    "description": "Anantam Design Atelier is hiring an interior site coordinator for apartment and office fit-out projects in Ahmedabad. You will schedule carpenters and electricians, check work against drawings, follow up with vendors on material delivery and record site measurements. One to three years of interior site experience is preferred.",
+    "location": "Ahmedabad",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22,000–30,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K169",
+    "title": "Concrete Lab Technician (Trainee)",
+    "company": "Deccan Infra Builders",
+    "description": "Deccan Infra Builders offers a six-month concrete lab technician traineeship at its Vadodara project lab with a stipend of ₹15,000 per month. You will cast concrete cubes, run slump tests, maintain curing records and prepare test reports under the lab in-charge. A civil diploma is preferred; freshers are welcome.",
+    "location": "Vadodara",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹15,000 per month",
+    "internshipDuration": "6 months",
+    "skills": []
+  },
+  {
+    "id": "K170",
+    "title": "Legal Associate",
+    "company": "Sharda Legal Chambers",
+    "description": "Sharda Legal Chambers is hiring a legal associate for its Delhi office to handle civil and commercial matters. You will research case law, draft plaints and replies, attend hearings with senior counsel and maintain case files. One to three years of litigation practice experience is required.",
+    "location": "Delhi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹30,000–45,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K171",
+    "title": "Paralegal",
+    "company": "Sharda Legal Chambers",
+    "description": "Sharda Legal Chambers needs a paralegal in Jaipur to support its property law practice. You will review title documents, organise case files, prepare briefs for counsel and coordinate with clients for missing papers. Zero to two years of law office experience is fine.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–25,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K172",
+    "title": "Company Secretary Assistant",
+    "company": "Sharda Corporate Advisors",
+    "description": "Company secretary assistant needed in Delhi for ROC filings, board minutes and compliance calendar.",
+    "location": null,
+    "employmentType": null,
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K173",
+    "title": "Compliance Officer – NBFC",
+    "company": "Aarambh Finance",
+    "description": "Aarambh Finance is hiring a compliance officer for its NBFC operations in Mumbai. You will monitor KYC and AML checks, prepare regulatory returns, track loan documentation exceptions and coordinate with auditors during inspections. Two to four years of compliance experience in a bank or NBFC is required.",
+    "location": "Mumbai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹45,000–60,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K174",
+    "title": "Litigation Clerk",
+    "company": "Sharda Legal Chambers",
+    "description": "Sharda Legal Chambers is hiring a litigation clerk in Delhi to handle court visits, filing of plaints and applications, stamp paper purchase and tracking of matter dates. Zero to two years of experience in a law office is preferred.",
+    "location": "Delhi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K175",
+    "title": "Legal Proofreader",
+    "company": "LexBridge Legal Services",
+    "description": "LexBridge Legal Services is looking for a part-time legal proofreader to check contracts, citations and formatting in draft agreements and opinion notes. One to three years of legal editing or law firm experience is preferred; work is remote with flexible hours.",
+    "location": "Pune",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹300 per document",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K176",
+    "title": "Trademark Paralegal",
+    "company": "LexBridge Legal Services",
+    "description": "LexBridge Legal Services is hiring a trademark paralegal for its Delhi office. You will run trademark searches, prepare application filings, track examination reports and maintain IP records for domestic and overseas clients. One to three years of IP paralegal experience is preferred.",
+    "location": "Delhi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹25,000–35,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Trademark Search",
+      "Filing",
+      "IP Records"
+    ]
+  },
+  {
+    "id": "K177",
+    "title": "Contract Administration Assistant",
+    "company": "Aarambh Finance",
+    "description": "Aarambh Finance needs a contract administration assistant in Mumbai to log vendor agreements, track renewal dates, file signed copies and remind business owners before expiry. One to three years of office administration experience is preferred.",
+    "location": "Mumbai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K178",
+    "title": "Commis Chef – Continental",
+    "company": "Saffron Leaf Hotel",
+    "description": "Saffron Leaf Hotel is a 90-room business and leisure hotel in Jaipur with an all-day dining restaurant, a rooftop lounge and a busy banquet kitchen. Our food and beverage team of forty serves a mix of corporate guests, wedding parties and weekend travellers, and the continental section runs from early breakfast through late dinner.\n\nWe are hiring a Commis Chef for our continental kitchen. You will work under the sous chef and take charge of your own section during prep and service.\n\nYour duties:\n- Prep vegetables, stocks, sauces and garnishes for breakfast and dinner service.\n- Cook breakfast orders to standard recipes and plate dishes neatly during busy service.\n- Follow food safety and hygiene standards, including temperature logs and labelling.\n- Keep your station clean, stock it before service and report low inventory to the kitchen supervisor.\n- Help the banquet team with large plated events when the calendar requires it.\n\nWe prefer one to three years of kitchen experience, ideally in a hotel or multi-cuisine restaurant. A culinary diploma is welcome but not mandatory if you can demonstrate basic knife skills and consistency during a trial shift.\n\nStaff benefits include duty meals, uniform, shared accommodation support for outstation candidates, and one weekly off. The role is full-time and based at the hotel in Jaipur.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–24,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Continental Cuisine",
+      "Food Safety",
+      "Kitchen Prep"
+    ]
+  },
+  {
+    "id": "K179",
+    "title": "Hotel Front Office Associate",
+    "company": "Saffron Leaf Hotel",
+    "description": "Saffron Leaf Hotel is looking for a front office associate in Jaipur for its 90-room property. You will handle check-ins and check-outs, take reservations, assist guests with local directions and coordinate with housekeeping on room readiness. Zero to two years of hotel experience is welcome.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Check-In",
+      "Reservations",
+      "Guest Relations"
+    ]
+  },
+  {
+    "id": "K180",
+    "title": "Housekeeping Supervisor",
+    "company": "Saffron Leaf Hotel",
+    "description": "Housekeeping supervisor needed for a Jaipur hotel: room inspections, staff rosters and linen control.",
+    "location": "Jaipur",
+    "employmentType": null,
+    "experience": "2-4 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K181",
+    "title": "Travel Consultant",
+    "company": "Pilgrim Trails Travels",
+    "description": "Pilgrim Trails Travels is hiring a travel consultant in Kochi to plan domestic and overseas itineraries for families and small groups. You will research routes, book hotels and tickets, arrange visa documents and handle last-minute changes. One to three years of travel agency experience is required.",
+    "location": "Kochi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹20,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Itinerary Planning",
+      "Ticketing",
+      "Visa Documents"
+    ]
+  },
+  {
+    "id": "K182",
+    "title": "Bakery Assistant",
+    "company": "Crust & Crumb Bakery",
+    "description": "Crust & Crumb Bakery in Surat is looking for a bakery assistant for early morning shifts. You will weigh ingredients, prepare dough, shape loaves, clean trays and pack customer orders. Zero to one year of kitchen or bakery experience is fine; punctuality is essential for the 5 am start.",
+    "location": "Surat",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹12,000–16,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Baking",
+      "Dough Preparation",
+      "Hygiene"
+    ]
+  },
+  {
+    "id": "K183",
+    "title": "Restaurant Captain",
+    "company": "Saffron Leaf Hotel",
+    "description": "Saffron Leaf Hotel in Jaipur is hiring a restaurant captain for its all-day dining outlet. You will take orders, guide stewards, handle guest complaints, close bills and coordinate with the kitchen during peak service. Three to five years of restaurant service experience is required.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹22,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Table Service",
+      "Order Taking",
+      "Billing"
+    ]
+  },
+  {
+    "id": "K184",
+    "title": "Bartender / Steward",
+    "company": "Copper Cup Lounge",
+    "description": "Copper Cup Lounge in Goa is hiring for two positions for the new season: a Bartender and a Steward. The bartender will mix cocktails, manage bar stock, follow responsible service rules and keep the counter clean; two to four years of bar experience is required. The steward will take orders, serve food and drinks, set tables and support the bar team during busy nights; freshers with a hospitality certificate may apply. Shared staff meals and accommodation support are available for both roles.",
+    "location": "Goa",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹20,000–30,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Cocktails",
+      "Bar Inventory",
+      "Customer Service"
+    ]
+  },
+  {
+    "id": "K185",
+    "title": "Tour Operations Executive",
+    "company": "Pilgrim Trails Travels",
+    "description": "Pilgrim Trails Travels in Kochi needs a tour operations executive to manage confirmed group tours. You will coordinate hotel bookings, assign vehicles, share driver details with tour escorts, check vendor bills and solve on-tour issues over the phone. One to three years of travel operations experience is preferred.",
+    "location": "Kochi",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Hotel Bookings",
+      "Transport Coordination",
+      "Vendor Bills"
+    ]
+  },
+  {
+    "id": "K186",
+    "title": "Food & Beverage Steward (Intern)",
+    "company": "Saffron Leaf Hotel",
+    "description": "Saffron Leaf Hotel offers a six-month food and beverage steward internship in Jaipur with a monthly stipend and meals on duty. You will learn table setup, menu explanations, order taking and hygiene standards while supporting the restaurant team. Hotel management students in their final year are preferred.",
+    "location": "Jaipur",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹10,000 per month",
+    "internshipDuration": "6 months",
+    "skills": [
+      "Serving",
+      "Menu Knowledge",
+      "Hygiene"
+    ]
+  },
+  {
+    "id": "K187",
+    "title": "Pastry Cook",
+    "company": "Crust & Crumb Bakery",
+    "description": "Pastry cook needed at a Surat bakery: cakes, tarts and daily dessert prep. One to three years required.",
+    "location": "Surat",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K188",
+    "title": "Hotel Night Auditor",
+    "company": "Saffron Leaf Hotel",
+    "description": "night auditor required urgently for our jaipur hotel!!! shift is 11 pm to 7 am, five days a week. you will close the day's billing, check guest ledger entries, prepare the occupancy report and hand over issues to the morning front office. one to three years in hotel front office or accounts needed.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹18,000–23,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K189",
+    "title": "Tour Guide – Heritage Walks",
+    "company": "Pilgrim Trails Travels",
+    "description": "Pilgrim Trails Travels is looking for part-time heritage walk guides in Jaipur to lead two-hour old city walks for small groups. You will tell local history stories, manage group timings and coordinate pick-up points with the operations desk. Freshers with good spoken English and Hindi may apply; training is provided.",
+    "location": "Jaipur",
+    "employmentType": "PART_TIME",
+    "experience": null,
+    "salary": "₹1,200 per walk",
+    "internshipDuration": null,
+    "skills": [
+      "Storytelling",
+      "Local History",
+      "Group Management"
+    ]
+  },
+  {
+    "id": "K190",
+    "title": "Farm Supervisor",
+    "company": "Green Valley Agro Farms",
+    "description": "Green Valley Agro Farms in Nashik is hiring a farm supervisor for its vegetable fields. You will plan crop schedules, manage irrigation and fertigation, supervise field labour and keep harvest records. Two to four years of farm supervision experience is required.",
+    "location": "Nashik",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹20,000–26,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Crop Planning",
+      "Irrigation",
+      "Labour Supervision"
+    ]
+  },
+  {
+    "id": "K191",
+    "title": "Dairy Supervisor",
+    "company": "Sujalam Dairy Cooperative",
+    "description": "Sujalam Dairy Cooperative near Anand is looking for a dairy supervisor for its evening milk collection shift. You will check milk quality, supervise chilling plant operations, maintain collection registers and train village collectors on hygiene. Two to four years of dairy plant experience is preferred.",
+    "location": "Anand",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹22,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Milk Collection",
+      "Chilling Plant",
+      "Hygiene"
+    ]
+  },
+  {
+    "id": "K192",
+    "title": "Food Technologist",
+    "company": "Sattvic Foods Processing",
+    "description": "we need a food technologist asap for our indore snacks plant!!! you will set HACCP plans, run product testing on new flavours, check shelf life and keep documentation ready for FSSAI audits. one to three years in food processing required.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹28,000–38,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "HACCP",
+      "Product Testing",
+      "Documentation"
+    ]
+  },
+  {
+    "id": "K193",
+    "title": "Agri Field Officer",
+    "company": "Green Valley Agro Farms",
+    "description": "Agri field officer needed near Nashik: farmer meetings, crop advisory and soil sample collection.",
+    "location": "Nashik",
+    "employmentType": null,
+    "experience": null,
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K194",
+    "title": "Cold Storage Operator",
+    "company": "Sujalam Dairy Cooperative",
+    "description": "Sujalam Dairy Cooperative is hiring a cold storage operator in Anand to monitor cold rooms, log temperatures every four hours, operate the forklift for pallet movement and report compressor faults to maintenance. One to three years of warehouse or cold chain experience is preferred.",
+    "location": "Anand",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Cold Room",
+      "Temperature Logs",
+      "Forklift"
+    ]
+  },
+  {
+    "id": "K195",
+    "title": "Poultry Farm Assistant (Intern)",
+    "company": "Green Valley Agro Farms",
+    "description": "Green Valley Agro Farms is offering a three-month poultry farm assistantship near Nashik with stipend and shared accommodation. You will help with feeding, shed cleaning, biosecurity checks and daily egg counts under the farm supervisor. No prior experience needed.",
+    "location": "Nashik",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹9,000 per month",
+    "internshipDuration": "3 months",
+    "skills": []
+  },
+  {
+    "id": "K196",
+    "title": "Packaged Food QA Assistant",
+    "company": "Sattvic Foods Processing",
+    "description": "Sattvic Foods Processing is hiring a packaged food QA assistant for its Indore plant. You will check labels and batch codes, run shelf life testing on retained samples, audit hygiene practices on the line and maintain GMP records. One to three years of food quality experience is preferred.",
+    "location": "Indore",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "Shelf Life Testing",
+      "Label Checks",
+      "GMP"
+    ]
+  },
+  {
+    "id": "K197",
+    "title": "Mechanical Design Engineer",
+    "company": "Yantra Works Engineering",
+    "description": "Yantra Works Engineering designs and builds custom assembly and testing machines for auto-component and packaging customers. The Pune division has a design office above the machine shop, which means designers can walk down to see a part being made and fix a drawing the same afternoon. We are a team of forty-five people including twelve designers and engineers.\n\nWe are hiring a Mechanical Design Engineer for our Pune machine-building division. You will join the design team and take ownership of sub-assemblies from concept through to commissioning.\n\nWhat you will do:\n- Model parts and assemblies in SolidWorks based on customer requirements and senior engineer inputs.\n- Apply GD&T tolerances and prepare sheet metal drawings that the shop can manufacture without follow-up calls.\n- Release bills of material to the shop, check purchased parts against drawings and update revisions.\n- Work with the assembly team during trial runs and record design changes clearly.\n- Support customer visits by explaining how a station works and why a mechanism was chosen.\n\nWe require two to four years of mechanical design experience in special-purpose machinery or a similar environment. You should be comfortable with tolerance calculations, fits and finishes, and able to manage your own drawing list.\n\nCompensation includes a full-time salary, provident fund, team performance bonus, canteen lunch and travel reimbursement for customer visits. The role is based in Pune with occasional site visits across India.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹35,000–50,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "SolidWorks",
+      "GD&T",
+      "Sheet Metal"
+    ]
+  },
+  {
+    "id": "K198",
+    "title": "CNC Programmer",
+    "company": "Yantra Works Engineering",
+    "description": "Yantra Works Engineering needs a CNC programmer in Pune to set up and program turning centres for batch production. You will read drawings, write Fanuc G-code programs, prove first-off pieces and guide operators on offsets. Two to five years of CNC programming experience is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "CNC Turning",
+      "Fanuc",
+      "G-Code"
+    ]
+  },
+  {
+    "id": "K199",
+    "title": "Welding Inspector",
+    "company": "Yantra Works Engineering",
+    "description": "Yantra Works Engineering is looking for a welding inspector for fabricated frames and pressure parts in Pune. You will inspect welds visually, coordinate NDT checks, read blueprints and record repair clearances. Three to five years of fabrication inspection experience is required.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "3-5 years",
+    "salary": "₹30,000–42,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Welding Inspection",
+      "NDT",
+      "Blueprints"
+    ]
+  },
+  {
+    "id": "K200",
+    "title": "Assembly Line Operator",
+    "company": "Lakshmi Auto Parts",
+    "description": "Lakshmi Auto Parts is hiring assembly line operators for its Chennai plant. You will fit components using hand tools, check your station against the quality checklist, pack finished parts and keep the work area clean. Zero to two years of manufacturing experience is fine; ITI holders are preferred.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹14,000–18,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K201",
+    "title": "Quality Inspector – Mechanical Parts",
+    "company": "Lakshmi Auto Parts",
+    "description": "Quality inspector needed in Chennai for machined auto components: vernier, micrometer and inspection reports.",
+    "location": "Chennai",
+    "employmentType": null,
+    "experience": "1-3 years",
+    "salary": "₹18,000–24,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K202",
+    "title": "Automotive Service Advisor",
+    "company": "Suryodaya Motors",
+    "description": "Suryodaya Motors in Nagpur is hiring a service advisor for its car workshop. You will receive vehicles, note customer complaints, prepare service estimates, follow up on vehicle diagnostics with technicians and call customers before delivery. One to three years of automobile service experience is preferred.",
+    "location": "Nagpur",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹18,000–25,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Vehicle Diagnostics",
+      "Service Estimates",
+      "Customer Updates"
+    ]
+  },
+  {
+    "id": "K203",
+    "title": "Diesel Mechanic",
+    "company": "Suryodaya Motors",
+    "description": "Suryodaya Motors needs an experienced diesel mechanic in Nagpur for trucks and light commercial vehicles. You will diagnose engine faults, overhaul engines, repair hydraulic systems, conduct road tests and record parts used. Two to five years of diesel mechanic experience is required.",
+    "location": "Nagpur",
+    "employmentType": "FULL_TIME",
+    "experience": "2-5 years",
+    "salary": "₹18,000–26,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Engine Overhaul",
+      "Hydraulics",
+      "Road Test"
+    ]
+  },
+  {
+    "id": "K204",
+    "title": "Tool Room Machinist (Intern)",
+    "company": "Lakshmi Auto Parts",
+    "description": "Lakshmi Auto Parts is offering a twelve-month tool room machinist internship in Chennai with a stipend and full-time conversion for strong performers. You will learn lathe and milling operations, maintain cutting tools, read mechanical drawings and help make jigs and fixtures. ITI freshers are welcome.",
+    "location": "Chennai",
+    "employmentType": "INTERNSHIP",
+    "experience": null,
+    "salary": "₹11,000 per month",
+    "internshipDuration": "12 months",
+    "skills": [
+      "Lathe",
+      "Milling",
+      "Tool Maintenance"
+    ]
+  },
+  {
+    "id": "K205",
+    "title": "Production Planner / Stores Assistant",
+    "company": "Yantra Works Engineering",
+    "description": "Yantra Works Engineering is hiring for two positions at its Pune plant: a Production Planner and a Stores Assistant. The planner will prepare weekly production schedules, track work orders, maintain bills of materials and follow up with vendors on outsourced parts; two to four years of planning experience in a machine shop is required. The stores assistant will receive and issue raw material, update bin cards, support cycle counts and keep the stores area organised; one to three years of stores experience is preferred. Both roles report to the operations manager and work Monday to Saturday.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹28,000–36,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Production Scheduling",
+      "Bill of Materials",
+      "Vendor Follow-Up"
+    ]
+  },
+  {
+    "id": "K206",
+    "title": "Paint Shop Operator",
+    "company": "Lakshmi Auto Parts",
+    "description": "Paint shop operator needed in Chennai: spray painting, surface prep and PPE compliance.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K207",
+    "title": "Mechanical Draftsperson",
+    "company": "Yantra Works Engineering",
+    "description": "Yantra Works Engineering is looking for a mechanical draftsperson in Pune to convert design sketches into SolidWorks drawings, prepare tolerance stack-up sheets, update bills of materials and release controlled drawing revisions. One to three years of drafting experience is preferred.",
+    "location": "Pune",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": [
+      "SolidWorks Drawings",
+      "Tolerance Stack-Up",
+      "BOM"
+    ]
+  },
+  {
+    "id": "K208",
+    "title": "Hydraulic Fitter",
+    "company": "Suryodaya Motors",
+    "description": "Suryodaya Motors is hiring a hydraulic fitter in Nagpur for its commercial vehicle workshop. You will repair hydraulic pumps and cylinders, fit hoses, test for leaks and document work on job cards. One to three years of hydraulic fitting experience is preferred.",
+    "location": "Nagpur",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": "₹16,000–22,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Hydraulic Pumps",
+      "Hose Fitting",
+      "Leak Testing"
+    ]
+  },
+  {
+    "id": "K209",
+    "title": "HR Executive – Generalist",
+    "company": "Sahaj People Services",
+    "description": "Sahaj People Services is an HR outsourcing firm that manages staffing, payroll inputs and compliance records for small companies in central India. Our Bhopal office supports a manufacturing client with 120 employees across two shifts, and we sit on site three days a week to handle day-to-day people queries.\n\nWe are hiring an HR Executive – Generalist for this client account. You will be the first point of contact for employees on attendance, leave, documents and letters.\n\nResponsibilities:\n- Maintain daily attendance records and share monthly summaries with the client's plant manager.\n- Complete joining formalities, collect documents and create employee files.\n- Coordinate appraisal cycles, prepare review trackers and schedule feedback meetings.\n- Answer employee queries on leave balance, policies and statutory deductions, escalating issues when needed.\n- Support exit formalities and final settlement paperwork with the payroll team.\n\nWe need one to three years of HR generalist experience and basic spreadsheet skills. This is an HR role, not a technical or finance position; you do not need accounting or IT experience.\n\nWhat we offer: a full-time role in Bhopal, five-day week, provident fund, group medical cover, references for future HR certification and a supportive team of six.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹20,000–28,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Attendance",
+      "Joining Formalities",
+      "Appraisal Coordination"
+    ]
+  },
+  {
+    "id": "K210",
+    "title": "Admin Executive",
+    "company": "Sahaj People Services",
+    "description": "Admin executive needed in Bhopal for office supplies, travel booking and meeting minutes.",
+    "location": null,
+    "employmentType": null,
+    "experience": null,
+    "salary": "₹15,000–20,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K211",
+    "title": "Front Office Receptionist",
+    "company": "Sahaj People Services",
+    "description": "Sahaj People Services is looking for a front office receptionist in Bhopal to welcome visitors, maintain the visitor log, handle courier bookings and route calls to the right desk. Zero to one year of office experience is fine; good Hindi and basic English are needed.",
+    "location": "Bhopal",
+    "employmentType": "FULL_TIME",
+    "experience": "0-1 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K212",
+    "title": "Content Writer – Lifestyle Blog",
+    "company": "Parrot Ink Media",
+    "description": "Parrot Ink Media is hiring a content writer for its lifestyle and food blog in Kolkata. You will pitch story ideas, interview local food vendors and artisans, write 800-word articles, add basic search-friendly headings and work with the editor on revisions. Zero to two years of writing experience is welcome; a portfolio of published pieces is required.",
+    "location": "Kolkata",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹18,000–25,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Blogging",
+      "SEO Basics",
+      "Interviewing"
+    ]
+  },
+  {
+    "id": "K213",
+    "title": "Journalist – Local News Desk",
+    "company": "Parrot Ink Media",
+    "description": "Parrot Ink Media needs a journalist for its local news desk in Kolkata. You will cover civic and community stories, attend press briefings, interview officials, fact check tips and file reports on daily deadlines. One to three years of reporting experience is required.",
+    "location": "Kolkata",
+    "employmentType": "FULL_TIME",
+    "experience": "1-3 years",
+    "salary": "₹22,000–30,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Reporting",
+      "Interviewing",
+      "Fact Checking"
+    ]
+  },
+  {
+    "id": "K214",
+    "title": "Video Editor",
+    "company": "Parrot Ink Media",
+    "description": "video editor needed for our kolkata studio to cut short documentary clips and social reels. you should know Premiere Pro or DaVinci Resolve, handle colour and sound basics and follow storyboarding notes from producers. one to three years of editing experience preferred.",
+    "location": "Kolkata",
+    "employmentType": "FULL_TIME",
+    "experience": null,
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K215",
+    "title": "Copy Editor",
+    "company": "Parrot Ink Media",
+    "description": "Parrot Ink Media is hiring a part-time copy editor to polish restaurant reviews and travel features against the house style guide, check facts, correct grammar and flag unclear sentences to writers. Two to four years of editing experience is preferred; payment is per published article.",
+    "location": "Kolkata",
+    "employmentType": "PART_TIME",
+    "experience": "2-4 years",
+    "salary": "₹400 per article",
+    "internshipDuration": null,
+    "skills": [
+      "Copy Editing",
+      "Style Guides",
+      "Proofreading"
+    ]
+  },
+  {
+    "id": "K216",
+    "title": "Fashion Designer – Ethnic Wear",
+    "company": "Rangrez Studio",
+    "description": "Rangrez Studio in Jaipur is hiring a fashion designer for its ethnic wear line. You will sketch seasonal collections, select fabrics, coordinate with embroidery units, fit samples on models and present ranges to buyers. Two to four years of ethnic wear design experience is required.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "2-4 years",
+    "salary": "₹25,000–35,000 per month",
+    "internshipDuration": null,
+    "skills": [
+      "Sketching",
+      "Fabric Selection",
+      "Embroidery Coordination"
+    ]
+  },
+  {
+    "id": "K217",
+    "title": "Tailoring Supervisor",
+    "company": "Rangrez Studio",
+    "description": "Rangrez Studio needs a tailoring supervisor in Jaipur to manage its sample tailoring unit. You will make patterns, allocate work to tailors, check stitching quality before dispatch and train new hires on finishing standards. Three to five years of tailoring supervision experience is required.",
+    "location": "Jaipur",
+    "employmentType": "FULL_TIME",
+    "experience": "3-5 years",
+    "salary": null,
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K218",
+    "title": "Fitness Trainer",
+    "company": "Ironleaf Fitness Studio",
+    "description": "Fitness trainer needed at an Indore gym: strength training, group classes and nutrition basics.",
+    "location": "Indore",
+    "employmentType": null,
+    "experience": "1-3 years",
+    "salary": "₹18,000–25,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  },
+  {
+    "id": "K219",
+    "title": "Yoga Instructor",
+    "company": "Ironleaf Fitness Studio",
+    "description": "Ironleaf Fitness Studio is looking for a part-time yoga instructor in Indore for morning batches. You will lead Hatha yoga sessions, teach pranayama and plan safe class sequencing for beginners and seniors. Zero to two years of teaching experience is fine; a recognised yoga certification is preferred.",
+    "location": "Indore",
+    "employmentType": "PART_TIME",
+    "experience": "0-2 years",
+    "salary": "₹500 per class",
+    "internshipDuration": null,
+    "skills": [
+      "Hatha Yoga",
+      "Pranayama",
+      "Class Sequencing"
+    ]
+  },
+  {
+    "id": "K220",
+    "title": "Warehouse Dispatch Clerk",
+    "company": "Lakshmi Auto Parts",
+    "description": "Lakshmi Auto Parts is hiring a warehouse dispatch clerk in Chennai. You will prepare packing lists, label cartons, load trucks with the forklift team, update dispatch entries and share proof of dispatch with customers. Zero to two years of warehouse experience is preferred.",
+    "location": "Chennai",
+    "employmentType": "FULL_TIME",
+    "experience": "0-2 years",
+    "salary": "₹15,000–19,000 per month",
+    "internshipDuration": null,
+    "skills": []
+  }
+]

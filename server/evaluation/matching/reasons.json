@@ -1,0 +1,906 @@
+{
+  "P01": {
+    "J001": {
+      "kind": "fit",
+      "reason": "Entry-level Node.js and MongoDB backend role in Bengaluru matching the fresher's core stack and location."
+    },
+    "J002": {
+      "kind": "fit",
+      "reason": "Graduate backend engineer role in Hyderabad with Node.js, TypeScript and REST APIs suited to a fresher."
+    },
+    "J003": {
+      "kind": "fit",
+      "reason": "Remote six-month backend internship using Node.js, Express, MongoDB and Redis at the right entry level."
+    },
+    "J004": {
+      "kind": "other-words",
+      "reason": "Junior role in Bengaluru called Node.js Developer and using ExpressJS, MongoDB Atlas and RESTful services instead of the profile's wording."
+    },
+    "J005": {
+      "kind": "other-words",
+      "reason": "Server-Side Developer fresher role in Pune describing the Express framework, document database and REST endpoints in other words."
+    },
+    "J006": {
+      "kind": "fit",
+      "reason": "Junior backend role in Hyderabad whose Node.js, Express.js, MongoDB, REST APIs, Redis and Docker requirements appear only in the description."
+    },
+    "J007": {
+      "kind": "fit",
+      "reason": "Generically titled Software Engineer I at entry level in Bengaluru working on a Node.js and SQL backend."
+    },
+    "J008": {
+      "kind": "fit",
+      "reason": "Remote backend developer role for a fresher covering Node.js, Express.js, TypeScript, MongoDB and Docker."
+    },
+    "J009": {
+      "kind": "look-alike",
+      "reason": "Backend Operations Executive is a warehouse back-office data entry job, not software development."
+    },
+    "J010": {
+      "kind": "look-alike",
+      "reason": "Java backend role where Node.js, Express and MongoDB are explicitly not used, only listed as nice-to-have keywords."
+    },
+    "J011": {
+      "kind": "look-alike",
+      "reason": "Technical Recruiter role that hires backend developers rather than writing backend code."
+    },
+    "J012": {
+      "kind": "look-alike",
+      "reason": "Field sales job selling MongoDB Atlas subscriptions and developer tools, not a backend developer role."
+    },
+    "J013": {
+      "kind": "too-senior",
+      "reason": "Senior backend role in Bengaluru requiring 5+ years of Node.js and MongoDB experience."
+    },
+    "J014": {
+      "kind": "too-senior",
+      "reason": "Backend Technical Lead role in Hyderabad requiring 7-10 years and team leadership."
+    },
+    "J015": {
+      "kind": "too-senior",
+      "reason": "Senior Node.js backend engineer role in Pune asking for 4-6 years of experience."
+    },
+    "J241": {
+      "kind": "other-words",
+      "reason": "Server-Side Services Trainee in Bengaluru is a fresher backend role described through JSON endpoints, document store and Express framework, with only JavaScript stated verbatim."
+    },
+    "J242": {
+      "kind": "other-words",
+      "reason": "Junior API Developer in Hyderabad describes server-side work, JSON contracts, Postgres and containers without naming the profile role titles or most skills."
+    },
+    "J243": {
+      "kind": "other-words",
+      "reason": "Platform Services Associate is a remote server-side role described via routes, document database, in-memory caching and Express router; only Redis appears verbatim."
+    },
+    "J244": {
+      "kind": "other-words",
+      "reason": "Associate Software Craftsperson – Services in Pune uses services, document store, Postgres and typed JS wording for a first-job backend role."
+    },
+    "J281": {
+      "kind": "look-alike",
+      "reason": "Full Stack Trainer teaches Node.js and MongoDB in a classroom; it is a teaching job, not backend development."
+    },
+    "J282": {
+      "kind": "look-alike",
+      "reason": "Pre-sales consultant role selling database platforms and running demos, not building backend services."
+    },
+    "J283": {
+      "kind": "look-alike",
+      "reason": "Technical writer role documenting Node.js and Express.js APIs; no backend development ownership."
+    }
+  },
+  "P02": {
+    "J016": {
+      "kind": "fit",
+      "reason": "Pune six-month frontend internship in React, JavaScript, HTML, CSS and Tailwind CSS."
+    },
+    "J017": {
+      "kind": "fit",
+      "reason": "Remote three-month React internship matching the student's React, JavaScript and Tailwind CSS skills."
+    },
+    "J018": {
+      "kind": "fit",
+      "reason": "Mumbai six-month React and TypeScript internship covering CSS, Tailwind, REST APIs and Git."
+    },
+    "J019": {
+      "kind": "other-words",
+      "reason": "UI Development Intern role describing ReactJS, ES6+, Sass, HTML5 and CSS3 instead of the profile's terms."
+    },
+    "J020": {
+      "kind": "other-words",
+      "reason": "Web Application Intern – Client Side in Pune uses HTML5, CSS3 and client-side wording for the same frontend internship."
+    },
+    "J021": {
+      "kind": "fit",
+      "reason": "Mumbai frontend internship whose React, JavaScript, TypeScript, HTML, CSS and Tailwind requirements are only in the description."
+    },
+    "J022": {
+      "kind": "fit",
+      "reason": "Generically titled Software Engineering Intern – Web Team doing React and Tailwind CSS work remotely."
+    },
+    "J023": {
+      "kind": "fit",
+      "reason": "Pune six-month React Developer Intern internship covering TypeScript, HTML, CSS and Tailwind CSS."
+    },
+    "J024": {
+      "kind": "look-alike",
+      "reason": "Front End Executive is a retail showroom sales-floor job, not a web front-end role."
+    },
+    "J025": {
+      "kind": "look-alike",
+      "reason": "Java and Angular full-stack job that explicitly does not use React, which is only a nice-to-have keyword."
+    },
+    "J026": {
+      "kind": "look-alike",
+      "reason": "Campus Recruiter job that hires frontend interns for clients instead of building frontends."
+    },
+    "J027": {
+      "kind": "look-alike",
+      "reason": "Field sales role selling a website builder product, with no frontend development work."
+    },
+    "J028": {
+      "kind": "too-senior",
+      "reason": "Senior React engineer role in Pune requiring 5+ years and mentoring experience."
+    },
+    "J029": {
+      "kind": "too-senior",
+      "reason": "Frontend Architect role requiring 8+ years of architecture and micro-frontend experience."
+    },
+    "J030": {
+      "kind": "too-senior",
+      "reason": "React Developer role in Mumbai asking for 3+ years of production experience."
+    },
+    "J245": {
+      "kind": "other-words",
+      "reason": "UI Engineering Intern in Pune uses Next.js, JSX hooks, Sass and semantic markup for a React-style frontend internship."
+    },
+    "J246": {
+      "kind": "other-words",
+      "reason": "Web Interface Trainee is a remote frontend internship described with Next.js, hooks, Sass and flexbox/grid rather than React or CSS."
+    },
+    "J247": {
+      "kind": "other-words",
+      "reason": "Client-Side Design Intern in Mumbai builds a component library with props and local state; only React appears verbatim."
+    },
+    "J248": {
+      "kind": "other-words",
+      "reason": "Associate Interface Builder in Pune describes a Next.js and JSX internship with Storybook and Sass, with no profile role title or skill words."
+    },
+    "J284": {
+      "kind": "look-alike",
+      "reason": "React and JavaScript Trainer is a classroom bootcamp teaching position, not a frontend internship."
+    },
+    "J285": {
+      "kind": "look-alike",
+      "reason": "Account Executive selling a commercial React component library; sales role with targets, not frontend development."
+    },
+    "J286": {
+      "kind": "look-alike",
+      "reason": "Content Producer writing frontend tutorials and exercises, not building frontend interfaces."
+    }
+  },
+  "P03": {
+    "J031": {
+      "kind": "fit",
+      "reason": "Data Analyst role in Gurugram using SQL, Excel, Power BI, Python and data visualisation at 1-3 years."
+    },
+    "J032": {
+      "kind": "fit",
+      "reason": "BI Analyst role in Gurugram covering SQL, Power BI, Tableau, Excel and data modelling at 2-4 years."
+    },
+    "J033": {
+      "kind": "fit",
+      "reason": "Noida marketing Data Analyst role matching SQL, Excel, Python, Pandas and Power BI experience."
+    },
+    "J034": {
+      "kind": "other-words",
+      "reason": "Insights Associate in Gurugram uses MySQL, Advanced Excel, DAX, Power Query and pandas wording for the same analyst work."
+    },
+    "J035": {
+      "kind": "other-words",
+      "reason": "Dashboard & Reporting Analyst in Delhi lists PostgreSQL, spreadsheets, DAX and Python scripting instead of SQL, Excel and Python."
+    },
+    "J036": {
+      "kind": "fit",
+      "reason": "Bengaluru Data Analyst role whose SQL, Excel, Power BI, Python, Pandas, Tableau and visualisation requirements are stated only in the description."
+    },
+    "J037": {
+      "kind": "fit",
+      "reason": "Generically titled Analyst I role in Delhi using SQL, Excel, Power BI, Python and Pandas at 1-3 years."
+    },
+    "J038": {
+      "kind": "fit",
+      "reason": "BI Analyst role in Gurugram with the candidate's Power BI, Tableau, SQL and Excel skills at 2-3 years."
+    },
+    "J039": {
+      "kind": "look-alike",
+      "reason": "Data Analyst – Project Records is a document-control and data-entry job with no SQL, BI or analytics tools."
+    },
+    "J040": {
+      "kind": "look-alike",
+      "reason": "Python Django backend engineering role where SQL databases and BI tools are explicitly not used."
+    },
+    "J041": {
+      "kind": "look-alike",
+      "reason": "Recruiter role sourcing data analysts for clients rather than analysing data."
+    },
+    "J042": {
+      "kind": "look-alike",
+      "reason": "Inside sales role selling BI and dashboard projects, not a data analyst job."
+    },
+    "J043": {
+      "kind": "too-senior",
+      "reason": "Senior Data Analyst role in Bengaluru requiring 5+ years of experience."
+    },
+    "J044": {
+      "kind": "too-senior",
+      "reason": "Lead BI Analyst role in Gurugram asking for 6-8 years and team mentoring."
+    },
+    "J045": {
+      "kind": "too-senior",
+      "reason": "Data Analytics Manager role in Delhi requiring 7+ years and people management."
+    },
+    "J249": {
+      "kind": "other-words",
+      "reason": "Insights & Reporting Executive in Gurugram describes analyst work with Postgres, spreadsheets, Looker and data frames without the profile role titles or skill words."
+    },
+    "J250": {
+      "kind": "other-words",
+      "reason": "Metrics & MIS Associate in Delhi uses Postgres, advanced spreadsheets, Looker, DAX and Polars wording for the same analytics reporting work."
+    },
+    "J251": {
+      "kind": "other-words",
+      "reason": "Decision Support Associate in Noida covers SQL, Google Sheets, Looker Studio, R and polars, with only SQL stated verbatim."
+    },
+    "J252": {
+      "kind": "other-words",
+      "reason": "Business Insights Consultant in Bengaluru uses BigQuery, Google Sheets, Looker and visual storytelling, with only Power BI stated verbatim."
+    },
+    "J287": {
+      "kind": "look-alike",
+      "reason": "Data Analytics Trainer teaches SQL, Power BI and Python in a classroom; it is a teaching job, not an analyst role."
+    },
+    "J288": {
+      "kind": "look-alike",
+      "reason": "Pre-sales consultant running BI product demos and proposals, not analysing client data."
+    },
+    "J289": {
+      "kind": "look-alike",
+      "reason": "BI Documentation Specialist writes manuals and guides about BI tools; it is a writing role, not data analysis."
+    }
+  },
+  "P04": {
+    "J046": {
+      "kind": "fit",
+      "reason": "Bengaluru ML Engineer role matching PyTorch, TensorFlow, Docker, Kubernetes, AWS, MLflow and computer vision at 3-5 years."
+    },
+    "J047": {
+      "kind": "fit",
+      "reason": "Hyderabad NLP ML Engineer role using Python, PyTorch, NLP, deep learning, Docker and AWS at 4-6 years."
+    },
+    "J048": {
+      "kind": "fit",
+      "reason": "Remote Data Scientist (ML) role matching Python, scikit-learn, Pandas, SQL, MLflow and NLP at 3-5 years."
+    },
+    "J049": {
+      "kind": "other-words",
+      "reason": "Applied AI Engineer in Pune writes the role and tools as TF, K8s, Amazon Web Services, experiment tracking and image processing."
+    },
+    "J050": {
+      "kind": "other-words",
+      "reason": "Machine Learning Scientist contract role uses Torch, sklearn, CV and deep-learning wording for the same ML engineering skill set."
+    },
+    "J051": {
+      "kind": "fit",
+      "reason": "Hyderabad ML Engineer role whose Python, PyTorch, TensorFlow, scikit-learn, Docker, Kubernetes, AWS and MLflow requirements appear only in the description."
+    },
+    "J052": {
+      "kind": "fit",
+      "reason": "Generically titled Member of Technical Staff – Machine Learning role in Bengaluru covering Python, PyTorch, NLP, deep learning and MLOps tools."
+    },
+    "J053": {
+      "kind": "fit",
+      "reason": "Remote Data Scientist (Recommendations) role at 4-6 years matching Python, PyTorch, SQL, Pandas, MLflow and AWS."
+    },
+    "J054": {
+      "kind": "look-alike",
+      "reason": "AI Data Annotator is a labelling and bounding-box job with no model building or programming."
+    },
+    "J055": {
+      "kind": "look-alike",
+      "reason": "Business-analytics role that explicitly does not use Python, ML frameworks or machine learning despite its Data Scientist title."
+    },
+    "J056": {
+      "kind": "look-alike",
+      "reason": "Recruiter role hiring machine-learning engineers for AI startups, not an engineering job."
+    },
+    "J057": {
+      "kind": "look-alike",
+      "reason": "Pre-sales sales engineer role selling an ML observability platform, not training or deploying models."
+    },
+    "J058": {
+      "kind": "too-senior",
+      "reason": "Senior ML Engineer role in Bengaluru requiring 8+ years and distributed-training leadership."
+    },
+    "J059": {
+      "kind": "too-senior",
+      "reason": "Principal Data Scientist role in Hyderabad asking for 10+ years and practice leadership."
+    },
+    "J060": {
+      "kind": "too-senior",
+      "reason": "ML Platform Lead role in Pune requiring 7+ years and team leadership."
+    },
+    "J253": {
+      "kind": "other-words",
+      "reason": "Applied AI Scientist – Language in Bengaluru describes language-model training with Torch, JAX, K8s and experiment tracking without any listed skill or role wording."
+    },
+    "J254": {
+      "kind": "other-words",
+      "reason": "Perception Model Developer in Pune describes image segmentation and detection in Torch with CUDA, ONNX and containers; only Python appears verbatim."
+    },
+    "J255": {
+      "kind": "other-words",
+      "reason": "Forecasting & Decision Intelligence Engineer in Hyderabad uses gradient boosting, time-series models, feature stores and cloud pipelines, with only Python stated."
+    },
+    "J256": {
+      "kind": "other-words",
+      "reason": "AI Engineer – Retail Personalisation is a remote contract role described through Keras, ranking models, SageMaker and EKS, with only Python verbatim."
+    },
+    "J290": {
+      "kind": "look-alike",
+      "reason": "Machine Learning Trainer teaches Python, PyTorch and TensorFlow in a classroom, not an ML engineering job."
+    },
+    "J291": {
+      "kind": "look-alike",
+      "reason": "Pre-sales solutions architect selling an MLOps platform and running demos, not training or deploying models."
+    },
+    "J292": {
+      "kind": "look-alike",
+      "reason": "AI Policy & Research Writer produces reports on NLP and deep learning; it is a writing and research role, not ML engineering."
+    }
+  },
+  "P05": {
+    "J061": {
+      "kind": "fit",
+      "reason": "Bengaluru DevOps Engineer role matching AWS, Terraform, Kubernetes, Docker, Jenkins, Linux, Bash and CI/CD at 5-8 years."
+    },
+    "J062": {
+      "kind": "fit",
+      "reason": "Hyderabad SRE role using Kubernetes, Docker, AWS, Prometheus, Grafana, Linux, Python and CI/CD at 5-8 years."
+    },
+    "J063": {
+      "kind": "fit",
+      "reason": "Remote Platform Engineer role covering AWS, Azure, Terraform, Kubernetes, GitHub Actions, Python and Ansible at 6-9 years."
+    },
+    "J064": {
+      "kind": "other-words",
+      "reason": "Infrastructure Automation Engineer in Bengaluru writes the stack as Amazon Web Services, HashiCorp Terraform, EKS, containers and shell scripting."
+    },
+    "J065": {
+      "kind": "other-words",
+      "reason": "Cloud Reliability Engineer in Hyderabad uses K8s, containers, Linux administration, shell and pipeline automation wording for the same SRE work."
+    },
+    "J066": {
+      "kind": "fit",
+      "reason": "Bengaluru DevOps Engineer role whose AWS, Terraform, Kubernetes, Docker, Jenkins, GitHub Actions, Linux, Bash, Python, Ansible, Prometheus, Grafana and CI/CD requirements appear only in the description."
+    },
+    "J067": {
+      "kind": "fit",
+      "reason": "Generically titled Member of Technical Staff – Platform Reliability role, remote, using AWS, Kubernetes, Terraform, Linux, Python and CI/CD at 6-9 years."
+    },
+    "J068": {
+      "kind": "fit",
+      "reason": "Hyderabad DevOps (Azure) role matching Azure, Terraform, Kubernetes, Docker, GitHub Actions, Linux, Ansible and CI/CD at 5-8 years."
+    },
+    "J069": {
+      "kind": "look-alike",
+      "reason": "Cloud Operations Manager is a physical cloud-kitchen outlet operations job, not cloud computing or DevOps."
+    },
+    "J070": {
+      "kind": "look-alike",
+      "reason": "Senior .NET application-development role where Docker, Kubernetes, Terraform and AWS are explicitly not used."
+    },
+    "J071": {
+      "kind": "look-alike",
+      "reason": "Recruiter role hiring DevOps engineers for clients rather than doing infrastructure work."
+    },
+    "J072": {
+      "kind": "look-alike",
+      "reason": "Pre-sales solutions engineer role carrying a sales target for a cloud-cost product, not hands-on infrastructure."
+    },
+    "J073": {
+      "kind": "too-senior",
+      "reason": "Principal DevOps Engineer role in Bengaluru requiring 10+ years and multi-cloud strategy leadership."
+    },
+    "J074": {
+      "kind": "too-senior",
+      "reason": "Director of Platform Engineering role in Hyderabad asking for 12+ years and manager-of-managers experience."
+    },
+    "J075": {
+      "kind": "too-senior",
+      "reason": "Staff SRE role requiring 10+ years including Go tooling and technical direction."
+    },
+    "J257": {
+      "kind": "other-words",
+      "reason": "Cloud Automation Specialist in Bengaluru describes infrastructure work with HashiCorp IaC, EC2, S3, EKS and containers, with none of the profile skills stated verbatim."
+    },
+    "J258": {
+      "kind": "other-words",
+      "reason": "Production Reliability Engineer in Hyderabad covers K8s, EKS, Ubuntu, Go and shell scripting for production services; only Grafana appears verbatim."
+    },
+    "J259": {
+      "kind": "other-words",
+      "reason": "Release & Infrastructure Engineer is a remote role described through Microsoft cloud, Bicep, AKS, GitLab pipelines and PowerShell without listed skills or role titles."
+    },
+    "J260": {
+      "kind": "other-words",
+      "reason": "Systems Automation Engineer in Bengaluru uses Amazon cloud, configuration as code, K8s, Buildkite and metrics/alerting; only Python appears verbatim."
+    },
+    "J293": {
+      "kind": "look-alike",
+      "reason": "Cloud & DevOps Trainer teaches AWS, Azure, Terraform and Kubernetes in a classroom, not an infrastructure engineering role."
+    },
+    "J294": {
+      "kind": "look-alike",
+      "reason": "Account Manager handling renewals and cloud-spend reviews; a sales role with targets, not hands-on DevOps."
+    },
+    "J295": {
+      "kind": "look-alike",
+      "reason": "Platform Engineering Technical Writer documents Kubernetes, Docker and Terraform workflows; writing role, not platform engineering."
+    }
+  },
+  "P06": {
+    "J076": {
+      "kind": "fit",
+      "reason": "Chennai Android Developer role matching Kotlin, Java, Android SDK, Jetpack Compose, REST APIs, Firebase and Git at 1-3 years."
+    },
+    "J077": {
+      "kind": "fit",
+      "reason": "Bengaluru Android role covering Kotlin, Android SDK, Jetpack Compose, Firebase, REST APIs and Git at 1-3 years."
+    },
+    "J078": {
+      "kind": "fit",
+      "reason": "Remote contract Android Developer role using Kotlin, Java, Jetpack Compose, Android SDK, REST APIs and Firebase."
+    },
+    "J079": {
+      "kind": "other-words",
+      "reason": "Mobile Application Engineer – Android lists Android framework, Retrofit and Room for the same native Android skill set."
+    },
+    "J080": {
+      "kind": "other-words",
+      "reason": "Native Mobile Developer – Kotlin contract role uses Compose, Coroutines, Retrofit and Room DB instead of the profile's wording."
+    },
+    "J081": {
+      "kind": "fit",
+      "reason": "Chennai Android Developer role whose Kotlin, Java, Android SDK, Jetpack Compose, REST APIs, Firebase and Git requirements are only in the description."
+    },
+    "J082": {
+      "kind": "fit",
+      "reason": "Generically titled Software Engineer I – Mobile role in Bengaluru using Kotlin, Java, Android SDK, REST APIs and Git at 1-3 years."
+    },
+    "J083": {
+      "kind": "fit",
+      "reason": "Chennai Android – Kotlin role matching Kotlin, Jetpack Compose, Android SDK, REST APIs, Firebase and Java at 1-3 years."
+    },
+    "J084": {
+      "kind": "look-alike",
+      "reason": "Mobile Sales Executive sells mobile phones in a showroom; 'mobile' has nothing to do with app development."
+    },
+    "J085": {
+      "kind": "look-alike",
+      "reason": "Flutter and Dart job where the team explicitly does not use Kotlin, Java or the native Android SDK."
+    },
+    "J086": {
+      "kind": "look-alike",
+      "reason": "Recruiter role hiring Android and iOS developers for client companies, not a mobile development job."
+    },
+    "J087": {
+      "kind": "look-alike",
+      "reason": "Sales role demonstrating a restaurant billing app; no Android coding is involved."
+    },
+    "J088": {
+      "kind": "too-senior",
+      "reason": "Senior Android Developer role in Bengaluru requiring 5+ years and MVVM/Coroutines depth."
+    },
+    "J089": {
+      "kind": "too-senior",
+      "reason": "Android Technical Lead role in Chennai asking for 6-8 years and team leadership."
+    },
+    "J090": {
+      "kind": "too-senior",
+      "reason": "Lead Mobile Engineer – Android role requiring 4+ years and mentoring responsibility."
+    },
+    "J261": {
+      "kind": "other-words",
+      "reason": "Native Handset Engineer – Droid in Chennai describes Compose, Android platform APIs, Retrofit and Room for native handset work; only Kotlin appears verbatim."
+    },
+    "J262": {
+      "kind": "other-words",
+      "reason": "Smartphone Application Builder in Bengaluru uses declarative UI, Coroutines, Retrofit, Firestore and Cloud Messaging; only Kotlin appears verbatim."
+    },
+    "J263": {
+      "kind": "other-words",
+      "reason": "Mobile Client Developer – Droid is a remote contract role using Compose, Coroutines, Retrofit, Room DB and FCM, with only Kotlin verbatim."
+    },
+    "J264": {
+      "kind": "other-words",
+      "reason": "Handset Application Engineer in Chennai covers Kotlin, declarative Compose, Coroutines, Retrofit and Firestore, with no other listed skill or role title."
+    },
+    "J296": {
+      "kind": "look-alike",
+      "reason": "Mobile App Development Trainer teaches Kotlin, Java and Jetpack Compose in a classroom, not an Android development job."
+    },
+    "J297": {
+      "kind": "look-alike",
+      "reason": "Pre-sales consultant pitching app-development services and preparing proposals, not building mobile apps."
+    },
+    "J298": {
+      "kind": "look-alike",
+      "reason": "Technical Writer documenting a handset SDK; writing job, not app development."
+    }
+  },
+  "P07": {
+    "J091": {
+      "kind": "fit",
+      "reason": "Bengaluru QA Automation Engineer role matching Selenium, Java, TestNG, API testing, Postman, Jira, Git and SQL at 2-4 years."
+    },
+    "J092": {
+      "kind": "fit",
+      "reason": "Chennai Software Test Engineer role covering Selenium, Java, API testing, Postman, Jira, SQL and Cucumber at 2-4 years."
+    },
+    "J093": {
+      "kind": "fit",
+      "reason": "Hyderabad Test Engineer – Automation role using Java, Selenium, Cucumber, TestNG, Git, Jira and API testing at 3-5 years."
+    },
+    "J094": {
+      "kind": "other-words",
+      "reason": "SDET I in Pune describes the same work as Selenium WebDriver, BDD, REST Assured and API checks instead of QA Automation Engineer wording."
+    },
+    "J095": {
+      "kind": "other-words",
+      "reason": "Test Automation Specialist in Hyderabad uses BDD with Gherkin and REST services validation wording for the candidate's QA automation skills."
+    },
+    "J096": {
+      "kind": "fit",
+      "reason": "Bengaluru QA Engineer role whose Selenium, Java, TestNG, API testing, Postman, Jira, Cucumber, SQL and Git requirements are only in the description."
+    },
+    "J097": {
+      "kind": "fit",
+      "reason": "Generically titled Member of Technical Staff – Quality Engineering role in Pune matching Selenium, Java, TestNG, API testing, Cucumber, SQL and Git."
+    },
+    "J098": {
+      "kind": "fit",
+      "reason": "Bengaluru QA Automation Engineer role covering Java, Selenium, TestNG, Cucumber, API testing, Postman, Jira, SQL and Git at 3-5 years."
+    },
+    "J099": {
+      "kind": "look-alike",
+      "reason": "QA Executive – Food Quality is a food-plant quality assurance lab role, not software testing."
+    },
+    "J100": {
+      "kind": "look-alike",
+      "reason": "Manual-only testing job where Selenium, Java, Cucumber and automation are explicitly not used by the team."
+    },
+    "J101": {
+      "kind": "look-alike",
+      "reason": "Recruiter role sourcing QA engineers for clients, not a testing job."
+    },
+    "J102": {
+      "kind": "look-alike",
+      "reason": "Sales role selling a test automation SaaS product; no testing or coding work is involved."
+    },
+    "J103": {
+      "kind": "too-senior",
+      "reason": "Senior QA Automation Engineer role in Bengaluru requiring 6+ years and framework ownership."
+    },
+    "J104": {
+      "kind": "too-senior",
+      "reason": "QA Automation Lead role in Chennai asking for 7+ years and team leadership."
+    },
+    "J105": {
+      "kind": "too-senior",
+      "reason": "SDET III role in Hyderabad requiring 6-8 years and test-infrastructure ownership."
+    },
+    "J265": {
+      "kind": "other-words",
+      "reason": "Automation Analyst – Web & Services in Pune describes browser automation with WebDriver, JUnit, REST Assured, Gherkin and Postgres without any listed skill or role text."
+    },
+    "J266": {
+      "kind": "other-words",
+      "reason": "Quality Assurance Analyst – Automation in Hyderabad covers browser checks, JVM suites, REST Assured, Gherkin and Postgres; only Selenium is verbatim."
+    },
+    "J267": {
+      "kind": "other-words",
+      "reason": "SDET – Browser & Service Automation in Bengaluru uses WebDriver, JUnit, Gherkin, REST Assured and Postgres, with only Java stated verbatim."
+    },
+    "J268": {
+      "kind": "other-words",
+      "reason": "Functional & Automation Analyst in Chennai uses browser automation, JVM test suites, BDD scenarios, service validation and Postgres with no listed skill words."
+    },
+    "J299": {
+      "kind": "look-alike",
+      "reason": "Software Testing Trainer teaches Selenium, Java and Cucumber in a classroom, not a testing role."
+    },
+    "J300": {
+      "kind": "look-alike",
+      "reason": "Pre-sales consultant demonstrating a test automation platform and carrying sales targets, not testing software."
+    },
+    "J301": {
+      "kind": "look-alike",
+      "reason": "QA Documentation Specialist writes testing handbooks and guides; writing role, not QA engineering."
+    }
+  },
+  "P08": {
+    "J106": {
+      "kind": "fit",
+      "reason": "Pune Mechanical Design Engineer role matching SolidWorks, AutoCAD, GD&T, sheet-metal design and 2D drafting at 1-3 years."
+    },
+    "J107": {
+      "kind": "fit",
+      "reason": "Coimbatore CAD Engineer role covering AutoCAD, SolidWorks, CATIA, 2D drafting and GD&T at 1-3 years."
+    },
+    "J108": {
+      "kind": "fit",
+      "reason": "Ahmedabad sheet-metal Mechanical Design Engineer role using SolidWorks, GD&T, AutoCAD and ANSYS at 1-3 years."
+    },
+    "J109": {
+      "kind": "other-words",
+      "reason": "Product Design Engineer – Mechanical in Pune spells out parametric 3D CAD, geometric dimensioning & tolerancing, FEA and sheet-metal design."
+    },
+    "J110": {
+      "kind": "other-words",
+      "reason": "Design Engineer – New Product Development in Chennai uses 3D CAD, CATIA V5, tolerance analysis and sheet metal wording for the same design work."
+    },
+    "J111": {
+      "kind": "fit",
+      "reason": "Coimbatore Mechanical Design Engineer role whose SolidWorks, AutoCAD, CATIA, GD&T, ANSYS, sheet-metal and 2D drafting requirements are only in the description."
+    },
+    "J112": {
+      "kind": "fit",
+      "reason": "Generically titled Graduate Engineer Trainee – Design role in Pune using SolidWorks, AutoCAD, GD&T and 2D drafting at 0-2 years."
+    },
+    "J113": {
+      "kind": "fit",
+      "reason": "Ahmedabad CAD Engineer – Mechanical role matching SolidWorks, CATIA, AutoCAD, 2D drafting, sheet-metal design and GD&T."
+    },
+    "J114": {
+      "kind": "look-alike",
+      "reason": "CAD Engineer – Fashion Apparel is garment pattern making in Gerber CAD, not mechanical CAD design."
+    },
+    "J115": {
+      "kind": "look-alike",
+      "reason": "Plant-maintenance job where SolidWorks, AutoCAD, CATIA, ANSYS and design work are explicitly not used."
+    },
+    "J116": {
+      "kind": "look-alike",
+      "reason": "Recruiter role sourcing mechanical design engineers for clients, not a design job."
+    },
+    "J117": {
+      "kind": "look-alike",
+      "reason": "Sales engineer role selling CAD/CAE software licences and running demos, not designing products."
+    },
+    "J118": {
+      "kind": "too-senior",
+      "reason": "Senior Mechanical Design Engineer role in Pune requiring 5+ years and design leadership."
+    },
+    "J119": {
+      "kind": "too-senior",
+      "reason": "Lead CAD Engineer role in Chennai asking for 6-8 years and team leadership."
+    },
+    "J120": {
+      "kind": "too-senior",
+      "reason": "Principal Mechanical Design Engineer role in Ahmedabad requiring 7+ years and product-development leadership."
+    },
+    "J269": {
+      "kind": "other-words",
+      "reason": "Product Development Engineer – Enclosures in Pune describes enclosure design with Creo, Solid Edge, tolerance stack-ups, flat patterns and finite element analysis, using no listed skill or role wording."
+    },
+    "J270": {
+      "kind": "other-words",
+      "reason": "Draughtsperson – Heavy Machinery in Chennai covers fabrication drawings in AutoCAD and Inventor, geometric dimensioning and tolerancing, and FEA; only AutoCAD is verbatim."
+    },
+    "J271": {
+      "kind": "other-words",
+      "reason": "Tolerance & Layout Specialist in Coimbatore uses geometric dimensioning, tolerance analysis, NX, Creo and flat-pattern development, with none of the listed skills verbatim."
+    },
+    "J272": {
+      "kind": "other-words",
+      "reason": "Junior Product Engineer – Metal Components in Ahmedabad uses Solid Edge, Inventor, geometric tolerancing and sheet-metal parts, with only ANSYS stated verbatim."
+    },
+    "J302": {
+      "kind": "look-alike",
+      "reason": "CAD Software Trainer teaches SolidWorks, CATIA and AutoCAD in a classroom, not a design engineering role."
+    },
+    "J303": {
+      "kind": "look-alike",
+      "reason": "Account Manager selling CAD licences and handling renewals; sales role, not mechanical design."
+    },
+    "J304": {
+      "kind": "look-alike",
+      "reason": "Engineering Documentation Writer writes manuals and SOPs about CAD drawings; writing role, not design engineering."
+    }
+  },
+  "P09": {
+    "J026": {
+      "kind": "fit",
+      "reason": "Entry-level campus recruiter role in Pune matching the candidate's recruitment skill, communication and HR Executive target."
+    },
+    "J121": {
+      "kind": "fit",
+      "reason": "Mumbai HR Executive role matching recruitment, MS Excel, PowerPoint, communication and onboarding at 0-2 years."
+    },
+    "J122": {
+      "kind": "fit",
+      "reason": "Mumbai Digital Marketing Executive role covering Google Analytics, Canva, social media, MS Excel and content calendars at 0-2 years."
+    },
+    "J123": {
+      "kind": "fit",
+      "reason": "Thane Financial Analyst fresher role using MS Excel, Tally, financial analysis and PowerPoint at 0-1 years."
+    },
+    "J124": {
+      "kind": "other-words",
+      "reason": "Talent Acquisition Associate in Navi Mumbai describes HR recruitment work as sourcing, candidate screening, MS Office and stakeholder communication."
+    },
+    "J125": {
+      "kind": "other-words",
+      "reason": "Performance Marketing Associate in Pune names Meta Ads, Google Ads, Search Console, Looker Studio and Canva instead of digital marketing skills."
+    },
+    "J126": {
+      "kind": "fit",
+      "reason": "Mumbai Financial Analyst role whose MS Excel, Tally, financial analysis and PowerPoint requirements are stated only in the description."
+    },
+    "J127": {
+      "kind": "fit",
+      "reason": "Generically titled Management Trainee – Human Resources role in Mumbai using MS Excel, PowerPoint, recruitment and communication at 0-1 years."
+    },
+    "J128": {
+      "kind": "fit",
+      "reason": "Thane Marketing Executive (Digital) role matching Canva, Google Analytics, social media, MS Excel and PowerPoint at 0-2 years."
+    },
+    "J129": {
+      "kind": "look-alike",
+      "reason": "Tally Executive – Warehouse means physical stock counting, not Tally accounting software or finance work."
+    },
+    "J130": {
+      "kind": "look-alike",
+      "reason": "SAP FICO accounts role requiring 3-5 years where Tally is explicitly not used and only a nice-to-have keyword."
+    },
+    "J131": {
+      "kind": "look-alike",
+      "reason": "Agency recruitment consultant role hiring finance and marketing staff on commission with sales targets, not an HR, marketing or finance executive job."
+    },
+    "J132": {
+      "kind": "look-alike",
+      "reason": "Field sales role selling HRMS and payroll software, not an HR or finance executive job."
+    },
+    "J133": {
+      "kind": "too-senior",
+      "reason": "Senior Financial Analyst role in Mumbai requiring 4+ years, valuation and modelling experience."
+    },
+    "J134": {
+      "kind": "too-senior",
+      "reason": "HR Business Partner role in Pune asking for 6+ years of HRBP and employee-relations experience."
+    },
+    "J135": {
+      "kind": "too-senior",
+      "reason": "Digital Marketing Manager role in Mumbai requiring 5+ years and team management."
+    },
+    "J273": {
+      "kind": "other-words",
+      "reason": "People Operations Associate in Mumbai describes hiring, screening, onboarding and Google Sheets work, with only Canva stated verbatim."
+    },
+    "J274": {
+      "kind": "other-words",
+      "reason": "Growth Marketing Associate in Pune covers Meta Ads, SEO, Looker Studio, newsletters and Figma with no listed skill word or role title."
+    },
+    "J275": {
+      "kind": "other-words",
+      "reason": "Business Finance Associate in Thane uses budgeting, variance analysis, spreadsheets and ledger extracts, with only Tally stated verbatim."
+    },
+    "J276": {
+      "kind": "other-words",
+      "reason": "Campus Hiring Coordinator in Navi Mumbai covers campus drives, screening, event planning and spreadsheets; only Canva appears verbatim."
+    },
+    "J305": {
+      "kind": "look-alike",
+      "reason": "Corporate Trainer teaches MS Excel and PowerPoint workshops; teaching role, not an HR, marketing or finance job."
+    },
+    "J306": {
+      "kind": "look-alike",
+      "reason": "Pre-sales associate running HRMS product demos and carrying a target, not an HR or finance executive role."
+    },
+    "J307": {
+      "kind": "look-alike",
+      "reason": "Content writer producing HR and finance blogs and newsletters; writing role, not an HR, marketing or finance executive job."
+    }
+  },
+  "P10": {
+    "J136": {
+      "kind": "fit",
+      "reason": "Entry-level Software Developer role in Bengaluru open to fresh graduates from any discipline with basic programming and JavaScript/SQL exposure."
+    },
+    "J137": {
+      "kind": "fit",
+      "reason": "Pune IT Executive role at 0-2 years covering Windows, MS Office, networking basics and hardware troubleshooting."
+    },
+    "J138": {
+      "kind": "fit",
+      "reason": "Generically titled Software Engineer I role in Bengaluru open to 0-1 year graduates with CS fundamentals, with all skills stated in the description."
+    },
+    "J139": {
+      "kind": "fit",
+      "reason": "Generically titled Graduate Trainee – Software Development role in Pune for freshers with C/C++, data structures and SQL training."
+    },
+    "J140": {
+      "kind": "other-words",
+      "reason": "SDE I role in Bengaluru uses the abbreviated title and describes skills as data structures, algorithms, OOP and databases."
+    },
+    "J141": {
+      "kind": "other-words",
+      "reason": "Member of Technical Staff role in Pune uses an alternative title and lists Java, Python, MySQL and Git for an entry-level developer."
+    },
+    "J142": {
+      "kind": "fit",
+      "reason": "Bengaluru Junior Application Developer role at 0-2 years using Python, MySQL and Excel VBA."
+    },
+    "J143": {
+      "kind": "fit",
+      "reason": "Pune IT Support Executive role at 0-2 years covering Windows, MS Office, printer troubleshooting and ticketing."
+    },
+    "J144": {
+      "kind": "look-alike",
+      "reason": "Application Developer – Personal Loans means processing loan applications, with no software development or coding."
+    },
+    "J145": {
+      "kind": "look-alike",
+      "reason": "Manual testing role where the team explicitly does not write code or use Java, Python, C# or web frameworks."
+    },
+    "J146": {
+      "kind": "look-alike",
+      "reason": "IT recruiter role sourcing software developers for clients, not a development or IT support job."
+    },
+    "J147": {
+      "kind": "look-alike",
+      "reason": "Field sales role selling IT hardware and SaaS subscriptions, not an IT executive or developer job."
+    },
+    "J148": {
+      "kind": "too-senior",
+      "reason": "Senior Software Engineer role in Bengaluru requiring 5+ years of Java, microservices and AWS experience."
+    },
+    "J149": {
+      "kind": "too-senior",
+      "reason": "IT Manager role in Pune asking for 6+ years of IT infrastructure, ERP and team leadership."
+    },
+    "J150": {
+      "kind": "too-senior",
+      "reason": "Software Development Manager role in Bengaluru requiring 8+ years and people management."
+    },
+    "J277": {
+      "kind": "other-words",
+      "reason": "Associate Programmer in Bengaluru is an entry-level development role using an alternative title sharing no word with the profile roles."
+    },
+    "J278": {
+      "kind": "other-words",
+      "reason": "Application Builder – Web in Pune is an entry-level web development role with a title sharing no word with Software Developer or IT Executive."
+    },
+    "J279": {
+      "kind": "other-words",
+      "reason": "Junior Programmer Analyst in Bengaluru is an entry-level training role with an alternative title sharing no word with the profile roles."
+    },
+    "J280": {
+      "kind": "other-words",
+      "reason": "Computer Support Associate in Pune is an entry-level helpdesk role using a title that shares no word with Software Developer or IT Executive."
+    },
+    "J308": {
+      "kind": "look-alike",
+      "reason": "Software Developer Trainer is a classroom teaching role that mentions both target roles but is not a development or IT support job."
+    },
+    "J309": {
+      "kind": "look-alike",
+      "reason": "Pre-sales consultant selling developer tools to Software Developer and IT Executive buyers; sales role, not development or IT support."
+    },
+    "J310": {
+      "kind": "look-alike",
+      "reason": "Technical writer preparing guides for Software Developer and IT Executive readers; writing role, not development or IT support."
+    }
+  }
+}
