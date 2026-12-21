@@ -1246,12 +1246,14 @@ Design: `docs/superpowers/specs/2026-12-21-gemini-link-reading-design.md`. Score
 - **Source:** User ("fill all places by just using Gemini"). Replaces AA6.
 - **Reason:** before, the title was the first `h1` of the page and AI was not allowed to correct it. On 28 real job pages that gave titles such as "Sorry, Internet Explorer 11 is no longer supported by SmartRecruiters" and "job details".
 - **Detail:** Gemini gets the page title, the headings, the site's own job data and the visible text, and says whether the page shows one job, a list or no job. Each value must be on the page (`gemini.grounding.ts`). A bad value is dropped alone; before, one skill that was too long discarded the whole answer.
-- Gemini still never writes the description. It marks the first and last words and the code copies that part of the page.
+- Gemini still never writes the description. It gives the numbers of the first and the last line and the code copies that part of the page. Quoting the first and last words instead failed on 13 of 14 pages.
 
 ### AD3. The site's own job data wins
 - **Source:** Assistant, approved by the User with the design.
 - **Reason:** most job sites publish the title, company and place for search engines, in separate fields. Small errors in that data (raw line breaks, trailing commas, `&amp;`, a type written as a URL) are repaired instead of discarding it.
 - With several postings on a page, only the one named by the page's title or main heading counts. A single posting is trusted as it is.
+- **Two exceptions, experience and pay (Assistant, 2026-12-22):** the page's own words win and the site's data is the fallback. Sites publish these as bare numbers, often only the minimum: Naukri and Foundit say 1 month where the page says "0 - 5 years", Unstop gives one amount for a range.
+- "Hybrid" or "Remote" on the page is added to the site's place. Placeholders (`-`, `NA`) are nothing. A code that Workday puts before a company name (`ADUS-Adobe Inc.`) goes when the page never shows it.
 - If Gemini cannot answer, a page with this data still gives a draft.
 
 ### AD4. A CAPTCHA script does not make a page unreadable
@@ -1264,4 +1266,5 @@ Design: `docs/superpowers/specs/2026-12-21-gemini-link-reading-design.md`. Score
 
 ### AD6. A set of real pages decides
 - **Source:** Assistant, approved with the design.
+- **Result:** on 37 job pages 37 titles right (before: 25), 37 companies (20), none refused (9). On 10 pages kept out of all tuning: 10 titles (9), 10 companies (4), 10 places (2).
 - **Detail:** 59 pages from 37 sites with answers typed by hand, 13 of them kept for a final check. `npm run evaluate:extraction` scores a change. The saved pages are other companies' content, so they stay on the developer's machine and out of Git.

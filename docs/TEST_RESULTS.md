@@ -232,3 +232,20 @@ Crawl4AI 0.9.6 in Docker, home internet connection. Design and risks: `docs/DECI
 **10 different LinkedIn job pages, one after another, no retries: 7 read, 3 refused (HTTP 429).** The refusals were requests 1, 2 and 5; 6 to 10 all succeeded, so it does not look like a simple rate limit. Each took 3 to 4 seconds. The sample is small.
 
 **Not tested:** a deployed host, sustained load, and LinkedIn posts with Gemini filling in the title and company.
+
+---
+
+## Link reading with Gemini and Crawl4AI first   (2026-12-22, run by Claude Code on the user's Windows 11 machine)
+
+Design and decisions: `docs/DECISIONS.md` AD and Y8. Scores on 59 saved pages: `server/evaluation/extraction/README.md`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Server typecheck, lint, suite | PASS, with known noise | 83 files, 2020 passed, 2 expected failures. Vitest also reports 3 "client was closed" errors from `app.test.ts`, as before this work, so `npm test` exits 1 |
+| Client typecheck, lint, suite, build | PASS | 86 files, 1049 passed (`--maxWorkers=3`) |
+| Integration: worker end to end, page fetcher, events | PASS | 18 passed, 3 skipped; real Redis and Chromium, in-memory MongoDB. The queue, Crawl4AI and Gemini integration files were not run |
+| Playwright against Crawl4AI, 16 links | 7 against 12 with the old settings, 14 with the new | home connection, one run each |
+| 12 real job pages | 10 with the old settings, 12 with the new | Naukri, Foundit, Unstop, Workday, Instahyre, Cutshort, Wellfound, Lever |
+| Processor with real Crawl4AI and real Gemini, 10 live links | PASS | 7 drafts, and the right message for a closed job, a list and a Cloudflare challenge; 4 to 16 seconds each |
+
+**Not tested:** the new pages in a real browser, the API and the worker started together from this branch, LinkedIn with the new prompt, a deployed host, and sustained load. One free Gemini key starts to refuse at about 40 pages in a few minutes.

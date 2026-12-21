@@ -186,10 +186,10 @@ Gemini reads the page and code checks every answer (`docs/DECISIONS.md` AD):
 2. `extractors.ts` collects the page title, the headings, the site's own job data (JSON-LD, `job-data.ts`) and the visible text, at most 20,000 characters.
 3. Gemini, with the task owner's key, says what the page shows (one job, a list, no job) and fills in every field it states.
 4. Each value is checked alone against the page (`gemini.grounding.ts`). A bad value is dropped; the others stay.
-5. `read-job-page.ts` combines them: a value from the site's own job data wins, Gemini fills the rest.
+5. `read-job-page.ts` combines them: a value from the site's own job data wins, Gemini fills the rest. For experience and pay the page's own words win.
 6. Return extracted data for user verification.
 
-Missing information must remain null. Gemini never writes the description: it marks where it starts and ends, and the code copies that part of the page. If Gemini cannot answer, a site with its own job data still gives a draft; otherwise the task fails with a sentence that points to manual entry.
+Missing information must remain null. Gemini never writes the description: it gives the numbers of its first and last line, and the code copies that part of the page. If Gemini cannot answer, a site with its own job data still gives a draft; otherwise the task fails with a sentence that points to manual entry.
 
 Never bypass access controls, authentication barriers, CAPTCHAs or website restrictions.
 

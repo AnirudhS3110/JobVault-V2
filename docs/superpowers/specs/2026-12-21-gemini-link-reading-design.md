@@ -1,6 +1,6 @@
 # Reading job links with the user's own Gemini key
 
-Status: draft for approval, 2026-12-21. Nothing here is built.
+Status: approved by the user and built, 2026-12-22. Where the build differs, `docs/DECISIONS.md` Y8 and AD say so: Crawl4AI opens the page first, the page's own words win for experience and pay, and the description is marked by line numbers.
 
 ## Why
 

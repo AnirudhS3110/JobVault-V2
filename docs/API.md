@@ -395,7 +395,7 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
-- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins; Gemini fills the rest, only with values the page explicitly states.
+- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states.
 - `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry. Show it as it is, above the manual form.
 - `jobId` is `null` until the task is confirmed.
 - `expiresAt` is 24 hours after creation, fixed.

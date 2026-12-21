@@ -99,68 +99,56 @@ The `final` pages alone (10 jobs): 9 titles right, 1 wrong, none refused; 3 of t
 
 ## Score with Gemini
 
-Date: 2026-12-22. Models as printed by the script: `gemini-3.5-flash-lite, gemini-3.8-flash`. Command:
+2026-12-22, finished code, models `gemini-3.5-flash-lite` with `gemini-3.8-flash` as the second choice. "Now" is what a user gets: Gemini's checked values combined with the site's own job data. "Before" is the old code without AI on the same pages.
 
-```
-cd server
-npx tsx --env-file=<path to a .env with the Gemini key and models> scripts/evaluate-extraction.ts --set tune --mode both --save runs/tune-3.json
-```
+`tune`, 37 job pages:
 
-The prompt was changed in three rounds, one rule at a time. Each round ran the `tune` set again and was kept because the total of right values went up and titles did not get worse. `--from runs/tune-3.json` scores a saved run again without calling Gemini. Saved runs are under `evaluation/extraction/runs/`, which is git-ignored. The `final` set was not run: before it, the check causes listed below affected more than two pages, so the last check was skipped as the brief requires.
+| Field | before: right | now: right | wrong | missed | invented | not stated, left empty |
+|---|---:|---:|---:|---:|---:|---:|
+| title | 25 | 37 | 0 | 0 | 0 | 0 |
+| company | 20 | 37 | 0 | 0 | 0 | 0 |
+| location | 13 | 31 | 6 | 0 | 0 | 0 |
+| employmentType | 21 | 30 | 0 | 0 | 1 | 6 |
+| experience | 4 | 26 | 0 | 2 | 0 | 9 |
+| salary | 8 | 17 | 0 | 0 | 0 | 20 |
+| internshipDuration | 0 | 4 | 0 | 0 | 0 | 33 |
+| skills (every one found) | 3 | 20 | 16 | 1 | 0 | 0 |
+| closingDate | 3 | 6 | 0 | 0 | 0 | 31 |
 
-Totals beside the old score (the old score covers all 47 job pages; the Gemini columns cover the 37 `tune` job pages):
+Skills found: 135 of 166 stated. Readable pages refused: 0 (before: 9). Lists and non-job pages that became a draft: 0 of 9 (before: 5).
 
-| | Old (no AI, 47) | Gemini alone (tune, 37) | Combined (tune, 37) |
-|---|---:|---:|---:|
-| right | 117 | 201 | 197 |
-| wrong | 17 | 28 | 32 |
-| missed | 157 | 4 | 4 |
-| invented | 0 | 0 | 0 |
-| titles right | 34 of 47 | 36 of 37 | 37 of 37 |
+`final`, 10 job pages and 3 others, kept out of all tuning:
 
-`tune`, Gemini alone (37 job pages):
+| Field | before: right | now: right | wrong | missed | invented | not stated, left empty |
+|---|---:|---:|---:|---:|---:|---:|
+| title | 9 | 10 | 0 | 0 | 0 | 0 |
+| company | 4 | 10 | 0 | 0 | 0 | 0 |
+| location | 2 | 10 | 0 | 0 | 0 | 0 |
+| employmentType | 3 | 8 | 0 | 0 | 0 | 2 |
+| experience | 0 | 6 | 0 | 0 | 1 | 3 |
+| salary | 1 | 1 | 0 | 2 | 0 | 7 |
+| internshipDuration | 0 | 2 | 0 | 0 | 0 | 8 |
+| skills (every one found) | 0 | 6 | 4 | 0 | 0 | 0 |
+| closingDate | 1 | 1 | 0 | 0 | 0 | 9 |
 
-| Field | right | wrong | missed | invented | empty ok |
-|---|---:|---:|---:|---:|---:|
-| title | 36 | 1 | 0 | 0 | 0 |
-| company | 36 | 1 | 0 | 0 | 0 |
-| location | 30 | 7 | 0 | 0 | 0 |
-| employmentType | 29 | 1 | 0 | 0 | 7 |
-| experience | 26 | 0 | 2 | 0 | 9 |
-| salary | 15 | 1 | 1 | 0 | 20 |
-| internshipDuration | 4 | 0 | 0 | 0 | 33 |
-| skills | 20 | 17 | 0 | 0 | 0 |
-| closingDate | 5 | 0 | 1 | 0 | 31 |
+Skills found: 37 of 43 stated. Readable pages refused: 0. Lists and non-job pages that became a draft: 0 of 3 (before: 3).
 
-Skills found: 140 of 166 stated. Titles right: 36 of 37.
+How this was run, and how far to trust it:
 
-`tune`, combined (Gemini with the site's job data, 37 job pages):
+- The `final` set was run twice: once on commit `07bd16b4`, and again after the last fixes, which came from live Naukri, Foundit, Unstop and Workday pages and not from this set. Titles, companies and places were 10 of 10 both times; one salary was found the first time and not the second.
+- Gemini does not answer the same way every time. Between runs on the same pages the skills found varied from 130 to 140 of 166.
+- The two "invented" values are words that are on the page but do not mean what the field says: "Job", a label on Internshala, and "Entry level" from a page title. No value was found that is not on the page.
+- The last `tune` run was first made with 1 second between pages. Google then refused or timed out on 8 of 38 pages (`TEMPORARY`, `TIMEOUT`, rate limit). Those pages and the 8 not yet reached were run again with 8 seconds between pages, without a failure. In the runs at 1.5 to 4 seconds, 0 to 2 of 46 pages failed.
+- Time for one page: 2.6 seconds in the middle, 6.7 at the 90th percentile.
+- Descriptions on pages without site job data were checked by eye: 13 of 13 on `tune` and 6 of 6 on `final` are the whole job text without the apply form. With the first way of marking them (first and last words) it was 1 of 14.
 
-| Field | right | wrong | missed | invented | empty ok |
-|---|---:|---:|---:|---:|---:|
-| title | 37 | 0 | 0 | 0 | 0 |
-| company | 36 | 1 | 0 | 0 | 0 |
-| location | 27 | 10 | 0 | 0 | 0 |
-| employmentType | 29 | 1 | 0 | 0 | 7 |
-| experience | 24 | 2 | 2 | 0 | 9 |
-| salary | 15 | 1 | 1 | 0 | 20 |
-| internshipDuration | 4 | 0 | 0 | 0 | 33 |
-| skills | 20 | 17 | 0 | 0 | 0 |
-| closingDate | 5 | 0 | 1 | 0 | 31 |
+The prompt was changed in three rounds, one rule each, kept because the total of right values rose. Two answers were corrected from the page's own words before that: the pay on `amazon` and on `wd-salesforce`.
 
-Skills found: 140 of 166 stated. Titles right: 37 of 37.
+What still goes wrong:
 
-Failures on `tune` with the final prompt: none in either mode. All 37 job pages gave a draft. The 5 `JOB_LIST` pages were refused as `JOB_LIST`; the 4 `NO_JOB` pages were refused as `NOTHING_EXTRACTED` (2), `JOB_LIST` (`gh-closed`) and `ACCESS_RESTRICTED` (`lever-closed`). None became a draft. Earlier runs had a few transient Gemini failures (`AI_UNAVAILABLE`): `ashby-linear` and `teamtailor` in the first run, `instahyre-intern` in the second and `frigga2` in the third. They answered on later runs.
-
-Speed: the 46-page `tune` run took 191.1 seconds for all pages, average 4.2 seconds per page, slowest 10.85 seconds.
-
-What still goes wrong, in plain words:
-
-- Skills are still incomplete: 140 of 166 stated skills found, and 17 of 37 pages still wrong on `skills`. The model often lists related tools or tool names and leaves out a stated ability or method (for example `RAG` in `lever-mindtickle`, `Prospecting` in `sr-servicenow`, `Testing` or `REST` in `tt-hiire`, `User stories` in `zr-increff`).
-- In `combined`, the site's own job data wins and is wrong or incomplete on `ashby-cohere` and `ashby-linear` locations, `ashby-openai`, `recruitee-bunq`, `teamtailor` and `tt-hiire` missing "Hybrid", `workable-hf` and `wellfound-2` missing places, `instahyre` and `instahyre-intern` experience, `wd-salesforce` company ("100 Salesforce, Inc.") and `wwr` salary ("USD 100000-100000 per year").
-- The value check drops some values the page states: `teamtailor` experience ("You have [5+] years", so "5+ years" fails `isStated`), `internshala-multi` closingDate ("Apply By 20 Jan' 27", which `isDateStated` cannot read), `sr-bosch` skill "Führungserfahrung" against the page's plural "Führungserfahrungen", and `gh-stripe-embed` "Negotiation" against the page's "negotiations". The truth skills `ashby-cohere` "Program management" (page: "program and project management") and `lever-cred` "Collection agency management" (page: "manage 3-6 collection agencies") are not stated word for word, so the check drops them too.
-- Wrong values left by the prompt: `google-intern` employmentType "Intern" instead of "Internship"; `lever-cred` company "Prefr" in Gemini alone (the page body names the product, the title and job data name CRED); `workable-hf` title drops "- EMEA Remote" in Gemini alone; `sr-servicenow` location uses the Milan street address instead of "EMEA; Remote"; `wwr-nogigiddy` experience is empty; `ashby-cohere` salary is returned and then dropped by the check.
-- Two truth answers were corrected from the page's own words: `amazon` salary ("The base salary range for this position is listed below... USA, MA, Wilmington - 113,900.00 - 160,000.00 USD annually") and `wd-salesforce` salary ("The typical base salary range for this position is $117,400 - $177,600 annually. In select cities... $140,900 - $193,700 annually").
+- **Skills:** about one in five is missed. Gemini prefers named tools and leaves out abilities written in sentences ("prospecting", "capacity planning").
+- **Places:** when the site's own data names one city and the page several, the city wins (`ashby-cohere`, `wellfound-2`, `workable-hf`).
+- **Strict check:** a correct value is dropped when the page writes it differently, such as "[5+] years" for "5+ years".
 
 ## Running it
 
