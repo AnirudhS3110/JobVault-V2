@@ -94,3 +94,20 @@ describe('LINKEDIN_EXTRACTION_ENABLED', () => {
     expect((await loadEnv()).LINKEDIN_EXTRACTION_ENABLED).toBe(expected);
   });
 });
+
+describe('AI_KEY_ENCRYPTION_SECRET', () => {
+  it('is optional', async () => {
+    vi.stubEnv('AI_KEY_ENCRYPTION_SECRET', '');
+
+    expect((await loadEnv()).AI_KEY_ENCRYPTION_SECRET).toBeUndefined();
+  });
+
+  it('must be 64 hexadecimal characters, and is never echoed', async () => {
+    vi.stubEnv('AI_KEY_ENCRYPTION_SECRET', 'a1'.repeat(32));
+    expect((await loadEnv()).AI_KEY_ENCRYPTION_SECRET).toBe('a1'.repeat(32));
+
+    vi.stubEnv('AI_KEY_ENCRYPTION_SECRET', 'my-short-secret');
+    await expect(loadEnv()).rejects.toThrow(/AI_KEY_ENCRYPTION_SECRET/);
+    await expect(loadEnv()).rejects.not.toThrow(/my-short-secret/);
+  });
+});

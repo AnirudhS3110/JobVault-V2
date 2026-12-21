@@ -11,6 +11,18 @@ export const switchField = z.preprocess(
 );
 
 /**
+ * Encrypts the users' own Gemini API keys. The API and the worker need the same value. Optional:
+ * without it nobody can save a key and AI help is off. The error never contains the value.
+ */
+export const aiKeySecretField = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'must be 64 hexadecimal characters')
+    .optional(),
+);
+
+/**
  * Extra domains that are never extracted. They are added to the built-in list (LinkedIn and its
  * short-link domain) and win over every other setting, including LINKEDIN_EXTRACTION_ENABLED.
  */
