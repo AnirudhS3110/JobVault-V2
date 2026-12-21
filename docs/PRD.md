@@ -137,8 +137,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 ## 4. V2 — Future Scope
 
 - Communities (section 4.1, built).
-- Resume upload and parsing.
-- AI job recommendations.
+- Job matching with resume upload (section 4.2, in progress).
 - Skill-gap analysis.
 - Notifications.
 - Expired job detection.
@@ -171,6 +170,16 @@ A community is a group whose members share jobs that only the group can see.
 - Members never see each other's application status.
 
 Not included: a directory of communities, notifications, a combined feed, comments and email invitations.
+
+### 4.2 Job matching
+
+Ranks the jobs a user can see by how well the user meets each job's stated requirements. Plan: `docs/MATCHING_PLAN.md`.
+
+- **Job preferences:** wanted roles, skills, experience, locations and job types, filled in by hand or drafted by AI from an uploaded PDF resume. A draft is saved only after the user confirms it.
+- **Match %:** fit to the stated requirements. It is not a prediction of being called, and the interface never says it is. Each match lists the requirements met and missing.
+- **Bands:** 80 and over is a strong match, 60 to 79 a good match; lower ones are hidden until asked for. A job that states too few requirements gets no %.
+- **Own Gemini key:** resume reading and matching need the user's own key. Preferences can be filled in without one.
+- **Privacy:** preferences, resume and matches are visible only to their owner, who can delete them. The resume is stored encrypted.
 
 ## 5. V3 — Future Scope
 

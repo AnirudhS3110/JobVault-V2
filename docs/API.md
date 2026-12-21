@@ -86,6 +86,9 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/ai-key` | session | Whether the caller has a Gemini key saved |
 | POST | `/ai-key` | session | Save or replace the caller's Gemini key |
 | DELETE | `/ai-key` | session | Remove the caller's Gemini key |
+| GET | `/job-preferences` | session | The caller's job preferences |
+| POST | `/job-preferences` | session | Save or replace the caller's job preferences |
+| DELETE | `/job-preferences` | session | Remove the caller's job preferences |
 | POST | `/communities` | session | Create a community |
 | GET | `/communities` | session | The caller's communities and pending requests |
 | GET | `/communities/invites/:code` | session | What an invite link leads to |
@@ -467,6 +470,47 @@ Body: `{ "apiKey": "..." }` (20 to 300 letters, digits, `.`, `_` or `-`; surroun
 | 503 | `AI_KEYS_UNAVAILABLE` | `available` is `false` |
 
 #### `DELETE /api/ai-key`
+
+Deletes the record. Responds `200 { "success": true, "data": { "deleted": true } }`, also when there was none.
+
+### Job preferences
+
+What work the caller is looking for (`docs/PRD.md` 4.2). All endpoints act on the signed-in user's own record and never accept a user id. No Gemini key is needed.
+
+`GET` and `POST` answer `200` with this `data`; `preferences` is `null` when none are saved:
+
+```json
+{
+  "preferences": {
+    "roles": ["Backend developer"],
+    "skills": ["Node.js", "MongoDB"],
+    "experienceYears": 0.5,
+    "summary": "Final-year B.Tech student. Built a job tracker with Express.",
+    "locations": ["Bengaluru", "Remote"],
+    "jobTypes": ["FULL_TIME", "INTERNSHIP"],
+    "updatedAt": "2026-12-21T10:00:00.000Z"
+  }
+}
+```
+
+#### `GET /api/job-preferences`
+
+#### `POST /api/job-preferences`
+
+Replaces the whole record. A missing field is saved as empty, and unknown fields are ignored. At least one role or skill is required; otherwise `400 VALIDATION_ERROR` with path `roles`.
+
+| Field | Rule |
+|---|---|
+| `roles` | at most 10, each 1 to 80 characters |
+| `skills` | at most 50, each 1 to 50 characters |
+| `experienceYears` | number from 0 to 50 with at most one decimal, or `null` |
+| `summary` | at most 2000 characters, or `null`; an empty string becomes `null` |
+| `locations` | at most 10, each 1 to 80 characters |
+| `jobTypes` | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT`; repeats are dropped |
+
+Text is trimmed. In `roles`, `skills` and `locations`, repeats that differ only in case are dropped and the first is kept.
+
+#### `DELETE /api/job-preferences`
 
 Deletes the record. Responds `200 { "success": true, "data": { "deleted": true } }`, also when there was none.
 

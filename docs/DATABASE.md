@@ -118,6 +118,24 @@ Fields:
 
 The encryption secret (`AI_KEY_ENCRYPTION_SECRET`) is never in the database. Only the API creates, replaces and deletes these records; the worker reads them and may set `status` to REJECTED. Removing a key is a hard delete.
 
+### JobPreferences
+
+What work a user is looking for (`docs/MATCHING_PLAN.md`). One per user; private to its owner.
+
+Fields:
+- _id
+- userId: ObjectId -> User (unique)
+- roles: string[]
+- skills: string[]
+- experienceYears: number | null
+- summary: string | null (experience and education in the user's own words)
+- locations: string[]
+- jobTypes: (FULL_TIME | PART_TIME | INTERNSHIP | CONTRACT)[]
+- createdAt
+- updatedAt
+
+Removing it is a hard delete.
+
 ## 5. Relationships
 
 User -> Job:
@@ -134,6 +152,9 @@ One user can submit many extraction tasks.
 
 User -> AiKey:
 One user can have at most one saved key.
+
+User -> JobPreferences:
+One user can have at most one set of job preferences.
 
 ## 6. Important Business Rules
 

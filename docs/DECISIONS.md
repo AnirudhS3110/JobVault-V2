@@ -1150,3 +1150,28 @@ Extends A5, which reserved this for V2. Requirements: `docs/PRD.md` 4.1.
 ### AB10. Adding a job from a community preselects it
 - **Source:** Assistant (approved plan). An exception to J4 (the visibility starts unchosen).
 - **Detail:** "Share a job" opens `/jobs/new?community=<id>`, and the id stays in the address through every step. The person asked for that community, so it is not a silent default. A community they may not share in is dropped; the server checks again.
+
+## AC. Job matching (V2, 2026-12-21)
+
+Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
+
+### AC1. The % measures fit to the requirements, nothing else
+- **Source:** User (approved design), chosen over one score that blends interest and fit, and over two scores.
+- **Detail:** interests choose which jobs are considered. There are no hiring outcomes to learn from, so the % is never described as the chance of a call.
+
+### AC2. Bands instead of one 80% cut-off
+- **Source:** User raised a threshold of about 80%; bands from the approved design. 80 and 60 are starting values, to be tuned on real jobs.
+
+### AC3. Gemini marks requirements; our code computes the %
+- **Source:** Assistant (approved design).
+- **Reason:** a score a model states directly varies between runs and cannot be explained.
+
+### AC4. The resume is stored, encrypted, and read by the worker
+- **Source:** User wants it stored in MongoDB; reading in the worker is the Assistant's proposal, approved. It replaces the first idea of reading it in the API and not keeping it.
+- **Reason:** a slow or rate-limited Gemini call does not hold up the upload, a restart does not lose the work, and Gemini stays in one process.
+
+### AC5. The API copies the shortlisted jobs into the run
+- **Source:** Assistant. Keeps J3 (the worker never reads Jobs) as it is.
+
+### AC6. A free-text summary next to the listed fields
+- **Source:** Assistant. Requirements such as a degree or a kind of project cannot be judged from roles, skills and years alone.

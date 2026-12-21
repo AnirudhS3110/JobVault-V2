@@ -190,6 +190,10 @@ AI extraction is optional. Missing information must remain null.
 
 Never bypass access controls, authentication barriers, CAPTCHAs or website restrictions.
 
+### Job matching (in progress)
+
+Plan and contracts: `docs/MATCHING_PLAN.md`. It keeps the API / worker boundary of section 8: the API chooses the jobs to score and copies their text into a match run, so the worker still never reads Jobs. Every Gemini call that reads a resume or scores a job runs in the worker, with the user's own key. Queue payloads stay ids only.
+
 ## 7. Frontend Architecture
 
 Use feature-oriented organization.
