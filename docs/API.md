@@ -395,8 +395,8 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
-- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It is asked whenever the page leaves a field empty, and only with the owner's own key (see "AI key"). It fills only empty fields, and only with values the posting's text explicitly states.
-- `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry.
+- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins; Gemini fills the rest, only with values the page explicitly states.
+- `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry. Show it as it is, above the manual form.
 - `jobId` is `null` until the task is confirmed.
 - `expiresAt` is 24 hours after creation, fixed.
 
@@ -407,7 +407,12 @@ The task object (never contains the user id or raw page content):
 | `URL_BLOCKED` | The address, or a redirect target, is not public (loopback, private, link-local, unsafe scheme or port) |
 | `PAGE_TIMEOUT`, `NAVIGATION_FAILED` | The page could not be loaded in time |
 | `UNSUPPORTED_CONTENT` | The URL is not an HTML page (a PDF or download, for example) |
-| `NOTHING_EXTRACTED` | The page loaded but title, company and description are all missing |
+| `JOB_LIST` | The page lists several jobs and none of them is its subject |
+| `NOTHING_EXTRACTED` | No job was found on the page, for example because it has closed |
+| `AI_KEY_MISSING` | The Gemini key was removed before the page was read |
+| `AI_KEY_REJECTED` | Google refused the key |
+| `RATE_LIMITED` | The key's Gemini limit is reached; try again later |
+| `AI_UNAVAILABLE` | Gemini did not give a usable answer; try again |
 | `TASK_TIMEOUT`, `WORKER_ERROR`, `QUEUE_UNAVAILABLE` | Processing did not finish, failed unexpectedly or could not be queued |
 
 #### `POST /api/extractions`
@@ -420,9 +425,10 @@ Errors:
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Body is not `{ url }` or the URL is malformed |
 | 400 | `URL_NOT_ALLOWED` | Loopback, private or link-local address, a port other than 80 or 443, an unsafe scheme, embedded credentials |
+| 409 | `AI_KEY_REQUIRED` | The caller has no working Gemini key. No task is created and nothing counts towards the limit. Checked after the address |
 | 422 | `SITE_RESTRICTED` | Restricted domain. This includes LinkedIn, except job pages, post pages and `lnkd.in` links when `LINKEDIN_EXTRACTION_ENABLED=true`. No task is created. `details` is `{ "manualEntry": true }`: the client should offer the manual form with the URL prefilled |
 | 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`), or has already created 20 tasks that have not yet expired, that is, in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`). Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
-| 503 | `EXTRACTION_UNAVAILABLE` | The queue is unavailable (for example Redis is down) |
+| 503 | `EXTRACTION_UNAVAILABLE` | The queue is unavailable (for example Redis is down), or the server has no `AI_KEY_ENCRYPTION_SECRET` |
 
 #### `GET /api/extractions/:id`
 
@@ -449,7 +455,7 @@ Errors: `400 VALIDATION_ERROR`; `404 NOT_FOUND` (missing, expired or not the cal
 
 ### AI key
 
-Each user can save their own Gemini API key, which turns on AI help for their extractions only (`docs/DECISIONS.md` section AA). Extraction works without one. All endpoints act on the signed-in user's own key and never accept a user id. **The key is never returned**, in full or encrypted, and never appears in an error.
+Each user can save their own Gemini API key (`docs/DECISIONS.md` sections AA and AD). Reading a link, reading a resume and finding matches need one; adding a job by hand does not. All endpoints act on the signed-in user's own key and never accept a user id. **The key is never returned**, in full or encrypted, and never appears in an error.
 
 `GET` and `POST` answer `200` with this `data`; `key` is `null` when none is saved:
 
@@ -460,7 +466,7 @@ Each user can save their own Gemini API key, which turns on AI help for their ex
 }
 ```
 
-- `available` is `false` when the server has no `AI_KEY_ENCRYPTION_SECRET`: keys cannot be saved and AI help is off.
+- `available` is `false` when the server has no `AI_KEY_ENCRYPTION_SECRET`: keys cannot be saved, and links cannot be read.
 - `status` is `ACTIVE`, or `REJECTED` when Google refused the key during an extraction. A rejected key is not used again until it is replaced.
 
 #### `GET /api/ai-key`

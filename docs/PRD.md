@@ -26,15 +26,15 @@ Username/password authentication is not part of V1.
 
 ### 3.2 Add Job Opportunity
 
-Users can submit a job URL.
+Users can submit a job URL. Reading a URL needs the user's own Gemini API key (changed on 2026-12-22, `docs/DECISIONS.md` AD). A user without one adds the job by hand.
 
 The system:
-1. Validates the submitted URL.
+1. Checks that the user has a working key and validates the submitted URL.
 2. Creates an extraction task.
 3. Queues it for background processing.
 4. Uses Playwright to inspect publicly accessible page content.
-5. Extracts available information using metadata and DOM parsing.
-6. Optionally uses Gemini to fill in missing details, only for users who have added their own Gemini API key. Reading links never requires a key.
+5. Collects the page's title, headings, text and the job data the site publishes for search engines.
+6. Uses Gemini, with the user's own key, to fill in every field the page states. A value that is not on the page is dropped.
 7. Returns the extracted information for user review.
 8. Allows the user to edit the information.
 9. Allows the user to select visibility.
@@ -42,7 +42,7 @@ The system:
 
 Missing or uncertain information must not be invented.
 
-Manual entry must remain available when extraction fails.
+Manual entry must remain available without a key and when extraction fails. When a website cannot be read, the user is told so in one sentence, with the empty form right below it and the link filled in.
 
 #### Restricted websites (V1 decision)
 

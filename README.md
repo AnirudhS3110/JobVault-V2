@@ -52,7 +52,7 @@ The numbered steps are explained under [Application architecture](#application-a
 |---|---|
 | **Sign in with Google** | No passwords are stored. Sessions use secure, HTTP-only cookies. |
 | **Add a job from a link** | Paste a URL. A background worker opens the public page, extracts the title, company, location, skills and other details, and shows them to you for review. Nothing is saved until you confirm. Missing information is left empty, never guessed. |
-| **Add a job by hand** | If extraction fails or the site is restricted, you can always type the job in yourself. |
+| **Add a job by hand** | Without a Gemini key, or when a website can't be read, you can always type the job in yourself. |
 | **Public, community or private** | Publish a job so every signed-in user can see it, share it only in communities you choose, or keep it visible only to you. |
 | **Communities** | Create a community and send its invite link. People ask to join, and the admin or a moderator approves them. Members see, search and save the jobs shared inside. The admin decides whether everyone or only moderators can share. |
 | **Explore** | Browse public jobs, newest first, and search them by keyword. |
@@ -68,7 +68,7 @@ A shared job and a person's application to it are stored separately, so one user
 | Part | Technology |
 |---|---|
 | Backend (`server/`) | Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, Passport (Google OpenID Connect), `express-session` with a MongoDB session store, Helmet |
-| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, an optional self-hosted Crawl4AI container as the fallback, Cheerio for parsing, optional Gemini (`@google/genai`) for structured extraction |
+| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, an optional self-hosted Crawl4AI container as the fallback, Cheerio for parsing, Gemini (`@google/genai`) with each user's own key to read the page |
 | Frontend (`client/`) | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, Axios |
 | Testing | Vitest and Supertest (backend); Vitest, Testing Library, MSW and axe (frontend) |
 | Infrastructure | Docker (Redis for local development, optional Crawl4AI fallback reader), Git and GitHub |
@@ -77,7 +77,7 @@ A shared job and a person's application to it are stored separately, so one user
 
 **How adding a job works.** The step numbers match the diagram above.
 
-1. **Submit.** The user pastes a link on the "Add job" page. The client sends `POST /api/extractions { url }`.
+1. **Submit.** The user, who has saved a Gemini key, pastes a link on the "Add job" page. The client sends `POST /api/extractions { url }`.
 2. **Save the task.** The API validates the URL and saves an extraction task in MongoDB with the status `QUEUED`.
 3. **Enqueue.** The API puts the task id on the BullMQ queue in Redis. The API never opens web pages itself.
 4. **Answer at once.** The API replies `202 { taskId }` straight away, so the request never waits for the page.
@@ -86,8 +86,8 @@ A shared job and a person's application to it are stored separately, so one user
 7. **Open the page.** Playwright opens the page in headless Chromium, which reaches the network only through a guarded proxy that connects to the address already validated (no SSRF).
 
    **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
-8. **Read the page.** The worker reads the JSON-LD, metadata and text. LinkedIn pages have their own small reader.
-9. **Fill the gaps (optional).** If the page leaves any field empty and the user has saved their own Gemini key, Gemini looks for it in the text, for example the experience asked for in the description. It never replaces what the page said, and a value the text does not state is dropped.
+8. **Collect the content.** The worker collects the page title, the headings, the job data the site publishes (JSON-LD) and the text. LinkedIn pages have their own small reader.
+9. **Read it with Gemini.** Gemini, with the user's own key, says whether the page shows one job and fills in every field it states. The code checks each value against the page and drops any that is not there. The site's own job data wins where it exists.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
 11. **Push.** The API reads the changed task and pushes it to the client over `GET /api/extractions/:id/events` (Server-Sent Events) until it is `COMPLETED` or `FAILED`. If the stream is unavailable, the client polls `GET /api/extractions/:id`.
 12. **Review and confirm.** The user edits the draft and chooses who can see the job. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.
@@ -141,7 +141,7 @@ Every response is `{ success, data }` or `{ success: false, error }`. All routes
 - A MongoDB database (MongoDB Atlas or a local server)
 - A Google OAuth client (for sign-in)
 - Docker, only for Redis, which only extraction uses
-- Optional: a Gemini API key for AI-assisted extraction. Each user creates their own in Google AI Studio and saves it in the app
+- A Gemini API key to read job links. Each user creates their own in Google AI Studio and saves it in the app. Without one, jobs are added by hand
 
 **1. Get the code**
 
@@ -157,7 +157,7 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `server/.env`. Every variable is described in `server/.env.example`. The required ones are `MONGODB_URI`, `SESSION_SECRET` (a long random string, at least 32 characters), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` and `CLIENT_URL`. Extraction also uses `REDIS_URL`, and, for the optional AI help, `AI_KEY_ENCRYPTION_SECRET` (encrypts the users' saved keys), `GEMINI_MODEL_PRIMARY` and `GEMINI_MODEL_FALLBACK`. There is no shared Gemini key. The `.env` file is git-ignored: never commit it, and never put a real key in `.env.example`.
+Fill in `server/.env`. Every variable is described in `server/.env.example`. The required ones are `MONGODB_URI`, `SESSION_SECRET` (a long random string, at least 32 characters), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` and `CLIENT_URL`. Extraction also needs `REDIS_URL`, `AI_KEY_ENCRYPTION_SECRET` (encrypts the users' saved keys), `GEMINI_MODEL_PRIMARY` and `GEMINI_MODEL_FALLBACK`. There is no shared Gemini key. The `.env` file is git-ignored: never commit it, and never put a real key in `.env.example`.
 
 **3. Google sign-in.** In Google Cloud, create an OAuth client of type "Web application". Allow `http://localhost:5173` as an authorized origin and `http://localhost:5000/api/auth/google/callback` as a redirect URI. It must match `GOOGLE_CALLBACK_URL` exactly.
 
