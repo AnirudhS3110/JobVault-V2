@@ -6,9 +6,13 @@ const TOKEN = 'secret-token-that-is-32-characters-long';
 const PAGE = 'https://careers.example.com/jobs/42';
 const allow = () => Promise.resolve(null);
 
+const LONG_TEXT = 'Readable page text that keeps the page from looking unfinished. '.repeat(10);
+const longHtml = (label = 'Job'): string => `<h1>${label}</h1><p>${LONG_TEXT}</p>`;
+const GOOD_HTML = longHtml();
+
 const goodResult = {
   success: true,
-  html: '<h1>Job</h1>',
+  html: GOOD_HTML,
   status_code: 200,
   redirected_url: `${PAGE}?ref=1`,
   redirected_status_code: 200,
@@ -49,7 +53,7 @@ describe('a page the container can read', () => {
   it('returns its HTML, final URL and status', async () => {
     const { fetcher } = rig(() => json({ results: [goodResult] }));
 
-    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({ html: '<h1>Job</h1>', finalUrl: `${PAGE}?ref=1`, status: 200 });
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({ html: GOOD_HTML, finalUrl: `${PAGE}?ref=1`, status: 200 });
   });
 
   it('sends the token, one URL and the tuned crawler settings', async () => {
@@ -130,7 +134,7 @@ describe('a page that needs a second look', () => {
       return calls === 1 ? structuralAnswer() : json({ results: [goodResult] });
     });
 
-    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html: '<h1>Job</h1>' });
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html: GOOD_HTML });
     expect(crawls()).toHaveLength(2);
     expect(JSON.parse(crawls()[0]?.[1]?.body as string)).toMatchObject({
       crawler_config: { delay_before_return_html: 3 },
@@ -176,6 +180,117 @@ describe('a page that needs a second look', () => {
     expect(signals).toHaveLength(2);
     expect(signals[1]).toBe(signals[0]);
     expect(signals[0]?.aborted).toBe(true);
+  });
+});
+
+describe('a short page from a script-built site', () => {
+  const shortHtml = '<h1>Loading</h1><p>Please wait.</p>';
+  const shortResult = () => ({ ...goodResult, html: shortHtml });
+
+  it('takes the second look after 8 seconds and keeps the longer second answer', async () => {
+    let calls = 0;
+    const secondHtml = longHtml('Loaded');
+    const { fetcher, crawls } = rig(() => {
+      calls += 1;
+      return calls === 1
+        ? json({ results: [shortResult()] })
+        : json({ results: [{ ...goodResult, html: secondHtml, redirected_url: `${PAGE}?ref=2` }] });
+    });
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({
+      html: secondHtml,
+      finalUrl: `${PAGE}?ref=2`,
+      status: 200,
+    });
+    expect(crawls()).toHaveLength(2);
+    expect(JSON.parse(crawls()[0]?.[1]?.body as string)).toMatchObject({
+      crawler_config: { delay_before_return_html: 3 },
+    });
+    expect(JSON.parse(crawls()[1]?.[1]?.body as string)).toMatchObject({
+      crawler_config: { delay_before_return_html: 8 },
+    });
+  });
+
+  it.each<[string, () => Response]>([
+    ['a shorter page', () => json({ results: [{ ...goodResult, html: '<p>Still loading.</p>' }] })],
+    ['a page with the same text', () => json({ results: [shortResult()] })],
+    ['a refused page', () => json({ results: [{ ...goodResult, success: false, error_message: 'Blocked by anti-bot protection: x' }] })],
+    ['a page with an error status', () => json({ results: [{ ...goodResult, html: longHtml('Error'), status_code: 403, redirected_status_code: 403 }] })],
+  ])('keeps the first answer when the second look gives %s', async (_name, second) => {
+    let calls = 0;
+    const { fetcher, crawls } = rig(() => {
+      calls += 1;
+      return calls === 1 ? json({ results: [shortResult()] }) : second();
+    });
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({
+      html: shortHtml,
+      finalUrl: `${PAGE}?ref=1`,
+      status: 200,
+    });
+    expect(crawls()).toHaveLength(2);
+  });
+
+  it('returns a page nested too deeply to measure, without a second look', async () => {
+    const deep = `${'<div>'.repeat(20_000)}x`;
+    const { fetcher, crawls } = rig(() => json({ results: [{ ...goodResult, html: deep }] }));
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html: deep, status: 200 });
+    expect(crawls()).toHaveLength(1);
+  }, 20_000);
+
+  it('keeps the first answer when the second request fails', async () => {
+    let calls = 0;
+    const { fetcher, crawls } = rig(() => {
+      calls += 1;
+      return calls === 1 ? json({ results: [shortResult()] }) : Promise.reject(new TypeError('fetch failed'));
+    });
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({
+      html: shortHtml,
+      finalUrl: `${PAGE}?ref=1`,
+      status: 200,
+    });
+    expect(crawls()).toHaveLength(2);
+  });
+
+  it('keeps the first answer when the second request times out', async () => {
+    const signals: AbortSignal[] = [];
+    const request: typeof fetch = (url, init) => {
+      if ((url as string).endsWith('/health')) {
+        return Promise.resolve(json({ version: '0.9.6' }));
+      }
+      signals.push(init?.signal as AbortSignal);
+      if (signals.length === 1) {
+        return Promise.resolve(json({ results: [shortResult()] }));
+      }
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    };
+    const { fetcher } = rig(() => json({}), { request, timeoutMs: 30 });
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html: shortHtml });
+    expect(signals).toHaveLength(2);
+    expect(signals[1]).toBe(signals[0]);
+  });
+
+  it.each([
+    ['exactly 500 characters', `<p>${'a'.repeat(500)}</p>`],
+    ['more than 500 characters', longHtml()],
+  ])('asks once when the page has %s of readable text', async (_name, html) => {
+    const { fetcher, crawls } = rig(() => json({ results: [{ ...goodResult, html }] }));
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html });
+    expect(crawls()).toHaveLength(1);
+  });
+
+  it('asks once for a 404 page with little text', async () => {
+    const result = { ...goodResult, status_code: 404, redirected_status_code: 404, html: '<h1>Not found</h1>' };
+    const { fetcher, crawls } = rig(() => json({ results: [result] }));
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ status: 404, html: '<h1>Not found</h1>' });
+    expect(crawls()).toHaveLength(1);
   });
 });
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PageFetchError, type FetchedPage, type PageFetcher } from './extraction.processor.js';
 import { resolvePublicAddresses, UnsafeAddressError, type GuardedDnsDeps } from './guarded-dns.js';
+import { htmlToText } from './page-text.js';
 
 /**
  * The first page reader (docs/DECISIONS.md Y): asks a self-hosted Crawl4AI container for the HTML
@@ -43,6 +44,10 @@ const SETTLE_SECONDS = 3;
 const SECOND_LOOK_SETTLE_SECONDS = 8;
 /** Crawl4AI's report for a page that is still an empty script shell, not a bot wall. */
 const STRUCTURAL_MARKER = 'Structural:';
+/** A 2xx page with less readable text than this may still be filling in. */
+const SHORT_TEXT_CHARS = 500;
+/** Only the start of a very large page is measured. */
+const TEXT_SAMPLE_CHARS = 2_000_000;
 
 const healthSchema = z.object({ version: z.string() });
 const crawlSchema = z.object({
@@ -236,6 +241,22 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
     return status === null || (status >= 200 && status < 300);
   }
 
+  function isLoadedPage(result: CrawlResult): boolean {
+    const status = result.redirected_status_code ?? result.status_code ?? null;
+    return result.success && status !== null && status >= 200 && status < 300;
+  }
+
+  function readableTextLength(result: CrawlResult): number {
+    try {
+      return htmlToText((result.html ?? '').slice(0, TEXT_SAMPLE_CHARS)).length;
+    } catch (error) {
+      if (error instanceof RangeError) {
+        return Infinity; // Nested too deeply to read: readJobPage says so, and waiting would not help.
+      }
+      throw error;
+    }
+  }
+
   /** Crawl4AI's empty script shell report, which is worth one more look; not a real refusal. */
   function isStructural(result: CrawlResult): boolean {
     return !result.success && isSuccessfulStatus(result) && (result.error_message ?? '').includes(STRUCTURAL_MARKER);
@@ -260,14 +281,28 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
   async function crawl(url: string): Promise<FetchedPage> {
     const signal = AbortSignal.timeout(timeoutMs);
     await assertSupportedVersion(signal);
-    let result = await ask(url, SETTLE_SECONDS, signal);
-    if (isStructural(result)) {
-      result = await ask(url, SECOND_LOOK_SETTLE_SECONDS, signal);
-      if (isStructural(result)) {
+    const first = await ask(url, SETTLE_SECONDS, signal);
+    if (isStructural(first)) {
+      const second = await ask(url, SECOND_LOOK_SETTLE_SECONDS, signal);
+      if (isStructural(second)) {
         throw new PageFetchError('ACCESS_RESTRICTED');
       }
+      return readResult(second, url);
     }
-    return readResult(result, url);
+    if (isLoadedPage(first)) {
+      const firstLength = readableTextLength(first);
+      if (firstLength < SHORT_TEXT_CHARS) {
+        try {
+          const second = await ask(url, SECOND_LOOK_SETTLE_SECONDS, signal);
+          if (isLoadedPage(second) && readableTextLength(second) > firstLength) {
+            return readResult(second, url);
+          }
+        } catch {
+          // A failed second look keeps the first answer.
+        }
+      }
+    }
+    return readResult(first, url);
   }
 
   return {
