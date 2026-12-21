@@ -27,7 +27,7 @@ The Express API handles:
 - Bookmarks and application tracking.
 - Dashboard statistics (`modules/dashboard`, built: counts derived from the caller's own Application and Job records on each request, no stored aggregates).
 - Extraction task creation and status retrieval.
-- Communities: membership, roles, invite links and join requests (`modules/communities`, `docs/DECISIONS.md` AB).
+- Communities: membership, roles, invite links, join requests and shared jobs (`modules/communities`, `docs/DECISIONS.md` AB). The Jobs service owns the one rule for who can see a job; it asks `community-access.ts` about membership.
 
 The extraction worker handles:
 - Receiving extraction jobs from BullMQ.

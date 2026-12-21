@@ -47,7 +47,7 @@ describe('confirmExtractionSchema', () => {
   });
 
   it('rejects an unknown visibility and unknown fields', () => {
-    expect(confirmExtractionSchema.safeParse({ ...valid, visibility: 'COMMUNITY' }).success).toBe(false);
+    expect(confirmExtractionSchema.safeParse({ ...valid, visibility: 'FRIENDS' }).success).toBe(false);
     expect(confirmExtractionSchema.safeParse({ ...valid, createdBy: 'x' }).success).toBe(false);
   });
 });

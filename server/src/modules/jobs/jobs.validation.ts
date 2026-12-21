@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { JOB_DELETION_REASONS, JOB_VISIBILITIES } from './job.model.js';
+import { JOB_DELETION_REASONS, JOB_VISIBILITIES, type JobVisibility } from './job.model.js';
 
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 
 const MAX_URL_LENGTH = 2048;
 const MAX_SKILLS = 30;
+const MAX_COMMUNITIES_PER_JOB = 10;
 
 /** Syntactic check only: http(s), parseable, no embedded credentials. Nothing is fetched here. */
 function isPlainHttpUrl(value: string): boolean {
@@ -62,6 +63,11 @@ export const nullableDateField = z
   .transform((value) => new Date(value))
   .nullable();
 
+const communityIdsField = z
+  .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid community id'))
+  .max(MAX_COMMUNITIES_PER_JOB)
+  .transform((ids) => [...new Set(ids.map((id) => id.toLowerCase()))]);
+
 const requiredText = z.string().trim().min(1).max(200);
 
 /** Fields a client may send. `createdBy`, `deletedAt` and timestamps are never accepted. */
@@ -79,9 +85,33 @@ const jobFields = {
   skills: skillsField,
   closingDate: nullableDateField,
   visibility: z.enum(JOB_VISIBILITIES),
+  communityIds: communityIdsField,
 };
 
-export const createJobSchema = z.strictObject({
+/**
+ * Communities go with the COMMUNITY visibility and with nothing else. On an update both are sent
+ * together, so the stored pair always agrees.
+ */
+export function checkCommunities(
+  input: { visibility?: JobVisibility; communityIds?: string[] },
+  ctx: z.RefinementCtx,
+): void {
+  const chosen = input.communityIds?.length ?? 0;
+  let message: string | undefined;
+  if (input.communityIds !== undefined && input.visibility === undefined) {
+    message = 'Send visibility together with communityIds';
+  } else if (input.visibility === 'COMMUNITY' && chosen === 0) {
+    message = 'Choose at least one community';
+  } else if (input.visibility !== 'COMMUNITY' && chosen > 0) {
+    message = 'Only a job with COMMUNITY visibility can have communities';
+  }
+  if (message) {
+    ctx.addIssue({ code: 'custom', path: ['communityIds'], message });
+  }
+}
+
+/** Without the community check, because a schema with a check cannot be narrowed with `omit`. */
+export const createJobBaseSchema = z.strictObject({
   title: jobFields.title,
   company: jobFields.company,
   sourceUrl: jobFields.sourceUrl,
@@ -96,7 +126,10 @@ export const createJobSchema = z.strictObject({
   closingDate: jobFields.closingDate.default(null),
   // Never publish by accident: omitting visibility keeps the job private.
   visibility: jobFields.visibility.default('PRIVATE'),
+  communityIds: jobFields.communityIds.default([]),
 });
+
+export const createJobSchema = createJobBaseSchema.superRefine(checkCommunities);
 
 export const updateJobSchema = z
   .strictObject({
@@ -113,8 +146,10 @@ export const updateJobSchema = z
     skills: jobFields.skills.optional(),
     closingDate: jobFields.closingDate.optional(),
     visibility: jobFields.visibility.optional(),
+    communityIds: jobFields.communityIds.optional(),
   })
-  .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
+  .refine((input) => Object.keys(input).length > 0, 'At least one field is required')
+  .superRefine(checkCommunities);
 
 export const jobIdParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid job id'),

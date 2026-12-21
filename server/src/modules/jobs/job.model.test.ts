@@ -45,8 +45,8 @@ describe('Job model', () => {
     },
   );
 
-  it('rejects a visibility other than PUBLIC or PRIVATE', async () => {
-    const data: Record<string, unknown> = { ...base, visibility: 'COMMUNITY' };
+  it('rejects an unknown visibility', async () => {
+    const data: Record<string, unknown> = { ...base, visibility: 'FRIENDS' };
 
     await expect(Job.create(data)).rejects.toThrow(/validation failed/i);
   });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JOB_VISIBILITIES } from '../jobs/job.model.js';
-import { createJobSchema } from '../jobs/jobs.validation.js';
+import { checkCommunities, createJobBaseSchema } from '../jobs/jobs.validation.js';
 
 const MAX_URL_LENGTH = 2048;
 
@@ -17,8 +17,9 @@ export const extractionIdParamsSchema = z.object({
  * the task (a client cannot change what was extracted), and `visibility` has no default, so
  * nothing is published or kept private by accident (docs/DECISIONS.md H12).
  */
-export const confirmExtractionSchema = createJobSchema
+export const confirmExtractionSchema = createJobBaseSchema
   .omit({ sourceUrl: true, visibility: true })
-  .extend({ visibility: z.enum(JOB_VISIBILITIES) });
+  .extend({ visibility: z.enum(JOB_VISIBILITIES) })
+  .superRefine(checkCommunities);
 
 export type ConfirmExtractionInput = z.infer<typeof confirmExtractionSchema>;

@@ -37,7 +37,8 @@ Fields:
 - internshipDuration: string | null
 - skills: string[]
 - closingDate: Date | null
-- visibility: PUBLIC | PRIVATE
+- visibility: PUBLIC | PRIVATE | COMMUNITY
+- communityIds: ObjectId[] -> Community (not empty exactly when visibility is COMMUNITY)
 - createdBy: ObjectId -> User
 - createdAt
 - updatedAt
@@ -139,6 +140,7 @@ One user can have at most one saved key.
 - Only the creator can edit or delete their own job.
 - PRIVATE jobs are visible only to their creator.
 - PUBLIC jobs are visible to authenticated users.
+- COMMUNITY jobs are visible to their creator and to ACTIVE members of the communities they are in.
 - A user's application status is never stored on the Job document.
 - A user can have only one Application record per Job.
 - Deleting or removing a job must not accidentally expose private data.
@@ -147,7 +149,7 @@ One user can have at most one saved key.
 
 ## 7. Future Changes
 
-Communities (V2, `docs/PRD.md` 4.1). The two collections are implemented; the Job changes are the next stage.
+Communities (V2, `docs/PRD.md` 4.1). Implemented in `server/src/modules/communities`.
 
 ### Community
 
@@ -177,13 +179,13 @@ Fields:
 
 Indexes: unique `(communityId, userId)`, `(userId, status)`, and `(communityId, status, createdAt, _id)`.
 
-The admin is `Community.adminId`, not a role here, so handing over is one atomic update. The admin always has an ACTIVE membership. A PENDING membership gives no access. Declining, leaving and removing are hard deletes. Deleting a community deletes its memberships.
+The admin is `Community.adminId`, not a role here, so handing over is one atomic update. The admin always has an ACTIVE membership. A PENDING membership gives no access. Declining, leaving and removing are hard deletes. Deleting a community deletes its memberships and takes its jobs out of it.
 
-### Job changes (not implemented yet)
+### Jobs in communities
 
-- `visibility` gains COMMUNITY.
-- `communityIds: ObjectId[]` -> Community, default `[]`; non-empty exactly when `visibility` is COMMUNITY.
-- A COMMUNITY job is visible to its creator and to ACTIVE members of any of its communities.
+- When a job leaves its last community, one update empties `communityIds` and sets `visibility` to PRIVATE.
+- Jobs saved before communities existed have no `communityIds`; it reads as empty, so no migration is needed.
+- Nothing is removed when the person who shared a job leaves the community.
 
 ## 8. Implementation status (as built; verified against the model files)
 
@@ -196,7 +198,7 @@ Sections 1 to 7 are the design. This section records what the code actually does
 ### Job (`jobs`)
 - Matches section 2 plus the added `deletionReason`. Required: `title`, `company`, `sourceUrl`, `visibility`, `createdBy`. `title`, `company` and `sourceUrl` are trimmed. Defaults: `null` for `description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`, `deletedAt` and `deletionReason`; `[]` for `skills`. The schema has no default for `visibility`; the API defaults it to `PRIVATE` on create (validation layer), and length and URL rules also live in the validation layer, not the schema.
 - `deletionReason` is `FAKE_OR_MISLEADING` or `REMOVED_BY_CREATOR`; the API sets it together with `deletedAt` and never changes it afterwards.
-- Indexes: `{ visibility, deletedAt, createdAt: -1, _id: -1 }` (Explore) and `{ createdBy, deletedAt, createdAt: -1, _id: -1 }` (My Contributions). There is no text index; keyword search is a case-insensitive substring match.
+- Indexes: `{ visibility, deletedAt, createdAt: -1, _id: -1 }` (Explore), `{ createdBy, deletedAt, createdAt: -1, _id: -1 }` (My Contributions) and `{ communityIds, deletedAt, createdAt: -1, _id: -1 }` (a community). There is no text index; keyword search is a case-insensitive substring match.
 
 ### Application (`applications`)
 - Matches section 3. Required: `userId`, `jobId`. `status` defaults to `SAVED`; `savedAt` and `statusUpdatedAt` default to the current time; `appliedAt` and `notes` default to `null`.

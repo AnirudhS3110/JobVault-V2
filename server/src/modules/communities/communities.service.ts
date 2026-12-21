@@ -2,11 +2,18 @@ import { randomBytes } from 'node:crypto';
 import { Types } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
 import { User } from '../auth/user.model.js';
+import {
+  listJobsInCommunity,
+  removeJobsFromCommunity,
+  type JobListResult,
+} from '../jobs/jobs.service.js';
+import type { ExploreQuery } from '../jobs/jobs.validation.js';
 import type {
   CreateCommunityInput,
   MemberListQuery,
   UpdateCommunityInput,
 } from './communities.validation.js';
+import { canShare, roleOf, type CommunityRole } from './community-access.js';
 import {
   CommunityMembership,
   type ICommunityMembership,
@@ -19,9 +26,6 @@ export const MAX_COMMUNITIES_PER_ADMIN = 20;
 
 type LeanCommunity = ICommunity & { _id: Types.ObjectId };
 type LeanMembership = ICommunityMembership & { _id: Types.ObjectId };
-
-/** A person's role in a community, as the API shows it. */
-export type CommunityRole = 'ADMIN' | MembershipRole;
 
 export interface CommunityView {
   id: string;
@@ -102,10 +106,6 @@ function adminMustHandOver(): AppError {
   );
 }
 
-function roleOf(community: LeanCommunity, membership: LeanMembership): CommunityRole {
-  return community.adminId.equals(membership.userId) ? 'ADMIN' : membership.role;
-}
-
 /** Outsiders and people whose request is still pending get 404, as if the community did not exist. */
 async function requireMember(userId: string, communityId: string): Promise<Access> {
   const [community, membership] = await Promise.all([
@@ -172,7 +172,7 @@ function toCommunityView(
     description: community.description,
     sharingPolicy: community.sharingPolicy,
     role,
-    canShare: moderates || community.sharingPolicy === 'EVERYONE',
+    canShare: canShare(role, community.sharingPolicy),
     memberCount: counts?.active ?? 0,
     createdAt: community.createdAt,
     ...(moderates && { pendingCount: counts?.pending ?? 0 }),
@@ -308,13 +308,16 @@ export async function updateCommunity(
 }
 
 /**
- * Deletes a community for everyone. The admin's own membership goes last: if a step fails, the
+ * Deletes a community for everyone. Its jobs are kept: they leave the community. The admin's own membership goes last: if a step fails, the
  * admin can still open the community and delete it again.
  */
 export async function deleteCommunity(userId: string, communityId: string): Promise<void> {
   await requireAdmin(userId, communityId);
+  await removeJobsFromCommunity(communityId);
   await CommunityMembership.deleteMany({ communityId, userId: { $ne: userId } });
   await Community.deleteOne({ _id: communityId });
+  // Again, for a job shared while this ran.
+  await removeJobsFromCommunity(communityId);
   await CommunityMembership.deleteMany({ communityId });
 }
 
@@ -327,6 +330,29 @@ export async function resetInviteCode(
   const inviteCode = newInviteCode();
   await Community.updateOne({ _id: communityId }, { $set: { inviteCode } });
   return { inviteCode };
+}
+
+// --- jobs ----------------------------------------------------------------------------------
+
+export async function listCommunityJobs(
+  userId: string,
+  communityId: string,
+  query: ExploreQuery,
+): Promise<JobListResult> {
+  await requireMember(userId, communityId);
+  return listJobsInCommunity(userId, communityId, query);
+}
+
+/** Takes a job out of this community only. The job itself is not deleted. */
+export async function removeCommunityJob(
+  userId: string,
+  communityId: string,
+  jobId: string,
+): Promise<void> {
+  await requireModerator(userId, communityId);
+  if ((await removeJobsFromCommunity(communityId, jobId)) === 0) {
+    throw notFound('Job');
+  }
 }
 
 // --- joining -------------------------------------------------------------------------------

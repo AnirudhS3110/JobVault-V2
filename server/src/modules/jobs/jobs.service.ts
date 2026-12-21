@@ -1,7 +1,9 @@
-import type { QueryFilter, Types } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
 import { Application, type ApplicationStatus } from '../applications/application.model.js';
 import { User } from '../auth/user.model.js';
+import { activeCommunityIds, assertCanShare } from '../communities/community-access.js';
+import { Community } from '../communities/community.model.js';
 import { Job, type IJob, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
   CreateJobInput,
@@ -19,6 +21,11 @@ type JobFilter = QueryFilter<IJob>;
 export interface JobCreator {
   name: string;
   profilePicture: string | null;
+}
+
+export interface JobCommunity {
+  id: string;
+  name: string;
 }
 
 /** The caller's own tracking record for a job. Computed per viewer; the Job never stores it. */
@@ -43,6 +50,8 @@ export interface JobView {
   skills: string[];
   closingDate: Date | null;
   visibility: JobVisibility;
+  /** Where the job is shared: all of them for its creator, for others only the ones they are in. */
+  communities: JobCommunity[];
   createdBy: JobCreator | null;
   isOwner: boolean;
   application: JobApplicationSummary | null;
@@ -53,6 +62,22 @@ export interface JobView {
 export interface JobListResult {
   jobs: JobView[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+// --- who can see a job -----------------------------------------------------------------------
+
+/**
+ * The one visibility rule: PUBLIC, created by the viewer, or shared in a community the viewer
+ * belongs to. Every read of a job by id goes through it.
+ */
+async function visibleTo(viewerId: string): Promise<JobFilter> {
+  return {
+    $or: [
+      { visibility: 'PUBLIC' },
+      { createdBy: viewerId },
+      { visibility: 'COMMUNITY', communityIds: { $in: await activeCommunityIds(viewerId) } },
+    ],
+  };
 }
 
 // --- views ---------------------------------------------------------------------------------
@@ -87,14 +112,43 @@ async function loadApplicationSummaries(
   );
 }
 
+/** The communities to name on each job, keyed by job id. No query when no job is in a community. */
+async function loadCommunities(
+  jobs: LeanJob[],
+  viewerId: string,
+): Promise<Map<string, JobCommunity[]>> {
+  const shared = jobs.filter((job) => job.visibility === 'COMMUNITY');
+  if (shared.length === 0) {
+    return new Map();
+  }
+  const [mine, communities] = await Promise.all([
+    activeCommunityIds(viewerId),
+    Community.find({ _id: { $in: shared.flatMap((job) => job.communityIds) } }, 'name').lean(),
+  ]);
+  const myIds = new Set(mine.map((id) => id.toString()));
+  const names = new Map(communities.map((item) => [item._id.toString(), item.name]));
+
+  return new Map(
+    shared.map((job) => {
+      const isCreator = job.createdBy.toString() === viewerId;
+      const visible = job.communityIds.map(String).flatMap((id) => {
+        const name = names.get(id);
+        return name !== undefined && (isCreator || myIds.has(id)) ? [{ id, name }] : [];
+      });
+      return [job._id.toString(), visible];
+    }),
+  );
+}
+
 async function toJobViews(
   jobs: LeanJob[],
   viewerId: string,
   options: { includeDescription: boolean; applications?: Map<string, JobApplicationSummary> },
 ): Promise<JobView[]> {
-  const [creators, applications] = await Promise.all([
+  const [creators, applications, communities] = await Promise.all([
     loadCreators(jobs),
     options.applications ?? loadApplicationSummaries(jobs, viewerId),
+    loadCommunities(jobs, viewerId),
   ]);
 
   return jobs.map((job) => {
@@ -114,6 +168,7 @@ async function toJobViews(
       skills: job.skills,
       closingDate: job.closingDate,
       visibility: job.visibility,
+      communities: communities.get(job._id.toString()) ?? [],
       createdBy: creators.get(creatorId) ?? null,
       isOwner: creatorId === viewerId,
       application: applications.get(job._id.toString()) ?? null,
@@ -185,20 +240,69 @@ export async function createJob(
   input: CreateJobInput,
   options: { id?: Types.ObjectId } = {},
 ): Promise<JobView> {
+  await assertCanShare(userId, input.communityIds);
   const job = await Job.create({
     ...input,
+    communityIds: input.communityIds.map((id) => new Types.ObjectId(id)),
     createdBy: userId,
     ...(options.id && { _id: options.id }),
   });
   return toDetailView(job.toObject<LeanJob>(), userId);
 }
 
-/** Explore: PUBLIC, not deleted, newest first. PRIVATE jobs can never appear here. */
+/** Explore: PUBLIC, not deleted, newest first. PRIVATE and COMMUNITY jobs can never appear here. */
 export async function listExploreJobs(userId: string, query: ExploreQuery): Promise<JobListResult> {
   const filter: JobFilter = {
     $and: [{ visibility: 'PUBLIC', deletedAt: null }, buildSearchFilter(query.q)],
   };
   return listJobs(filter, userId, query.page, query.limit);
+}
+
+/** The jobs of one community, newest first. The caller must already be known to be a member of it. */
+export async function listJobsInCommunity(
+  memberId: string,
+  communityId: string,
+  query: ExploreQuery,
+): Promise<JobListResult> {
+  const filter: JobFilter = {
+    $and: [
+      { visibility: 'COMMUNITY', communityIds: communityId, deletedAt: null },
+      buildSearchFilter(query.q),
+    ],
+  };
+  return listJobs(filter, memberId, query.page, query.limit);
+}
+
+/**
+ * Takes one job, or every job, out of a community and answers how many it was. A job that was shared
+ * nowhere else becomes PRIVATE. One update does both, so the two fields can never disagree.
+ */
+export async function removeJobsFromCommunity(
+  communityId: string,
+  jobId?: string,
+): Promise<number> {
+  const id = new Types.ObjectId(communityId);
+  const result = await Job.updateMany(
+    { communityIds: id, ...(jobId !== undefined && { _id: jobId, deletedAt: null }) },
+    [
+      {
+        $set: {
+          communityIds: {
+            $filter: { input: '$communityIds', cond: { $ne: ['$$this', id] } },
+          },
+        },
+      },
+      {
+        $set: {
+          visibility: {
+            $cond: [{ $eq: [{ $size: '$communityIds' }, 0] }, 'PRIVATE', '$visibility'],
+          },
+        },
+      },
+    ],
+    { updatePipeline: true },
+  );
+  return result.matchedCount;
 }
 
 /** My Contributions: the caller's own non-deleted jobs, any visibility. */
@@ -216,12 +320,12 @@ export async function listMyJobs(userId: string, query: MyJobsQuery): Promise<Jo
   return listJobs(filter, userId, query.page, query.limit);
 }
 
-/** A job is visible when it is PUBLIC or the viewer created it. Missing, deleted and hidden are all 404. */
+/** Missing, deleted and hidden from the viewer are all 404. */
 export async function getJob(userId: string, jobId: string): Promise<JobView> {
   const job = await Job.findOne({
     _id: jobId,
     deletedAt: null,
-    $or: [{ visibility: 'PUBLIC' }, { createdBy: userId }],
+    ...(await visibleTo(userId)),
   }).lean<LeanJob>();
 
   if (!job) {
@@ -245,10 +349,10 @@ export interface TrackedApplicationRef {
 }
 
 /**
- * Resolves, in at most two queries, what the viewer sees for each job they track. The normal
- * visibility rule applies (PUBLIC or created by the viewer): a PRIVATE job made by someone else is
- * HIDDEN_BY_POSTER and a soft-deleted job is REMOVED, and for both no job content is read or
- * returned. Holding an Application never grants access to a job.
+ * Resolves, in one batch, what the viewer sees for each job they track. The normal
+ * visibility rule applies: a job the viewer can no longer see (made PRIVATE, or shared only in
+ * communities they are not in) is HIDDEN_BY_POSTER and a soft-deleted job is REMOVED, and for both
+ * no job content is read or returned. Holding an Application never grants access to a job.
  */
 export async function resolveTrackedJobs(
   viewerId: string,
@@ -259,7 +363,7 @@ export async function resolveTrackedJobs(
   const visibleQuery = Job.find({
     _id: { $in: jobIds },
     deletedAt: null,
-    $or: [{ visibility: 'PUBLIC' }, { createdBy: viewerId }],
+    ...(await visibleTo(viewerId)),
   });
   if (!options.includeDescription) {
     visibleQuery.select('-description');
@@ -312,21 +416,25 @@ export async function resolveTrackedJobs(
   return result;
 }
 
-/**
- * Throws unless the job exists and the user created it. A non-creator gets 403 for a job they
- * can see (PUBLIC) and 404 for one they cannot, so private jobs never reveal their existence.
- */
-async function assertCreator(userId: string, jobId: string): Promise<void> {
-  const job = await Job.findOne({ _id: jobId, deletedAt: null }, 'createdBy visibility').lean<
-    Pick<LeanJob, '_id' | 'createdBy' | 'visibility'>
-  >();
+type OwnedJob = Pick<LeanJob, '_id' | 'createdBy' | 'communityIds'>;
 
-  if (!job || (job.createdBy.toString() !== userId && job.visibility !== 'PUBLIC')) {
+/**
+ * The job, if it exists and the user created it. A non-creator gets 403 for a job they can see and
+ * 404 for one they cannot, so private and community jobs never reveal their existence.
+ */
+async function requireCreator(userId: string, jobId: string): Promise<OwnedJob> {
+  const job = await Job.findOne(
+    { _id: jobId, deletedAt: null, ...(await visibleTo(userId)) },
+    'createdBy communityIds',
+  ).lean<OwnedJob>();
+
+  if (!job) {
     throw new AppError(404, 'NOT_FOUND', 'Job not found');
   }
   if (job.createdBy.toString() !== userId) {
     throw new AppError(403, 'FORBIDDEN', 'Only the creator can modify this job');
   }
+  return job;
 }
 
 export async function updateJob(
@@ -334,12 +442,26 @@ export async function updateJob(
   jobId: string,
   input: UpdateJobInput,
 ): Promise<JobView> {
-  await assertCreator(userId, jobId);
+  const job = await requireCreator(userId, jobId);
+  const { communityIds, ...fields } = input;
+
+  // Only communities being added are checked, so someone who has left one can still edit their job.
+  // Jobs from before communities existed have no list.
+  const current = new Set((job.communityIds ?? []).map(String));
+  await assertCanShare(userId, (communityIds ?? []).filter((id) => !current.has(id)));
+
+  // Validation sends the two together: any other visibility empties the list.
+  const changes = {
+    ...fields,
+    ...(fields.visibility && {
+      communityIds: (communityIds ?? []).map((id) => new Types.ObjectId(id)),
+    }),
+  };
 
   // The filter repeats the ownership check so a concurrent delete cannot be bypassed.
   const updated = await Job.findOneAndUpdate(
     { _id: jobId, createdBy: userId, deletedAt: null },
-    { $set: input },
+    { $set: changes },
     { returnDocument: 'after', runValidators: true },
   ).lean<LeanJob>();
 
@@ -355,7 +477,7 @@ export async function deleteJob(
   jobId: string,
   reason: JobDeletionReason = 'REMOVED_BY_CREATOR',
 ): Promise<void> {
-  await assertCreator(userId, jobId);
+  await requireCreator(userId, jobId);
 
   const deleted = await Job.findOneAndUpdate(
     { _id: jobId, createdBy: userId, deletedAt: null },

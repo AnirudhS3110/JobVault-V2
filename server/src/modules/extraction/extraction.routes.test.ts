@@ -492,7 +492,8 @@ describe('POST /api/extractions/:id/confirm', () => {
   it.each([
     ['without a title', { company: 'Acme', visibility: 'PRIVATE' }],
     ['without a company', { title: 'Backend Engineer', visibility: 'PRIVATE' }],
-    ['with an invalid visibility', { ...reviewed, visibility: 'COMMUNITY' }],
+    ['with an invalid visibility', { ...reviewed, visibility: 'FRIENDS' }],
+    ['for a community without naming one', { ...reviewed, visibility: 'COMMUNITY' }],
   ])('rejects a confirmation %s', async (_label, body) => {
     const id = await completedTask();
 

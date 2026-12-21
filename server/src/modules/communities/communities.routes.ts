@@ -9,8 +9,10 @@ import {
   getInviteHandler,
   leaveCommunityHandler,
   listCommunitiesHandler,
+  listCommunityJobsHandler,
   listJoinRequestsHandler,
   listMembersHandler,
+  removeCommunityJobHandler,
   removeMemberHandler,
   requestToJoinHandler,
   resetInviteCodeHandler,
@@ -35,6 +37,9 @@ communitiesRouter.patch('/:id', updateCommunityHandler);
 communitiesRouter.delete('/:id', deleteCommunityHandler);
 communitiesRouter.post('/:id/invite-code', resetInviteCodeHandler);
 communitiesRouter.post('/:id/admin', transferAdminHandler);
+
+communitiesRouter.get('/:id/jobs', listCommunityJobsHandler);
+communitiesRouter.delete('/:id/jobs/:jobId', removeCommunityJobHandler);
 
 communitiesRouter.get('/:id/requests', listJoinRequestsHandler);
 communitiesRouter.post('/:id/requests/:membershipId/approve', approveRequestHandler);

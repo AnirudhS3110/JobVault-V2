@@ -18,6 +18,7 @@ describe('createJobSchema', () => {
   it('accepts a minimal job and applies defaults (private, nulls, no skills)', () => {
     expect(createJobSchema.parse(minimal)).toEqual({
       ...minimal,
+      communityIds: [],
       description: null,
       applicationUrl: null,
       location: null,
@@ -116,7 +117,7 @@ describe('createJobSchema', () => {
   });
 
   it('rejects an unknown visibility', () => {
-    expect(createJobSchema.safeParse({ ...minimal, visibility: 'COMMUNITY' }).success).toBe(false);
+    expect(createJobSchema.safeParse({ ...minimal, visibility: 'FRIENDS' }).success).toBe(false);
   });
 
   it('accepts ISO datetimes and rejects malformed or impossible dates', () => {
@@ -228,6 +229,6 @@ describe('list query schemas', () => {
 
   it('accepts a visibility filter on my jobs and rejects an unknown one', () => {
     expect(myJobsQuerySchema.parse({ visibility: 'PRIVATE' }).visibility).toBe('PRIVATE');
-    expect(myJobsQuerySchema.safeParse({ visibility: 'COMMUNITY' }).success).toBe(false);
+    expect(myJobsQuerySchema.safeParse({ visibility: 'FRIENDS' }).success).toBe(false);
   });
 });

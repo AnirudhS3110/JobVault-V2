@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../../utils/app-error.js';
+import { exploreQuerySchema } from '../jobs/jobs.validation.js';
 import {
   approveRequest,
   createCommunity,
@@ -9,8 +10,10 @@ import {
   getInvite,
   leaveCommunity,
   listCommunities,
+  listCommunityJobs,
   listJoinRequests,
   listMembers,
+  removeCommunityJob,
   removeMember,
   requestToJoin,
   resetInviteCode,
@@ -19,6 +22,7 @@ import {
   updateCommunity,
 } from './communities.service.js';
 import {
+  communityJobParamsSchema,
   communityParamsSchema,
   createCommunitySchema,
   inviteParamsSchema,
@@ -71,6 +75,18 @@ export const resetInviteCodeHandler: RequestHandler = async (req, res) => {
   const { id } = communityParamsSchema.parse(req.params);
   const data = await resetInviteCode(currentUserId(req), id);
   res.status(200).json({ success: true, data });
+};
+
+export const listCommunityJobsHandler: RequestHandler = async (req, res) => {
+  const { id } = communityParamsSchema.parse(req.params);
+  const data = await listCommunityJobs(currentUserId(req), id, exploreQuerySchema.parse(req.query));
+  res.status(200).json({ success: true, data });
+};
+
+export const removeCommunityJobHandler: RequestHandler = async (req, res) => {
+  const { id, jobId } = communityJobParamsSchema.parse(req.params);
+  await removeCommunityJob(currentUserId(req), id, jobId);
+  res.status(200).json({ success: true, data: { removed: true } });
 };
 
 export const getInviteHandler: RequestHandler = async (req, res) => {

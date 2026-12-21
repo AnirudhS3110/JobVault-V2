@@ -139,6 +139,8 @@ const PROTECTED: readonly (readonly [Method, string])[] = [
   ['get', `/api/communities/${SOME_ID}/requests`],
   ['post', `/api/communities/${SOME_ID}/requests/${SOME_ID}/approve`],
   ['delete', `/api/communities/${SOME_ID}/requests/${SOME_ID}`],
+  ['get', `/api/communities/${SOME_ID}/jobs`],
+  ['delete', `/api/communities/${SOME_ID}/jobs/${SOME_ID}`],
   ['get', `/api/communities/${SOME_ID}/members`],
   ['delete', `/api/communities/${SOME_ID}/members/me`],
   ['patch', `/api/communities/${SOME_ID}/members/${SOME_ID}`],

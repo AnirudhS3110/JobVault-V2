@@ -95,6 +95,8 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | DELETE | `/communities/:id` | admin | Delete the community |
 | POST | `/communities/:id/invite-code` | moderator | Reset the invite link |
 | POST | `/communities/:id/admin` | admin | Hand the community over |
+| GET | `/communities/:id/jobs` | member | The community's jobs |
+| DELETE | `/communities/:id/jobs/:jobId` | moderator | Take a job out of the community |
 | GET | `/communities/:id/requests` | moderator | Requests to join |
 | POST | `/communities/:id/requests/:membershipId/approve` | moderator | Approve a request |
 | DELETE | `/communities/:id/requests/:membershipId` | moderator | Decline a request |
@@ -176,10 +178,10 @@ All job endpoints require a session (`401 UNAUTHORIZED` otherwise). The creator 
 
 **Visibility rules**
 
-- `PUBLIC` jobs are visible to every signed-in user. `PRIVATE` jobs are visible only to their creator.
+- `PUBLIC` jobs are visible to every signed-in user. `PRIVATE` jobs are visible only to their creator. `COMMUNITY` jobs are visible to their creator and to the members of the communities they are shared in; a pending request to join gives no access.
 - Soft-deleted jobs are treated as not existing, for everyone including the creator.
 - Only the creator can edit or delete a job.
-- A job the caller is not allowed to see returns `404 NOT_FOUND`, never `403`, so a private job's existence is not revealed. `403 FORBIDDEN` is returned only when the caller can see the job (it is `PUBLIC`) but did not create it, on `PATCH` and `DELETE`.
+- A job the caller is not allowed to see returns `404 NOT_FOUND`, never `403`, so a private job's existence is not revealed. `403 FORBIDDEN` is returned only when the caller can see the job (it is `PUBLIC`, or shared in one of their communities) but did not create it, on `PATCH` and `DELETE`.
 
 The job object:
 
@@ -199,6 +201,7 @@ The job object:
   "skills": ["Node.js", "MongoDB"],
   "closingDate": "2027-01-31T00:00:00.000Z",
   "visibility": "PUBLIC",
+  "communities": [],
   "createdBy": { "name": "Jane Doe", "profilePicture": "https://lh3.googleusercontent.com/..." },
   "isOwner": true,
   "application": { "id": "665f1c2e9b1e8a0012345999", "status": "SAVED" },
@@ -209,6 +212,7 @@ The job object:
 
 - Optional fields (`description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`) are `null` when absent.
 - `createdBy` holds the creator's display name and picture only (`profilePicture` may be `null`). It is `null` if the creator's account no longer exists. Email, Google id, user id and `deletedAt` are never returned.
+- `communities` is `[{ id, name }]` for a `COMMUNITY` job, otherwise `[]`. The creator sees all of them; anyone else sees only the ones they are a member of.
 - `isOwner` is `true` when the caller created the job; use it to show Edit/Delete.
 - List endpoints omit `description`; fetch `GET /api/jobs/:id` for the full job.
 - `application` is the caller's own tracking record for this job (`{ id, status }`), or `null` if they do not track it. It is computed for the caller on each request; the stored Job never holds any user's status, and nobody else's application is ever shown. Use it for a "Saved" badge.
@@ -225,7 +229,10 @@ The job object:
 | `employmentType`, `internshipDuration` | optional; at most 100 chars; free text |
 | `skills` | optional array, at most 30 items, each 1–50 chars; duplicates (case-insensitive) are dropped. Default `[]` |
 | `closingDate` | optional; `YYYY-MM-DD` or ISO 8601 datetime with offset, or `null`. Past dates are allowed |
-| `visibility` | `PUBLIC` or `PRIVATE`. **Defaults to `PRIVATE` on create** if omitted |
+| `visibility` | `PUBLIC`, `PRIVATE` or `COMMUNITY`. **Defaults to `PRIVATE` on create** if omitted |
+| `communityIds` | 1-10 community ids with `COMMUNITY`; absent or `[]` otherwise. On update, send it together with `visibility: "COMMUNITY"`; it replaces the whole list. Any other `visibility` clears it |
+
+The caller must be allowed to share (`canShare`, see Communities) in every community they add; otherwise the whole request is `403 COMMUNITY_SHARING_NOT_ALLOWED`, with the same answer for a community that does not exist. On update, communities the job is already in are not checked again, so someone who has left one can still edit their job.
 
 Optional text fields are trimmed and an empty string is stored as `null`. URL validation is syntactic only; nothing is fetched.
 
@@ -247,23 +254,23 @@ Query parameters: `page` (integer >= 1, default 1), `limit` (integer 1–50, def
 
 #### `POST /api/jobs`
 
-Creates a job. Body: the fields above. Responds `201` with `{ "success": true, "data": { "job": { ... } } }`. Errors: `400 VALIDATION_ERROR`, `401`.
+Creates a job. Body: the fields above. Responds `201` with `{ "success": true, "data": { "job": { ... } } }`. Errors: `400 VALIDATION_ERROR`, `401`, `403 COMMUNITY_SHARING_NOT_ALLOWED`.
 
 #### `GET /api/jobs` — Explore
 
-`PUBLIC`, non-deleted jobs from all users, newest first. Query: `q`, `page`, `limit`. Never returns `PRIVATE` jobs, including the caller's own (use `/mine` for those).
+`PUBLIC`, non-deleted jobs from all users, newest first. Query: `q`, `page`, `limit`. Never returns `PRIVATE` or `COMMUNITY` jobs, including the caller's own (use `/mine` for those).
 
 #### `GET /api/jobs/mine` — My Contributions
 
-The caller's own non-deleted jobs, both visibilities, newest first. Query: `q`, `page`, `limit`, and optional `visibility` (`PUBLIC` or `PRIVATE`).
+The caller's own non-deleted jobs, every visibility, newest first. Query: `q`, `page`, `limit`, and optional `visibility` (`PUBLIC`, `PRIVATE` or `COMMUNITY`).
 
 #### `GET /api/jobs/:id`
 
-Responds `200` with `{ "data": { "job": { ... } } }` including `description`. `:id` must be a 24-character hex id, else `400 VALIDATION_ERROR`. Errors: `404 NOT_FOUND` (missing, deleted, or private to someone else).
+Responds `200` with `{ "data": { "job": { ... } } }` including `description`. `:id` must be a 24-character hex id, else `400 VALIDATION_ERROR`. Errors: `404 NOT_FOUND` (missing, deleted, or not visible to the caller).
 
 #### `PATCH /api/jobs/:id`
 
-Partial update by the creator; send only the fields to change (at least one). `title`, `company`, `sourceUrl` and `visibility` cannot be set to `null`. The creator may change `visibility`. Sending `skills` replaces the whole list. Responds `200` with the updated job. Errors: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+Partial update by the creator; send only the fields to change (at least one). `title`, `company`, `sourceUrl` and `visibility` cannot be set to `null`. The creator may change `visibility`. Sending `skills` replaces the whole list. Responds `200` with the updated job. Errors: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `403 COMMUNITY_SHARING_NOT_ALLOWED`, `404 NOT_FOUND`.
 
 #### `DELETE /api/jobs/:id`
 
@@ -306,7 +313,7 @@ The application object:
 | `availability.state` | When | `job` | `availability.reason` |
 |---|---|---|---|
 | `AVAILABLE` | The job is not deleted and is `PUBLIC`, or the caller created it | the job object (no `description` in lists) | `null` |
-| `HIDDEN_BY_POSTER` | The job is `PRIVATE` and the caller did not create it (the creator withdrew it from public view) | `null` | `null` |
+| `HIDDEN_BY_POSTER` | The caller did not create the job and can no longer see it: the creator made it `PRIVATE`, or it is shared only in communities the caller is not in (they left, or it was taken out of theirs) | `null` | `null` |
 | `REMOVED` | The job was deleted by its creator | `null` | `FAKE_OR_MISLEADING` or `REMOVED_BY_CREATOR` (as given to `DELETE /api/jobs/:id`) |
 
   The application, its status, notes and dates are always kept and stay editable. A hidden job reappears (`AVAILABLE`) if its creator makes it `PUBLIC` again; a removed job never does. A frontend can show "Job posting hidden by the poster" for `HIDDEN_BY_POSTER` and a warning for `REMOVED` (for `FAKE_OR_MISLEADING`: the poster marked it as fake or misleading). Nothing about the job's content, not even its title, is returned for these two states, so a user must recognise such a card from their own notes.
@@ -496,7 +503,7 @@ An application whose job the poster has since hidden (`HIDDEN_BY_POSTER`) or rem
 
 ### Communities
 
-Groups that share jobs (`docs/PRD.md` 4.1). Every endpoint requires a session. Sharing jobs in a community is not implemented yet.
+Groups that share jobs (`docs/PRD.md` 4.1). Every endpoint requires a session. A job is put in a community with `visibility` and `communityIds` when it is created, edited or confirmed from an extraction (see Jobs).
 
 **Access.** In the index above "moderator" includes the admin. Someone who is not a member, or whose request is still pending, gets `404 NOT_FOUND`, as if the community did not exist. A member without the needed role gets `403 FORBIDDEN`. People are addressed by membership id; user ids and email addresses are never returned. Unknown body fields are `400 VALIDATION_ERROR`.
 
@@ -526,8 +533,13 @@ The community object:
 - `GET /api/communities`: `{ communities, pendingRequests: [{ community: { id, name }, requestedAt }] }`, communities by name.
 - `GET /api/communities/:id`: `{ community }`.
 - `PATCH /api/communities/:id`: at least one of `name`, `description`, `sharingPolicy`. Responds with `{ community }`.
-- `DELETE /api/communities/:id`: `{ deleted: true }`. Removes the community and all its memberships.
+- `DELETE /api/communities/:id`: `{ deleted: true }`. Removes the community and all its memberships. Its jobs are kept: they leave the community, and a job shared nowhere else becomes `PRIVATE`.
 - `POST /api/communities/:id/invite-code`: `{ inviteCode }`. The old code stops working; requests already made stay.
+
+#### Jobs
+
+- `GET /api/communities/:id/jobs`: `{ jobs, pagination }` with the same job objects, query parameters, search and order as `GET /api/jobs`.
+- `DELETE /api/communities/:id/jobs/:jobId`: `{ removed: true }`. Takes the job out of this community only and does not delete it; if it was the job's last community, the job becomes `PRIVATE`. `404` when the job is not in the community.
 
 #### Joining
 

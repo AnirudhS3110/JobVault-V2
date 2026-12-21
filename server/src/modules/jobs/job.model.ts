@@ -1,6 +1,6 @@
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
 
-export const JOB_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
+export const JOB_VISIBILITIES = ['PUBLIC', 'PRIVATE', 'COMMUNITY'] as const;
 export type JobVisibility = (typeof JOB_VISIBILITIES)[number];
 
 /** Why a creator deleted a job. Set together with `deletedAt` and never changed afterwards. */
@@ -21,6 +21,8 @@ export interface IJob {
   skills: string[];
   closingDate: Date | null;
   visibility: JobVisibility;
+  /** Where a COMMUNITY job is shared. Not empty exactly when `visibility` is COMMUNITY. */
+  communityIds: Types.ObjectId[];
   createdBy: Types.ObjectId;
   deletedAt: Date | null;
   deletionReason: JobDeletionReason | null;
@@ -45,6 +47,7 @@ const jobSchema = new Schema<IJob>(
     skills: { type: [String], default: [] },
     closingDate: { type: Date, default: null },
     visibility: { type: String, enum: JOB_VISIBILITIES, required: true },
+    communityIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Community' }], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     deletedAt: { type: Date, default: null },
     deletionReason: { type: String, enum: JOB_DELETION_REASONS, default: null },
@@ -56,5 +59,7 @@ const jobSchema = new Schema<IJob>(
 jobSchema.index({ visibility: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 // My Contributions: one creator's jobs, newest first.
 jobSchema.index({ createdBy: 1, deletedAt: 1, createdAt: -1, _id: -1 });
+// The jobs of one community, newest first.
+jobSchema.index({ communityIds: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 
 export const Job = model<IJob>('Job', jobSchema);

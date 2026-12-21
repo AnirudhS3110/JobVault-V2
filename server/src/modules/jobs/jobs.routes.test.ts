@@ -296,7 +296,7 @@ describe('GET /api/jobs/mine', () => {
     expect(all.status).toBe(200);
     expect((all.body as ListBody).data.jobs).toHaveLength(2);
     expect((privateOnly.body as ListBody).data.jobs.map((job) => job.title)).toEqual(['priv']);
-    expect((await alice.get('/api/jobs/mine').query({ visibility: 'COMMUNITY' })).status).toBe(400);
+    expect((await alice.get('/api/jobs/mine').query({ visibility: 'FRIENDS' })).status).toBe(400);
   });
 });
 

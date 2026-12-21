@@ -33,6 +33,7 @@ export const updateCommunitySchema = z
 
 export const communityParamsSchema = z.object({ id: objectId });
 export const membershipParamsSchema = z.object({ id: objectId, membershipId: objectId });
+export const communityJobParamsSchema = z.object({ id: objectId, jobId: objectId });
 
 /** 16 random bytes in base64url. */
 export const inviteParamsSchema = z.object({
