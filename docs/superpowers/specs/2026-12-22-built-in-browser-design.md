@@ -19,7 +19,7 @@ With the settings we send, nothing secret. It is open source, so this was read i
 |---|---|---|
 | 24 job and career pages | 23 opened (Himalayas refused, Cloudflare) | the same 23 |
 | 2 Foundit job pages | refused, after many test loads that evening | refused at the same time |
-| LinkedIn, 4 jobs, one load each | 2, the others HTTP 429 | 4 |
+| LinkedIn, 4 jobs, one load each | 2, the others HTTP 429 | 2 showed the job, but all 4 came with status 429, so the app refuses them |
 | LinkedIn, 5 jobs, one retry after 6 seconds | 5 | not tried |
 | Time for one page | 2 to 7 seconds | 3 to 9 seconds |
 | Downloaded for one page | 1 to 3 MB | not measured |
