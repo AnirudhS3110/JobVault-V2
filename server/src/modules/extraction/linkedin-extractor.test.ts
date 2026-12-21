@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeAccessBarrier } from './extractors.js';
+import { extractFromHtml, looksLikeAccessBarrier } from './extractors.js';
 import { extractFromLinkedIn } from './linkedin-extractor.js';
 
 // The markup of real public pages (read on 2026-12-18), cut down and with invented content.
@@ -24,7 +24,7 @@ describe('extractFromLinkedIn', () => {
   it('reads a job page: the job only, not the sign-in form around it', () => {
     const result = extractFromLinkedIn(jobPage);
 
-    expect(result?.data).toMatchObject({
+    expect(result?.jobData).toMatchObject({
       title: 'Software Intern',
       company: 'Acme',
       location: 'Chennai, Tamil Nadu, India',
@@ -32,15 +32,19 @@ describe('extractFromLinkedIn', () => {
       experience: null,
       salary: null,
     });
-    expect(result?.data.description).toMatch(/^Build internal tools\.\s+Python\s+SQL$/);
+    expect(result?.jobData?.description).toMatch(/^Build internal tools\.\s+Python\s+SQL$/);
+    expect(result?.visibleText).toBe(result?.jobData?.description);
+    expect(result?.content).toMatch(
+      /^Job data - title: Software Intern\nJob data - company: Acme\nJob data - location: Chennai, Tamil Nadu, India\nJob data - employment type: Full-time\n\nBuild internal tools\.\s+Python\s+SQL$/,
+    );
   });
 
   it('reads the text of a post, without comments, and does not invent a title or company', () => {
     const result = extractFromLinkedIn(postPage);
 
-    expect(result?.data).toMatchObject({ title: null, company: null });
-    expect(result?.data.description).toMatch(/^We're #hiring a Backend Engineer\.\s+Apply by email\.$/);
-    expect(result?.pageText).toBe(result?.data.description);
+    expect(result?.jobData).toBeNull();
+    expect(result?.visibleText).toMatch(/^We're #hiring a Backend Engineer\.\s+Apply by email\.$/);
+    expect(result?.content).toBe(result?.visibleText);
   });
 
   it('returns null for a page that shows neither, such as the sign-in page', () => {
@@ -49,6 +53,6 @@ describe('extractFromLinkedIn', () => {
   });
 
   it('is needed because readable LinkedIn pages look like a barrier to the general check', () => {
-    expect(looksLikeAccessBarrier(postPage, false)).toBe(true);
+    expect(looksLikeAccessBarrier(postPage, extractFromHtml(postPage))).toBe(true);
   });
 });

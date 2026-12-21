@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
-import { EMPTY_EXTRACTED_DATA } from './extraction.data.js';
-import { clean, htmlToText, MAX_PAGE_TEXT_CHARS, type ExtractionResult } from './extractors.js';
+import { buildContent, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
+import type { SiteJobData } from './job-data.js';
+import { clean, htmlToText } from './page-text.js';
 
 /**
  * Reads a public LinkedIn job or post page (docs/DECISIONS.md Y4). The general extractor does not
@@ -16,7 +17,7 @@ const JOB_CRITERION = '.description__job-criteria-item';
 const POST_TEXT = '[data-test-id="main-feed-activity-card__commentary"]';
 
 /** Returns null when the page shows neither a job nor a post, which means LinkedIn withheld it. */
-export function extractFromLinkedIn(html: string): ExtractionResult | null {
+export function extractFromLinkedIn(html: string): PageExtraction | null {
   const $ = cheerio.load(html);
   const text = (selector: string, maxLength: number): string | null => clean($(selector).first().text(), maxLength);
   const block = (selector: string): string | null =>
@@ -29,21 +30,22 @@ export function extractFromLinkedIn(html: string): ExtractionResult | null {
       .filter((_index, item) => /^employment type$/i.test($(item).find('h3').text().trim()))
       .first()
       .find('span');
-    return {
-      data: {
-        ...EMPTY_EXTRACTED_DATA,
-        title,
-        company: text(JOB_COMPANY, 200),
-        location: text(JOB_LOCATION, 200),
-        employmentType: clean(employment.text(), 100),
-        description,
-      },
-      pageText: description ?? '',
-      hasJobPosting: true,
+    const jobData: SiteJobData = {
+      title,
+      company: text(JOB_COMPANY, 200),
+      location: text(JOB_LOCATION, 200),
+      employmentType: clean(employment.text(), 100),
+      description,
+      experience: null,
+      salary: null,
+      internshipDuration: null,
+      skills: [],
+      closingDate: null,
     };
+    return { jobData, content: buildContent([], jobData, description ?? ''), visibleText: description ?? '' };
   }
 
   // A post has no title or company of its own: its author is often a person, not the employer.
   const post = block(POST_TEXT);
-  return post ? { data: { ...EMPTY_EXTRACTED_DATA, description: post }, pageText: post, hasJobPosting: false } : null;
+  return post ? { jobData: null, content: buildContent([], null, post), visibleText: post } : null;
 }

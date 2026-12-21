@@ -75,6 +75,6 @@ describe.skipIf(!baseUrl || !token)('a real Crawl4AI container', () => {
     const page = await fetcher.fetch(url, allow);
 
     expect(page.status).toBe(200);
-    expect(extractFromLinkedIn(page.html)?.data.description).toBeTruthy();
+    expect(extractFromLinkedIn(page.html)?.visibleText).toBeTruthy();
   });
 });
