@@ -33,3 +33,41 @@ describe('createSecretBox', () => {
     expect(() => createSecretBox(secret)).toThrow(/64 hexadecimal/);
   });
 });
+
+describe('secret box binary values', () => {
+  const box = createSecretBox(SECRET);
+  const DATA = Buffer.from('%PDF-1.7\nprivate resume bytes \x00\x01\xff\xfe\n%%EOF\n', 'latin1');
+
+  it('round-trips bytes with Buffer parts and hides the plaintext', () => {
+    const sealed = box.sealBytes(DATA, 'resume:user-1');
+
+    expect(Buffer.isBuffer(sealed.ciphertext)).toBe(true);
+    expect(Buffer.isBuffer(sealed.iv)).toBe(true);
+    expect(Buffer.isBuffer(sealed.authTag)).toBe(true);
+    expect(box.openBytes(sealed, 'resume:user-1').equals(DATA)).toBe(true);
+    expect(sealed.ciphertext.includes(Buffer.from('private resume'))).toBe(false);
+    expect(box.sealBytes(DATA, 'resume:user-1').ciphertext.equals(sealed.ciphertext)).toBe(false);
+  });
+
+  it('refuses another secret, another context and changed data', () => {
+    const sealed = box.sealBytes(DATA, 'resume:user-1');
+    const changed = Buffer.from(sealed.ciphertext);
+    changed[0] = (changed[0] ?? 0) ^ 1;
+    const changedTag = Buffer.from(sealed.authTag);
+    changedTag[0] = (changedTag[0] ?? 0) ^ 1;
+
+    expect(() => createSecretBox('b2'.repeat(32)).openBytes(sealed, 'resume:user-1')).toThrow();
+    expect(() => box.openBytes(sealed, 'resume:user-2')).toThrow();
+    expect(() => box.openBytes({ ...sealed, ciphertext: changed }, 'resume:user-1')).toThrow();
+    expect(() => box.openBytes({ ...sealed, authTag: changedTag }, 'resume:user-1')).toThrow();
+  });
+
+  it('keeps sealed strings and sealed bytes in separate contexts', () => {
+    const stringSealed = box.seal('secret', 'user-1');
+    const byteSealed = box.sealBytes(Buffer.from('secret'), 'user-1');
+
+    expect(() => box.open(stringSealed, 'user-1')).not.toThrow();
+    expect(() => box.openBytes(byteSealed, 'user-1')).not.toThrow();
+    expect(() => box.openBytes({ ...byteSealed, ciphertext: Buffer.from(stringSealed.ciphertext, 'base64') }, 'user-1')).toThrow();
+  });
+});

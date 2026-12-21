@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { loadWorkerConfig, type AiConfig, type WorkerConfig } from '../config/worker-env.js';
 import { createAiResolver } from '../modules/ai-keys/ai-key.resolver.js';
+import { createUserKeyReader } from '../modules/ai-keys/user-key.reader.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
 import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
@@ -11,8 +12,10 @@ import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
 import { createShortLinkResolver } from '../modules/extraction/linkedin-short-link.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
 import { createRobotsChecker } from '../modules/extraction/robots.service.js';
+import { Resume, ResumeRead } from '../modules/resume/resume.model.js';
 import { redactSecrets } from '../utils/redact.js';
 import { startExtractionWorker } from './extraction.runtime.js';
+import { startResumeWorker, type ResumeWorkerHandle } from './resume.runtime.js';
 
 /**
  * Entry point of the extraction worker: a separate process from the API. Start it with
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
-  await ExtractionTask.init();
+  await Promise.all([ExtractionTask.init(), Resume.init(), ResumeRead.init()]);
   log('Connected to MongoDB');
   log(describeAi(config));
   log(describeFallback(config));
@@ -103,6 +106,26 @@ async function main(): Promise<void> {
   });
   log(`Extraction worker started (concurrency ${config.concurrency}, at most ${config.jobsPerMinute} per minute)`);
 
+  let resumeHandle: ResumeWorkerHandle | undefined;
+  if (config.ai) {
+    const ai = config.ai;
+    resumeHandle = startResumeWorker({
+      redisUrl: config.redisUrl,
+      deps: {
+        encryptionSecret: ai.encryptionSecret,
+        models: ai.models,
+        readKey: createUserKeyReader({
+          encryptionSecret: ai.encryptionSecret,
+          onEvent: (event) => log(`ai key: ${event}`),
+        }),
+        createTransport: (apiKey) => createGeminiTransport(apiKey),
+        log: (event) => log(`resume ${event.readId} ${event.outcome}`),
+      },
+      log,
+    });
+    log('Resume worker started (concurrency 1)');
+  }
+
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {
     if (stopping) {
@@ -112,6 +135,7 @@ async function main(): Promise<void> {
     log(`${signal} received, shutting down...`);
     setTimeout(() => process.exit(1), 30_000).unref();
     await handle.close(); // lets running tasks finish
+    await resumeHandle?.close();
     publisher.close();
     await fetcher.close();
     await disconnectDatabase();

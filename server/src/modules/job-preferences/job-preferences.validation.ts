@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { JOB_TYPES } from './job-preferences.model.js';
 
-const MAX_ROLES = 10;
-const MAX_ROLE_LENGTH = 80;
-const MAX_SKILLS = 50;
-const MAX_SKILL_LENGTH = 50;
-const MAX_LOCATIONS = 10;
-const MAX_LOCATION_LENGTH = 80;
-const MAX_SUMMARY_LENGTH = 2000;
+export const MAX_ROLES = 10;
+export const MAX_ROLE_LENGTH = 80;
+export const MAX_SKILLS = 50;
+export const MAX_SKILL_LENGTH = 50;
+export const MAX_LOCATIONS = 10;
+export const MAX_LOCATION_LENGTH = 80;
+export const MAX_SUMMARY_LENGTH = 2000;
+export const MIN_EXPERIENCE_YEARS = 0;
+export const MAX_EXPERIENCE_YEARS = 50;
 
 function dedupeCaseInsensitive(values: string[]): string[] {
   const seen = new Set<string>();
@@ -36,8 +38,8 @@ function hasAtMostOneDecimal(value: number): boolean {
 
 const experienceYearsField = z
   .number()
-  .min(0)
-  .max(50)
+  .min(MIN_EXPERIENCE_YEARS)
+  .max(MAX_EXPERIENCE_YEARS)
   .refine(hasAtMostOneDecimal, 'Must have at most one decimal place')
   .nullable()
   .default(null);

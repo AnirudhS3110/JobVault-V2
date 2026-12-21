@@ -13,9 +13,12 @@ import { createExtractionProducer, type ExtractionProducer } from './modules/ext
 import { createExtractionStreams, type ExtractionStreams } from './modules/extraction/extraction.stream.js';
 import { JobPreferences } from './modules/job-preferences/job-preferences.model.js';
 import { Job } from './modules/jobs/job.model.js';
+import { Resume, ResumeRead } from './modules/resume/resume.model.js';
+import { createResumeProducer, type ResumeProducer } from './modules/resume/resume.queue.js';
 
 let server: Server | undefined;
 let extractionProducer: ExtractionProducer | undefined;
+let resumeProducer: ResumeProducer | undefined;
 let extractionSubscriber: ExtractionSubscriber | undefined;
 let extractionStreams: ExtractionStreams | undefined;
 
@@ -38,14 +41,17 @@ async function start(): Promise<void> {
     JobPreferences.init(),
     Community.init(),
     CommunityMembership.init(),
+    Resume.init(),
+    ResumeRead.init(),
   ]);
 
   // Without Redis the API still runs; only URL extraction answers 503.
   extractionProducer = env.REDIS_URL ? createExtractionProducer(env.REDIS_URL) : undefined;
+  resumeProducer = env.REDIS_URL ? createResumeProducer(env.REDIS_URL) : undefined;
   extractionSubscriber = env.REDIS_URL ? createExtractionSubscriber(env.REDIS_URL) : undefined;
   extractionStreams = extractionSubscriber && createExtractionStreams({ events: extractionSubscriber });
   if (!extractionProducer) {
-    console.warn('REDIS_URL is not set: URL extraction is disabled');
+    console.warn('REDIS_URL is not set: URL extraction and resume reading are disabled');
   }
 
   if (!env.AI_KEY_ENCRYPTION_SECRET) {
@@ -54,6 +60,10 @@ async function start(): Promise<void> {
 
   const app = createApp({
     aiKeys: { encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null },
+    resume: {
+      encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null,
+      queue: resumeProducer ?? null,
+    },
     extraction: {
       queue: extractionProducer ?? null,
       streams: extractionStreams ?? null,
@@ -86,6 +96,7 @@ async function shutdown(signal: string): Promise<void> {
       });
     }
     await extractionProducer?.close();
+    await resumeProducer?.close();
     await disconnectDatabase();
     process.exit(0);
   } catch (err) {

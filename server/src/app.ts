@@ -23,9 +23,11 @@ import { healthRouter } from './modules/health/health.routes.js';
 import { createExtractionRouter, type ExtractionRouterOptions } from './modules/extraction/extraction.routes.js';
 import { jobPreferencesRouter } from './modules/job-preferences/job-preferences.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
+import { createResumeRouter, type ResumeRouterOptions } from './modules/resume/resume.routes.js';
 
 export interface AppOptions {
   extraction?: ExtractionRouterOptions;
+  resume?: ResumeRouterOptions;
   /** Without an encryption secret, users cannot save their own Gemini key. */
   aiKeys?: Partial<AiKeysOptions>;
   /** Rate limits. Defaults to DEFAULT_RATE_LIMITS, except under NODE_ENV=test where limiting is off unless given. */
@@ -71,6 +73,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api/extractions', createExtractionRouter(options.extraction));
   app.use('/api/ai-key', createAiKeysRouter(options.aiKeys));
   app.use('/api/job-preferences', jobPreferencesRouter);
+  app.use('/api/resume', createResumeRouter(options.resume));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

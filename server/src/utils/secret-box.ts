@@ -11,11 +11,36 @@ export interface SealedSecret {
   authTag: string;
 }
 
+/** An encrypted binary value. Every part is a Buffer and useless without the secret. */
+export interface SealedBytes {
+  ciphertext: Buffer;
+  iv: Buffer;
+  authTag: Buffer;
+}
+
 export interface SecretBox {
   /** `context` (for example the owner's id) is not secret, but the same one is needed to open the value. */
   seal(plaintext: string, context: string): SealedSecret;
   /** Throws when the value was changed, or the secret or the context is not the one used to seal it. */
   open(sealed: SealedSecret, context: string): string;
+  sealBytes(data: Buffer, context: string): SealedBytes;
+  /** Throws when the value was changed, or the secret or the context is not the one used to seal it. */
+  openBytes(sealed: SealedBytes, context: string): Buffer;
+}
+
+function sealBuffer(key: Buffer, data: Buffer, context: string): SealedBytes {
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
+  cipher.setAAD(Buffer.from(context, 'utf8'));
+  const ciphertext = Buffer.concat([cipher.update(data), cipher.final()]);
+  return { ciphertext, iv, authTag: cipher.getAuthTag() };
+}
+
+function openBuffer(key: Buffer, sealed: SealedBytes, context: string): Buffer {
+  const decipher = createDecipheriv(ALGORITHM, key, sealed.iv, { authTagLength: TAG_BYTES });
+  decipher.setAAD(Buffer.from(context, 'utf8'));
+  decipher.setAuthTag(sealed.authTag);
+  return Buffer.concat([decipher.update(sealed.ciphertext), decipher.final()]);
 }
 
 /** Encrypts small secrets for storage with AES-256-GCM. `secretHex` is 32 bytes as 64 hex characters. */
@@ -27,21 +52,30 @@ export function createSecretBox(secretHex: string): SecretBox {
 
   return {
     seal(plaintext, context) {
-      const iv = randomBytes(IV_BYTES);
-      const cipher = createCipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
-      cipher.setAAD(Buffer.from(context, 'utf8'));
-      const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+      const sealed = sealBuffer(key, Buffer.from(plaintext, 'utf8'), context);
       return {
-        ciphertext: ciphertext.toString('base64'),
-        iv: iv.toString('base64'),
-        authTag: cipher.getAuthTag().toString('base64'),
+        ciphertext: sealed.ciphertext.toString('base64'),
+        iv: sealed.iv.toString('base64'),
+        authTag: sealed.authTag.toString('base64'),
       };
     },
     open(sealed, context) {
-      const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(sealed.iv, 'base64'), { authTagLength: TAG_BYTES });
-      decipher.setAAD(Buffer.from(context, 'utf8'));
-      decipher.setAuthTag(Buffer.from(sealed.authTag, 'base64'));
-      return Buffer.concat([decipher.update(Buffer.from(sealed.ciphertext, 'base64')), decipher.final()]).toString('utf8');
+      const opened = openBuffer(
+        key,
+        {
+          ciphertext: Buffer.from(sealed.ciphertext, 'base64'),
+          iv: Buffer.from(sealed.iv, 'base64'),
+          authTag: Buffer.from(sealed.authTag, 'base64'),
+        },
+        context,
+      );
+      return opened.toString('utf8');
+    },
+    sealBytes(data, context) {
+      return sealBuffer(key, data, context);
+    },
+    openBytes(sealed, context) {
+      return openBuffer(key, sealed, context);
     },
   };
 }
