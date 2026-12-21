@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   scorePosting,
   tallyScores,
+  tallySkillsFound,
   type DraftFields,
   type FieldName,
   type FieldResult,
@@ -178,6 +179,15 @@ describe('scorePosting', () => {
   it('gives the expected and the actual value so a wrong value can be listed', () => {
     const score = scorePosting(truth, { ...draft, title: 'Frontend Engineer' }).find((entry) => entry.field === 'title');
     expect(score).toMatchObject({ result: 'wrong', expected: 'Backend Engineer', actual: 'Frontend Engineer' });
+  });
+});
+
+describe('tallySkillsFound', () => {
+  it('adds up the stated skills found across pages and skips pages that state none', () => {
+    const partial = scorePosting(truth, { ...draft, skills: ['Node.js'] });
+    const noneStated = scorePosting({ ...truth, skills: [] }, { ...draft, skills: ['Excel'] });
+
+    expect(tallySkillsFound([scorePosting(truth, draft), partial, noneStated])).toEqual({ found: 4, total: 6 });
   });
 });
 

@@ -11,3 +11,5 @@ coverage
 
 # Saved pages of the link-reading test set (other companies' content, kept on this machine only)
 evaluation/extraction/pages/
+# Saved Gemini answers of evaluation runs
+evaluation/extraction/runs/

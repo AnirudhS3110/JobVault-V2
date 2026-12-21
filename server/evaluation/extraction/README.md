@@ -97,6 +97,71 @@ The titles that are wrong: `google` and `google-intern` ("job details"), `lever-
 
 The `final` pages alone (10 jobs): 9 titles right, 1 wrong, none refused; 3 of the 3 non-job pages became drafts.
 
+## Score with Gemini
+
+Date: 2026-12-22. Models as printed by the script: `gemini-3.5-flash-lite, gemini-3.8-flash`. Command:
+
+```
+cd server
+npx tsx --env-file=<path to a .env with the Gemini key and models> scripts/evaluate-extraction.ts --set tune --mode both --save runs/tune-3.json
+```
+
+The prompt was changed in three rounds, one rule at a time. Each round ran the `tune` set again and was kept because the total of right values went up and titles did not get worse. `--from runs/tune-3.json` scores a saved run again without calling Gemini. Saved runs are under `evaluation/extraction/runs/`, which is git-ignored. The `final` set was not run: before it, the check causes listed below affected more than two pages, so the last check was skipped as the brief requires.
+
+Totals beside the old score (the old score covers all 47 job pages; the Gemini columns cover the 37 `tune` job pages):
+
+| | Old (no AI, 47) | Gemini alone (tune, 37) | Combined (tune, 37) |
+|---|---:|---:|---:|
+| right | 117 | 201 | 197 |
+| wrong | 17 | 28 | 32 |
+| missed | 157 | 4 | 4 |
+| invented | 0 | 0 | 0 |
+| titles right | 34 of 47 | 36 of 37 | 37 of 37 |
+
+`tune`, Gemini alone (37 job pages):
+
+| Field | right | wrong | missed | invented | empty ok |
+|---|---:|---:|---:|---:|---:|
+| title | 36 | 1 | 0 | 0 | 0 |
+| company | 36 | 1 | 0 | 0 | 0 |
+| location | 30 | 7 | 0 | 0 | 0 |
+| employmentType | 29 | 1 | 0 | 0 | 7 |
+| experience | 26 | 0 | 2 | 0 | 9 |
+| salary | 15 | 1 | 1 | 0 | 20 |
+| internshipDuration | 4 | 0 | 0 | 0 | 33 |
+| skills | 20 | 17 | 0 | 0 | 0 |
+| closingDate | 5 | 0 | 1 | 0 | 31 |
+
+Skills found: 140 of 166 stated. Titles right: 36 of 37.
+
+`tune`, combined (Gemini with the site's job data, 37 job pages):
+
+| Field | right | wrong | missed | invented | empty ok |
+|---|---:|---:|---:|---:|---:|
+| title | 37 | 0 | 0 | 0 | 0 |
+| company | 36 | 1 | 0 | 0 | 0 |
+| location | 27 | 10 | 0 | 0 | 0 |
+| employmentType | 29 | 1 | 0 | 0 | 7 |
+| experience | 24 | 2 | 2 | 0 | 9 |
+| salary | 15 | 1 | 1 | 0 | 20 |
+| internshipDuration | 4 | 0 | 0 | 0 | 33 |
+| skills | 20 | 17 | 0 | 0 | 0 |
+| closingDate | 5 | 0 | 1 | 0 | 31 |
+
+Skills found: 140 of 166 stated. Titles right: 37 of 37.
+
+Failures on `tune` with the final prompt: none in either mode. All 37 job pages gave a draft. The 5 `JOB_LIST` pages were refused as `JOB_LIST`; the 4 `NO_JOB` pages were refused as `NOTHING_EXTRACTED` (2), `JOB_LIST` (`gh-closed`) and `ACCESS_RESTRICTED` (`lever-closed`). None became a draft. Earlier runs had a few transient Gemini failures (`AI_UNAVAILABLE`): `ashby-linear` and `teamtailor` in the first run, `instahyre-intern` in the second and `frigga2` in the third. They answered on later runs.
+
+Speed: the 46-page `tune` run took 191.1 seconds for all pages, average 4.2 seconds per page, slowest 10.85 seconds.
+
+What still goes wrong, in plain words:
+
+- Skills are still incomplete: 140 of 166 stated skills found, and 17 of 37 pages still wrong on `skills`. The model often lists related tools or tool names and leaves out a stated ability or method (for example `RAG` in `lever-mindtickle`, `Prospecting` in `sr-servicenow`, `Testing` or `REST` in `tt-hiire`, `User stories` in `zr-increff`).
+- In `combined`, the site's own job data wins and is wrong or incomplete on `ashby-cohere` and `ashby-linear` locations, `ashby-openai`, `recruitee-bunq`, `teamtailor` and `tt-hiire` missing "Hybrid", `workable-hf` and `wellfound-2` missing places, `instahyre` and `instahyre-intern` experience, `wd-salesforce` company ("100 Salesforce, Inc.") and `wwr` salary ("USD 100000-100000 per year").
+- The value check drops some values the page states: `teamtailor` experience ("You have [5+] years", so "5+ years" fails `isStated`), `internshala-multi` closingDate ("Apply By 20 Jan' 27", which `isDateStated` cannot read), `sr-bosch` skill "Führungserfahrung" against the page's plural "Führungserfahrungen", and `gh-stripe-embed` "Negotiation" against the page's "negotiations". The truth skills `ashby-cohere` "Program management" (page: "program and project management") and `lever-cred` "Collection agency management" (page: "manage 3-6 collection agencies") are not stated word for word, so the check drops them too.
+- Wrong values left by the prompt: `google-intern` employmentType "Intern" instead of "Internship"; `lever-cred` company "Prefr" in Gemini alone (the page body names the product, the title and job data name CRED); `workable-hf` title drops "- EMEA Remote" in Gemini alone; `sr-servicenow` location uses the Milan street address instead of "EMEA; Remote"; `wwr-nogigiddy` experience is empty; `ashby-cohere` salary is returned and then dropped by the check.
+- Two truth answers were corrected from the page's own words: `amazon` salary ("The base salary range for this position is listed below... USA, MA, Wilmington - 113,900.00 - 160,000.00 USD annually") and `wd-salesforce` salary ("The typical base salary range for this position is $117,400 - $177,600 annually. In select cities... $140,900 - $193,700 annually").
+
 ## Running it
 
 ```
@@ -105,6 +170,8 @@ npx vitest run scripts/extraction-score.test.ts
 npx tsx --env-file=<path to a .env with the Gemini key and models> scripts/evaluate-extraction.ts --set tune --mode both
 ```
 
-Options: `--set tune|final|all` (default `tune`), `--mode gemini|combined|both` (default `both`), `--only name,name`, `--pause-ms 4000`. `npm run evaluate:extraction -- <options>` does the same. The key is read from `GEMINI_API_KEY` and is never printed. The script asks Gemini once for each page and uses that answer for both modes. It stops with a message at a rate limit and prints what it has.
+Options: `--set tune|final|all` (default `tune`), `--mode gemini|combined|both` (default `both`), `--only name,name`, `--pause-ms 4000`, `--save runs/<file>.json`, `--from runs/<file>.json`. `npm run evaluate:extraction -- <options>` does the same. The key is read from `GEMINI_API_KEY` and is never printed. The script asks Gemini once for each page and uses that answer for both modes. It stops with a message at a rate limit and prints what it has.
+
+`--save <file>` writes each page's raw Gemini result, seconds, failure kind and call count after every page, and keeps pages already in that file (a page run again is replaced). A relative path is under `evaluation/extraction/`. `--from <file>` scores a saved run again without calling Gemini or needing a key. The script also prints the number of Gemini calls it made.
 
 Run `--set final` only for the last check. Do not tune the prompt on the `final` pages. A link a user reports as wrong is added to `postings.json` as a `tune` page.

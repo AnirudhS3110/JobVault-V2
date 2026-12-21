@@ -257,6 +257,28 @@ function emptyTally(): FieldTally {
   return { right: 0, wrong: 0, missed: 0, invented: 0, emptyOk: 0 };
 }
 
+export interface SkillsCoverage {
+  /** Stated skills the drafts have. */
+  found: number;
+  /** Stated skills in all. */
+  total: number;
+}
+
+/** Adds up the stated skills found across pages. Pages that state no skill add nothing. */
+export function tallySkillsFound(scoresOfPages: readonly (readonly FieldScore[])[]): SkillsCoverage {
+  let found = 0;
+  let total = 0;
+  for (const scores of scoresOfPages) {
+    for (const score of scores) {
+      if (score.field === 'skills' && score.stated) {
+        found += score.found ?? 0;
+        total += score.total ?? 0;
+      }
+    }
+  }
+  return { found, total };
+}
+
 /** Adds up the scores of many pages, field by field. */
 export function tallyScores(scoresOfPages: readonly (readonly FieldScore[])[]): Record<FieldName, FieldTally> {
   const tally = Object.fromEntries(FIELD_NAMES.map((field) => [field, emptyTally()])) as Record<FieldName, FieldTally>;

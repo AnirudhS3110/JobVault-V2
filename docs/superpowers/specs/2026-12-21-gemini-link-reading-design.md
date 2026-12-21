@@ -127,11 +127,11 @@ FIELDS
 - title: the name of the role only, as in the job's main heading. Leave out the company, the place, job numbers and words like "Apply for". Never a section name such as "Job details" or a message from the website.
 - company: the employer that is hiring, not the job board that shows the posting.
 - locations: every place, one per item, such as "Bengaluru". Include "Remote" or "Hybrid" when stated.
-- employmentType: for example "Full-time", "Part-time", "Internship" or "Contract", in the page's words.
-- experience: the shortest phrase that states the experience asked for, such as "3+ years", "0-2 years" or "Freshers". Not the age of the company.
+- employmentType: for example "Full-time", "Part-time", "Internship" or "Contract", in the page's words. Only when the page states the type for this job. Do not use "Job", a site category, or a heading about employee benefits such as "Full-Time Employees".
+- experience: the shortest phrase that states the experience asked for, such as "3+ years", "0-2 years" or "Freshers". Not the age of the company. Not a degree, course, qualification or what the candidate is studying; if the page only states one of those, leave it empty. When the page states years of experience, return that rather than a broad level word such as "Mid".
 - salary: the pay or stipend with its currency and period, such as "₹15,000 /month" or "8-12 LPA". Not funding or revenue.
 - internshipDuration: only for internships, such as "6 months".
-- skills: each tool, language or ability asked for, one short name per item, most important first, at most 30.
+- skills: each tool, language or ability the job asks for, one short name per item, most important first, at most 30. Include the tools and abilities named in the job title, responsibilities, requirements and qualifications, not only software tools. Do not list past job titles, industries or employers as skills.
 - closingDate: the last day to apply as YYYY-MM-DD, only when the day, month and year are all stated.
 - descriptionStart, descriptionEnd: the first 8 and the last 8 words of the job's own description, copied exactly. Leave out menus, similar jobs and the apply form.
 

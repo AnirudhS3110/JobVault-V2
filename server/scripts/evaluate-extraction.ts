@@ -2,7 +2,9 @@
  * Scores link reading on the saved pages of `evaluation/extraction/`.
  *
  *   npx tsx --env-file=<path to the server .env> scripts/evaluate-extraction.ts \
- *     [--set tune|final|all] [--mode gemini|combined|both] [--only name,name] [--pause-ms 4000]
+ *     [--set tune|final|all] [--mode gemini|combined|both] [--only name,name] [--pause-ms 4000] \
+ *     [--save runs/tune-0.json]
+ *   npx tsx scripts/evaluate-extraction.ts --from runs/tune-0.json [--mode gemini|combined|both] [--only name,name]
  *
  * Or `npm run evaluate:extraction -- <the same options>`. It reads GEMINI_API_KEY,
  * GEMINI_MODEL_PRIMARY and GEMINI_MODEL_FALLBACK from the environment, and never prints the key.
@@ -11,17 +13,26 @@
  *   gemini    Gemini alone: `buildDraft` without the site's own job data.
  *   combined  What the worker does: `readJobPage`, where the site's job data wins.
  *
+ * `--save <file>` writes the raw Gemini result, the seconds and any failure kind of each page to
+ * that file after every page. A relative path is under `evaluation/extraction/`, so the usual
+ * value is `runs/<name>.json`. If the file already has pages, their entries are kept (or replaced
+ * when the same page runs again), so a stopped run can go on with `--only` and the same file.
+ * `--from <file>` scores a saved run without calling Gemini or needing a key.
+ *
  * The default set is `tune`. The `final` pages are for the last check only.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ExtractionErrorCode } from '../src/modules/extraction/extraction.model.js';
 import { extractFromHtml } from '../src/modules/extraction/extractors.js';
 import type { PageExtraction } from '../src/modules/extraction/extractors.js';
 import {
   createGeminiExtractor,
+  describeGeminiEvent,
   type GeminiExtractor,
+  type GeminiFailureReason,
+  type GeminiTransport,
   type JobReadResult,
 } from '../src/modules/extraction/gemini.client.js';
 import { extractFromLinkedIn } from '../src/modules/extraction/linkedin-extractor.js';
@@ -32,6 +43,7 @@ import {
   FIELD_NAMES,
   scorePosting,
   tallyScores,
+  tallySkillsFound,
   type DraftFields,
   type FieldScore,
   type Posting,
@@ -46,6 +58,32 @@ interface Options {
   modes: Mode[];
   only: string[] | null;
   pauseMs: number;
+  save: string | null;
+  from: string | null;
+}
+
+/** One page in a saved run. The raw Gemini result is enough to score the page again. */
+interface SavedPage {
+  name: string;
+  /** The JobReadResult, or null when the page was not sent to Gemini. */
+  result: JobReadResult | null;
+  /** Seconds the page took. */
+  seconds: number;
+  /** Why Gemini failed, when it did. */
+  failureKind: GeminiFailureReason | null;
+  /** Why the worker refused the page, when it did. */
+  refusal: ExtractionErrorCode | null;
+  /** How many requests were sent to Gemini for this page. */
+  calls: number;
+}
+
+interface SavedRun {
+  format: 1;
+  savedAt: string;
+  set: string;
+  modes: Mode[];
+  models: string[];
+  pages: SavedPage[];
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -74,18 +112,19 @@ function fail(message: string): never {
 }
 
 function parseOptions(argv: readonly string[]): Options {
+  const known = ['set', 'mode', 'only', 'pause-ms', 'save', 'from'];
   const values = new Map<string, string>();
   for (let index = 0; index < argv.length; index += 2) {
     const flag = argv[index];
     const value = argv[index + 1];
     if (flag === undefined || !flag.startsWith('--') || value === undefined) {
-      fail(`Unknown or incomplete option "${flag ?? ''}". Options: --set, --mode, --only, --pause-ms.`);
+      fail(`Unknown or incomplete option "${flag ?? ''}". Options: --set, --mode, --only, --pause-ms, --save, --from.`);
     }
     values.set(flag.slice(2), value);
   }
   for (const name of values.keys()) {
-    if (!['set', 'mode', 'only', 'pause-ms'].includes(name)) {
-      fail(`Unknown option "--${name}". Options: --set, --mode, --only, --pause-ms.`);
+    if (!known.includes(name)) {
+      fail(`Unknown option "--${name}". Options: --set, --mode, --only, --pause-ms, --save, --from.`);
     }
   }
   const set = values.get('set') ?? 'tune';
@@ -101,11 +140,24 @@ function parseOptions(argv: readonly string[]): Options {
     fail('--pause-ms must be a whole number of milliseconds.');
   }
   const only = values.get('only');
+  const save = values.get('save') ?? null;
+  const from = values.get('from') ?? null;
+  if (save === '') {
+    fail('--save needs a file path.');
+  }
+  if (from === '') {
+    fail('--from needs a file path.');
+  }
+  if (save !== null && from !== null) {
+    fail('Use --save or --from, not both.');
+  }
   return {
     set,
     modes: mode === 'both' ? ['gemini', 'combined'] : [mode],
     only: only ? only.split(',').map((name) => name.trim()) : null,
     pauseMs,
+    save,
+    from,
   };
 }
 
@@ -169,22 +221,121 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function runPostings(postings: readonly Posting[], options: Options, ai: GeminiExtractor): Promise<{ runs: PageRun[]; stoppedBy: string | null }> {
+// --- saved runs -------------------------------------------------------------------------------
+
+function resolveRunPath(file: string): string {
+  return isAbsolute(file) ? file : join(EVALUATION_DIR, file);
+}
+
+function isSavedResult(value: unknown): value is JobReadResult {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return typeof (value as Record<string, unknown>).ok === 'boolean';
+}
+
+function isSavedRun(value: unknown): value is SavedRun {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const run = value as Record<string, unknown>;
+  if (!Array.isArray(run.pages) || !Array.isArray(run.models) || !run.models.every((model: unknown) => typeof model === 'string')) {
+    return false;
+  }
+  return run.pages.every((page: unknown) => {
+    if (typeof page !== 'object' || page === null) {
+      return false;
+    }
+    const entry = page as Record<string, unknown>;
+    return typeof entry.name === 'string' && typeof entry.seconds === 'number' && (entry.result === null || isSavedResult(entry.result));
+  });
+}
+
+function readSavedFile(path: string): SavedRun {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isSavedRun(parsed)) {
+    throw new Error('the file is not a saved run');
+  }
+  return parsed;
+}
+
+/** Starts a saved run, keeping the pages an earlier run wrote to the same file. */
+function startSavedRun(savePath: string, options: Options, models: readonly string[]): SavedRun {
+  mkdirSync(dirname(savePath), { recursive: true });
+  const earlier = existsSync(savePath) ? readSavedFile(savePath) : null;
+  return {
+    format: 1,
+    savedAt: new Date().toISOString(),
+    set: options.only ? 'chosen by --only' : options.set,
+    modes: options.modes,
+    models: [...models],
+    pages: earlier?.pages ?? [],
+  };
+}
+
+function writeSavedRun(path: string, saved: SavedRun): void {
+  saved.savedAt = new Date().toISOString();
+  writeFileSync(path, `${JSON.stringify(saved, null, 2)}\n`, 'utf8');
+}
+
+/** Replaces or adds one page and writes the file at once, so a stop loses nothing. */
+function recordSavedPage(path: string, saved: SavedRun, page: SavedPage): void {
+  const index = saved.pages.findIndex((entry) => entry.name === page.name);
+  if (index === -1) {
+    saved.pages.push(page);
+  } else {
+    saved.pages[index] = page;
+  }
+  writeSavedRun(path, saved);
+}
+
+function createCountingTransport(inner: GeminiTransport): { transport: GeminiTransport; count: () => number } {
+  let calls = 0;
+  const transport: GeminiTransport = {
+    generate(request) {
+      calls += 1;
+      return inner.generate(request);
+    },
+  };
+  return { transport, count: () => calls };
+}
+
+async function runPostings(
+  postings: readonly Posting[],
+  options: Options,
+  ai: GeminiExtractor,
+  countCalls: () => number,
+  save: { path: string; state: SavedRun } | null,
+): Promise<{ runs: PageRun[]; stoppedBy: string | null }> {
   const runs: PageRun[] = [];
   for (const [index, posting] of postings.entries()) {
+    const startedAt = Date.now();
+    const callsBefore = countCalls();
     const { html, page } = readPage(posting);
     const recorder = createRecordingExtractor(ai);
     const read = await readJobPage({ html, isLinkedIn: posting.linkedIn, ai: recorder });
+    const seconds = Math.round((Date.now() - startedAt) / 10) / 100;
+    const raw = recorder.answer();
     const combined: Outcome = read.ok ? { kind: 'draft', draft: read.data } : { kind: 'refused', code: read.code };
     const outcomes: PageRun['outcomes'] = {};
     if (options.modes.includes('combined')) {
       outcomes.combined = combined;
     }
     if (options.modes.includes('gemini')) {
-      outcomes.gemini = geminiOnlyOutcome(page, recorder.answer(), combined);
+      outcomes.gemini = geminiOnlyOutcome(page, raw, combined);
     }
-    const usedGemini = recorder.answer() !== null;
+    const usedGemini = raw !== null;
     runs.push({ posting, outcomes, usedGemini });
+    if (save) {
+      recordSavedPage(save.path, save.state, {
+        name: posting.name,
+        result: raw,
+        seconds,
+        failureKind: raw !== null && !raw.ok ? raw.reason : null,
+        refusal: read.ok ? null : read.code,
+        calls: countCalls() - callsBefore,
+      });
+    }
     console.log(`[${String(index + 1)}/${String(postings.length)}] ${posting.name}${usedGemini ? '' : ' (not sent to Gemini)'}`);
 
     if (!read.ok && read.code === 'RATE_LIMITED') {
@@ -198,6 +349,64 @@ async function runPostings(postings: readonly Posting[], options: Options, ai: G
     }
   }
   return { runs, stoppedBy: null };
+}
+
+/** Scores one page again from its saved Gemini result, without calling Gemini. */
+async function replaySavedPage(posting: Posting, saved: SavedPage): Promise<Partial<Record<Mode, Outcome>>> {
+  const { html, page } = readPage(posting);
+  const replay: GeminiExtractor = {
+    extract(): Promise<JobReadResult> {
+      if (saved.result === null) {
+        return Promise.reject(new Error(`${posting.name} has no saved Gemini result, but reading the page asked for one.`));
+      }
+      return Promise.resolve(saved.result);
+    },
+  };
+  const read = await readJobPage({ html, isLinkedIn: posting.linkedIn, ai: replay });
+  const combined: Outcome = read.ok ? { kind: 'draft', draft: read.data } : { kind: 'refused', code: read.code };
+  return {
+    combined,
+    gemini: geminiOnlyOutcome(page, saved.result, combined),
+  };
+}
+
+async function scoreFromFile(options: Options, file: string): Promise<void> {
+  const path = resolveRunPath(file);
+  let saved: SavedRun;
+  try {
+    saved = readSavedFile(path);
+  } catch (error) {
+    fail(`Cannot read the saved run ${path}: ${error instanceof Error ? error.message : 'unknown error'}`);
+  }
+  const all = JSON.parse(readFileSync(join(EVALUATION_DIR, 'postings.json'), 'utf8')) as Posting[];
+  const postingsByName = new Map(all.map((posting) => [posting.name, posting]));
+  const unknown = saved.pages.filter((page) => !postingsByName.has(page.name)).map((page) => page.name);
+  if (unknown.length > 0) {
+    fail(`The saved run has pages that are not in postings.json: ${unknown.join(', ')}.`);
+  }
+  let pages = saved.pages;
+  if (options.only) {
+    const known = new Set(pages.map((page) => page.name));
+    const missing = options.only.filter((name) => !known.has(name));
+    if (missing.length > 0) {
+      fail(`No such page in the saved run: ${missing.join(', ')}`);
+    }
+    pages = pages.filter((page) => options.only?.includes(page.name));
+  }
+  const models = saved.models.length > 0 ? saved.models.join(', ') : 'not recorded';
+  console.log(`Saved run: ${path}. Pages: ${String(pages.length)}. Models: ${models}. Modes: ${options.modes.join(', ')}.`);
+  const runs: PageRun[] = [];
+  for (const savedPage of pages) {
+    const posting = postingsByName.get(savedPage.name);
+    if (!posting) {
+      continue;
+    }
+    const outcomes = await replaySavedPage(posting, savedPage);
+    runs.push({ posting, outcomes, usedGemini: savedPage.result !== null });
+  }
+  for (const mode of options.modes) {
+    report(mode, runs);
+  }
 }
 
 // --- the report -------------------------------------------------------------------------------
@@ -227,6 +436,8 @@ function report(mode: Mode, runs: readonly PageRun[]): void {
       `${field.padEnd(20)}${String(counts.right).padStart(7)}${String(counts.wrong).padStart(7)}${String(counts.missed).padStart(8)}${String(counts.invented).padStart(10)}${String(counts.emptyOk).padStart(10)}`,
     );
   }
+  const skillsFound = tallySkillsFound(scored.map((entry) => entry.scores));
+  console.log(`\nSkills found: ${String(skillsFound.found)} of ${String(skillsFound.total)} stated`);
 
   console.log('\nWrong and invented values:');
   let listed = 0;
@@ -285,6 +496,10 @@ function report(mode: Mode, runs: readonly PageRun[]): void {
 
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
+  if (options.from !== null) {
+    await scoreFromFile(options, options.from);
+    return;
+  }
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
   const models = loadGeminiModels(process.env);
   if (apiKey === '' || models.length === 0) {
@@ -293,11 +508,27 @@ async function main(): Promise<void> {
   const postings = loadPostings(options);
   console.log(`Pages: ${String(postings.length)} (set ${options.only ? 'chosen by --only' : options.set}). Models: ${models.join(', ')}. Modes: ${options.modes.join(', ')}.`);
 
-  const ai = createGeminiExtractor({ transport: createGeminiTransport(apiKey), models });
-  const { runs, stoppedBy } = await runPostings(postings, options, ai);
+  let save: { path: string; state: SavedRun } | null = null;
+  if (options.save !== null) {
+    const path = resolveRunPath(options.save);
+    try {
+      save = { path, state: startSavedRun(path, options, models) };
+      writeSavedRun(path, save.state);
+    } catch (error) {
+      fail(`Cannot write the saved run ${path}: ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
+  }
+  const counting = createCountingTransport(createGeminiTransport(apiKey));
+  const ai = createGeminiExtractor({
+    transport: counting.transport,
+    models,
+    onEvent: (event) => console.log(`  Gemini: ${describeGeminiEvent(event)}`),
+  });
+  const { runs, stoppedBy } = await runPostings(postings, options, ai, counting.count, save);
   for (const mode of options.modes) {
     report(mode, runs);
   }
+  console.log(`\nGemini calls: ${String(counting.count())}`);
   if (stoppedBy) {
     console.error(`\nStopped early: ${stoppedBy} Scores above cover ${String(runs.length)} of ${String(postings.length)} pages.`);
     process.exitCode = 2;
