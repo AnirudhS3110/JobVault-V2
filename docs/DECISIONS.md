@@ -357,7 +357,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Rule:** do not weaken this to improve extraction coverage.
 
 ### J2. robots.txt is respected for every other site; failure to establish permission fails closed
-- **Amended 2026-12-18 and 2026-12-22 by section Y (User):** this still governs Playwright, which since Y8 opens a page only without Crawl4AI or as its backup. With `CRAWL4AI_ENABLED`, a page robots.txt does not allow is read by the fallback instead, which also does not use the honest user agent.
+- **Amended 2026-12-18 and 2026-12-22 by section Y (User):** this governs the polite reader, which opens pages only while `CHROME_READER_ENABLED` is off (Y9). With `CRAWL4AI_ENABLED`, a page robots.txt does not allow is read by the fallback instead, which also does not use the honest user agent.
 - **Source:** User; mechanics Assistant (approved).
 - **Detail:** before the worker opens a page it reads `robots.txt` for the page's origin, for the first URL and for every main-frame redirect hop (a disallowed iframe navigation is only aborted). Matching follows RFC 9309: `User-agent` groups with our token `JobVaultBot` (else `*`), `Allow`/`Disallow`, `*` and `$`, longest match wins, `Allow` wins a tie. Our own small parser, so the fail-closed rules stay under our control.
   - `200` and parsed: apply the rules.
@@ -1022,7 +1022,7 @@ The frontend and API are hosted on one parent domain over https (`app.example.co
 Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and with them off nothing changes.
 
 ### Y1. A self-hosted Crawl4AI container reads what Playwright cannot
-- **Order changed on 2026-12-22 by Y8:** Crawl4AI is first, Playwright the backup.
+- **Replaced on 2026-12-22 by Y9:** there is no Crawl4AI container any more.
 - **Source:** User. Chosen over pasted text, a browser extension and paid data providers (cost).
 - **Detail:** one attempt, after `ACCESS_RESTRICTED`, `NAVIGATION_FAILED`, `PAGE_TIMEOUT` or `NOTHING_EXTRACTED`. Never for `URL_BLOCKED`, `UNSUPPORTED_CONTENT` or a restricted domain. `EXTRACTION_BLOCKED_DOMAINS` wins over everything, so an operator can still block any site, LinkedIn included. If both readers fail, the task reports the second failure. A container that is down is not retried (Assistant), so a task stays inside the 5-minute limit.
 
@@ -1044,12 +1044,14 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - A post gives a description only. Its title and company come from Gemini if configured, otherwise the user fills them in; the author is not assumed to be the employer.
 
 ### Y5. SSRF: Crawl4AI's own pinning proxy instead of ours
+- **Replaced on 2026-12-22 by Y9:** there is no Crawl4AI container any more.
 - **Source:** Assistant. **This replaces the approved plan's design**, which routed the container through our guarded proxy: Crawl4AI 0.9 rejects a proxy set per request (HTTP 400).
 - **Detail:** Crawl4AI 0.9 and later pins addresses itself, with the same rule as J6. The worker therefore refuses older versions, resolves the host first (every address must be public) and checks the final URL. The container has its own Docker network and a loopback-only port.
 - **Verified:** a page in the container's browser that requested a server on the host, which the container can otherwise reach, caused no request to arrive (`crawl4ai.integration.test.ts`).
 - **Weaker than J6:** on intermediate redirects and subresources our denylist, port rule and byte cap do not apply.
 
 ### Y6. The token
+- **Replaced on 2026-12-22 by Y9:** there is no Crawl4AI container any more.
 - **Source:** Assistant. `CRAWL4AI_API_TOKEN` needs at least 32 characters and lives only in `server/.env`; a short one or the placeholder stops the worker from starting.
 
 ### Y7. `lnkd.in` short links are looked up (2026-12-21)
@@ -1058,12 +1060,24 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - The task keeps the short link as `sourceUrl`; `finalUrl` is the page that was read. Submitting both the short and the full link is therefore not recognised as the same job.
 
 ### Y8. Crawl4AI opens every page first (2026-12-22)
+- **Replaced on 2026-12-22 by Y9:** there is no Crawl4AI container any more.
 - **Source:** User ("go with Crawl4AI"), after asking how to use the self-hosted version well. Changes the order in Y1 and amends J2: with Crawl4AI on, `robots.txt` matters only when Playwright steps in.
 - **Reason, measured on 2026-12-22 from a home connection:** of 16 links Playwright got usable content from 7, Crawl4AI with the old settings from 12, with the new ones from 14. The other two were a closed job and a Cloudflare challenge. Of 12 real job pages (Naukri, Foundit, Unstop, Workday and others) the old settings read 10, the new ones 12. Naukri, Foundit, Unstop, TCS and Workday refuse the honest `JobVaultBot/1.0`.
 - **Settings:** wait 3 seconds instead of 2, close cookie notices, read frames and shadow DOM. When Crawl4AI reports a page that is still empty (`Structural:`), one more look after 8 seconds. Waiting is what mattered: pages built by scripts (Workday) were often empty after 2 seconds. A real refusal is never asked again.
 - **Playwright is the backup** only when the container could not deliver: down, too slow, wrong token. It keeps `robots.txt` and its honest name. Not for LinkedIn.
 - **Not used:** stealth, a changed user agent, `magic`, proxies, cookies, and Crawl4AI Cloud, which "runs the browsers and manages the proxies" (its README). The self-hosted server refuses proxies and scripts sent with a request anyway. So pages behind a bot challenge cannot be read, and the user is told so.
 - **Cost:** the risks in Y3 now apply to every link and not only to pages Playwright could not read: an ordinary Chrome identity, no `robots.txt`, and the weaker address checks of Y5.
+
+### Y9. Our own Chromium instead of the Crawl4AI container (2026-12-22)
+- **Source:** User ("cut down on 8 GB"). Replaces Y1, Y5, Y6 and Y8. Y2, Y3, Y4 and Y7 stay: read "the Chrome reader" where they say Crawl4AI. Design: `docs/superpowers/specs/2026-12-22-built-in-browser-design.md`.
+- **What Crawl4AI did for us was not special.** Read in its code and tested one difference at a time: it runs full Chromium with an ordinary Chrome name, lets the browser make its own requests, and waits. Our old reader was refused for its name, for the word `HeadlessChrome` that Playwright's small shell sends, and because Node fetched the page first. The network played no part: both used the same address.
+- **Measured with the finished code, home connection:** 25 of 26 job and career pages opened (Himalayas, a Cloudflare challenge, did not open with Crawl4AI either) and 5 of 5 LinkedIn jobs. In a Linux container 10 of 11, with a peak of 800 MB of memory.
+- **Size:** Docker counts 8.32 GB for the Crawl4AI image and 2.72 GB for the whole worker with Chromium and the matching model's runtime. Chromium is 424 MB of that.
+- **One reader, no second try.** Another reader at the same address did not open more. HTTP 429, which LinkedIn gives at random, means "try later" and gets one more try after a few seconds: 5 of 5 LinkedIn jobs opened with it, 3 of 5 without.
+- **Safer than Y5:** every connection goes through our guarded proxy again (J6), also redirects and what the page loads. The proxy admits `linkedin.com` for a LinkedIn task only.
+- **Not used, as before:** stealth, hiding that the browser is automated, proxies, cookies, CAPTCHA solving.
+- **Known gap:** text inside shadow DOM is not read. No tested page needed it.
+- **Never tested: a cloud host.** Sites may treat its address more strictly.
 
 ## Z. Pushed extraction progress (2026-12-21)
 

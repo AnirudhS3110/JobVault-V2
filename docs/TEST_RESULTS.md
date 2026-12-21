@@ -249,3 +249,22 @@ Design and decisions: `docs/DECISIONS.md` AD and Y8. Scores on 59 saved pages: `
 | Processor with real Crawl4AI and real Gemini, 10 live links | PASS | 7 drafts, and the right message for a closed job, a list and a Cloudflare challenge; 4 to 16 seconds each |
 
 **Not tested:** the new pages in a real browser, the API and the worker started together from this branch, LinkedIn with the new prompt, a deployed host, and sustained load. One free Gemini key starts to refuse at about 40 pages in a few minutes.
+
+---
+
+## Our own Chromium instead of the Crawl4AI container   (2026-12-22, run by Claude Code on the user's Windows 11 machine)
+
+Design and reasons: `docs/DECISIONS.md` Y9.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Server typecheck, lint, suite | PASS, with known noise | 84 files, 2017 passed, 2 expected failures. The 3 old errors from `app.test.ts` remain |
+| Real Chromium against a local server | PASS | 33 passed, 3 skipped. A redirect or a script cannot reach another local port or 169.254.169.254, and WebRTC sends no packet |
+| 24 job and career pages, 2 at a time | 23 opened | Himalayas refused (Cloudflare); 4.3 seconds in the middle |
+| 2 Foundit job pages | 2 opened | they had refused this address, and Crawl4AI too, a few hours earlier |
+| 5 LinkedIn jobs | 5 opened | 2 of them after HTTP 429 and one more try |
+| Whole chain with real Gemini, 10 live links | PASS | 8 drafts, 3 of them LinkedIn with title, company, place, experience and skills; the right message for a closed job and a Cloudflare page |
+| Compiled code in a Linux container, 11 links | 10 opened | 3.1 seconds in the middle, 800 MB of memory at most |
+| Size as Docker counts it | 2.72 GB for the whole worker | Crawl4AI alone: 8.32 GB |
+
+**Not tested:** a cloud host, the API and the worker started together from this branch, and sustained load.

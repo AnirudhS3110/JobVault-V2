@@ -46,7 +46,7 @@ Manual entry must remain available without a key and when extraction fails. When
 
 #### Restricted websites (V1 decision)
 
-**Changed on 2026-12-18 (`docs/DECISIONS.md` Y):** an optional reader (Crawl4AI), off by default, may read LinkedIn job and post pages and pages that `robots.txt` disallows. Since 2026-12-22 it opens every page when it is on. The rules below describe the default, with it off. Logins and CAPTCHAs are never bypassed either way.
+**Changed on 2026-12-18 (`docs/DECISIONS.md` Y):** an optional reader (the worker's own browser, presenting itself as ordinary Chrome), off by default, may read LinkedIn job and post pages and pages that `robots.txt` disallows. When it is on it opens every page. The rules below describe the default, with it off. Logins and CAPTCHAs are never bypassed either way.
 
 Automatic extraction respects the restrictions of the websites it visits:
 - **LinkedIn is not extracted automatically in V1.** A URL on `linkedin.com` (any subdomain) is rejected immediately with a clear "site restricted" message that explains automatic extraction is unavailable and offers manual entry. The system never opens LinkedIn pages.

@@ -109,7 +109,7 @@ Decisions: `docs/DECISIONS.md` section J. Contract: `docs/API.md` "Extraction". 
 
 **Worker lifecycle.** Start with `npm run dev:worker` (development) or `npm run start:worker` after `npm run build`. The entry reads its own configuration (`config/worker-env.ts`: `MONGODB_URI`, `REDIS_URL`, extraction and Gemini settings; never Google, session or CORS variables), connects to MongoDB, builds the indexes of `ExtractionTask`, creates the Playwright fetcher, the `robots.txt` checker and, when configured, the Gemini extractor, and starts the BullMQ worker. It logs only task ids, stages, host names and outcomes, never URLs, page text or secrets (`utils/redact.ts` masks any known secret). On SIGINT/SIGTERM it stops taking jobs, lets running tasks finish, closes the browser and MongoDB and exits 0; a 30 s timer forces exit 1. **Unverified:** that shutdown path on any OS (on Windows the smoke test killed the process abruptly), and running the worker in Docker or on Linux. A worker that crashes mid-task leaves the task `PROCESSING`; the API reports it as `FAILED TASK_TIMEOUT` when it is next read after 5 minutes.
 
-**Crawl4AI fallback (added 2026-12-18, off by default).** `crawl4ai-fetcher.ts` and `linkedin-extractor.ts`, switched by `CRAWL4AI_ENABLED` and `LINKEDIN_EXTRACTION_ENABLED`. Design: `docs/ARCHITECTURE.md` section 5; decisions and risks: `docs/DECISIONS.md` Y.
+**Crawl4AI (added 2026-12-18, removed 2026-12-22; `docs/DECISIONS.md` Y9: the worker's own Chromium does the same).** What follows is history. `crawl4ai-fetcher.ts` and `linkedin-extractor.ts`, switched by `CRAWL4AI_ENABLED` and `LINKEDIN_EXTRACTION_ENABLED`. Design: `docs/ARCHITECTURE.md` section 5; decisions and risks: `docs/DECISIONS.md` Y.
 
 **BullMQ and Redis configuration.** Queue name `extraction`; payload `{ taskId }` only; job id = task id (so double submission cannot enqueue twice). Job options (`extraction.queue.ts`): 2 attempts, exponential backoff starting at 5 s, completed jobs kept 1 h (at most 1000), failed jobs 24 h (at most 1000). Retries are for transient faults only (a crashed browser); deterministic failures end the task without throwing, and the last failed attempt ends it as `FAILED WORKER_ERROR`. A malformed payload is an `UnrecoverableError`. The worker runs `EXTRACTION_CONCURRENCY` tasks at once (default 2, 1 to 4) with a limiter of 10 job starts per minute. The API's connection fails fast (`enableOfflineQueue: false`, one retry per request); the worker's has no retry limit. Redis for development: `docker-compose.yml` runs `redis:7-alpine` as `jobvault-redis` with append-only persistence, `maxmemory-policy noeviction` (BullMQ requires it), a 256 MB cap, a named volume, a health check and the port bound to `127.0.0.1:6379`. Local URL `redis://localhost:6379`. Without `REDIS_URL` the API runs and only the extraction endpoints answer `503`. Redis is not installed natively on Windows.
 
@@ -333,7 +333,7 @@ Runtime:
 | `express-session` ^1.19.0 | Server-side sessions |
 | `connect-mongo` ^6.0.0 | MongoDB session store |
 | `bullmq` ^6.7.14, `ioredis` ^6.2.0 | Queue between the API and the worker (BullMQ needs `ioredis` installed and an already built client under ESM) |
-| `playwright` ^1.66 | Chromium for the worker (browser binary stored in the user profile via `npx playwright install chromium`) |
+| `playwright` ^1.66 | Chromium for the worker (browser binary stored in the user profile via `npx playwright install --no-shell chromium`) |
 | `cheerio` ^1.2.0 | HTML parsing for the extractors |
 | `@google/genai` ^3.9.0 | Gemini client, used only by the worker |
 
@@ -374,10 +374,8 @@ Added by the extraction milestone (all in `server/.env.example` with placeholder
 | `EXTRACTION_CONCURRENCY` | worker | no | 2 (1-4) |
 | `EXTRACTION_JOBS_PER_MINUTE` | worker | no | 10 (1-600) |
 | `EXTRACTION_NAV_TIMEOUT_MS` / `EXTRACTION_TASK_TIMEOUT_MS` | worker | no | 20000 / 60000 |
-| `CRAWL4AI_ENABLED` | worker | no | `false` |
-| `CRAWL4AI_URL` / `CRAWL4AI_TIMEOUT_MS` | worker | no | `http://127.0.0.1:11235` / 45000 (10000-60000) |
-| `CRAWL4AI_API_TOKEN` | worker, container | if `CRAWL4AI_ENABLED=true` | a secret of at least 32 characters; only in `server/.env` |
-| `LINKEDIN_EXTRACTION_ENABLED` | API, worker | no | `false`; the worker also needs `CRAWL4AI_ENABLED=true` |
+| `CHROME_READER_ENABLED` | worker | no | `false`; open pages as ordinary Chrome instead of as `JobVaultBot/1.0` |
+| `LINKEDIN_EXTRACTION_ENABLED` | API, worker | no | `false`; the worker also needs `CHROME_READER_ENABLED=true` |
 
 `npm run dev` and `npm run dev:worker` do not watch `.env`: restart both after changing it.
 
