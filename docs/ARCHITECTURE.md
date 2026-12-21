@@ -240,6 +240,7 @@ Use:
 - For extraction the worker may access MongoDB for **ExtractionTask lifecycle data only** (status, stage, final URL, extracted data, error code and message). It never writes `userId`, `jobId` or `expiresAt`.
 - For resumes it may read `Resume` and write only its `status`, `draft` and `errorCode` (`docs/MATCHING_PLAN.md` stage 3).
 - For matching it may read `MatchRun`, write its progress fields, and write and delete `JobMatch`. It gets the jobs' text from the run, never from Jobs.
+- For ranking by meaning it may read `SearchVector` and write its `vector` and the removal of its `text` (stage 4b).
 - The worker **never creates, reads or modifies Job or Application records.** A Job is created only by the existing Jobs service when the authenticated user confirms an extraction result and supplies the visibility explicitly.
 - `expiresAt` is enforced by the application on every read and on confirmation. MongoDB's TTL index only cleans up and runs asynchronously.
 

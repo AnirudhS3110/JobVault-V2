@@ -23,6 +23,7 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
 | 3 | Resume upload, reading in the worker, review of the draft | Done |
 | 4 | Matching: shortlist, worker queue, scoring | In progress |
+| 4b | Ranking every job by meaning and keywords; experience limit | In progress |
 | 5 | "For you" page | In progress |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
@@ -88,6 +89,50 @@ Contract: `docs/API.md` "Matches"; collections: `docs/DATABASE.md` "MatchRun" an
 - A job missing from the answer stays unscored; an unknown job in it is ignored. A failed batch does not stop the next one, but a refused key or a used-up limit does.
 - Each batch is saved as it finishes, so a retry goes on where it stopped. Nothing is written for a run that is no longer active.
 - When a run ends, its copy of the preferences and jobs is removed. After a complete run, the person's matches for older preferences are deleted.
+
+## Stage 4b: ranking every job
+
+Stage 4 as first built only considers jobs that share a word with the preferences, and only the 500 newest. A good job in other words ("Server-side engineer", "K8s") is missed. Stage 4b replaces its candidate selection; batches, scoring and storage stay.
+
+```
+every open job the person may see and does not track
+   -> two rankings: keywords (stage 4 points) and meaning (embeddings)
+   -> fused into one order; clearly too senior jobs go to the end
+   -> Gemini checks the best 20 without a current match, five at a time
+   -> our code computes the %, limited by missing experience
+```
+
+**Embeddings** (`server/src/modules/embeddings/`)
+
+- A small open model runs inside the worker process: `Xenova/bge-small-en-v1.5`, 8-bit, 384 numbers per text, through `@huggingface/transformers`. No key, no cost per use, and no text leaves the server. Measured on the development laptop: about 1 s to load, 0.2 to 0.8 s per job, about 140 MB of memory, 34 MB on disk; comparing one person with 20,000 jobs takes about 20 ms.
+- Model files are read from `EMBEDDING_MODEL_DIR` (default `./.models`, ignored by git), at a pinned revision. `npm run model:download` fetches them; a production image runs it at build time. The worker downloads them itself only outside production.
+- Each job is embedded once, when it is created or its text changes, and each set of preferences when saved. The API stores the text to embed in a `SearchVector` and queues its id; the worker embeds it, stores the vector and removes the text. So the worker still never reads Jobs (J3).
+- A missing vector repairs itself: the API queues the ones that are missing when it starts and when a run starts. A job without a vector is ranked by keywords alone meanwhile. If the model cannot be loaded, the worker's other work goes on.
+- Text of a job: title, skills, employment type, location, then the start of the description; of preferences: roles, skills, locations, job types, then the summary; both cut to 2000 characters. The hash covers the model id, so changing the model re-embeds everything.
+
+**Ranking** (`matching.ranking.ts`, a pure function)
+
+- Candidates are read with a cursor, one at a time, without a limit on their number.
+- Reciprocal rank fusion: `1 / (60 + keyword rank) + 1 / (60 + meaning rank)`. A job without a role or skill point has no keyword rank.
+- A job is considered at all if it has a role or skill point, or its similarity reaches a floor. The floor is one constant per model, set from the evaluation below.
+- Experience: when the job's experience text clearly states a minimum more than 2 years above the person's years, the job goes behind all others. It is not dropped, because such text is easy to misread.
+- When the preferences have no vector yet, the start of a run waits up to 5 seconds for it, then ranks by keywords alone.
+
+**Experience limit** (in `matching.score.ts`)
+
+- Gemini also marks which requirement is about years of experience and gives its stated minimum. Our code, not Gemini, decides that requirement: met when the person has the years, partly met when at most 1 year short, missing otherwise.
+- As a must-have it limits the score: missing, at most 59; partly met, at most 79. When the person has not entered their years, Gemini's reading is kept and nothing is limited.
+- The match says when its score was limited, so the page can explain it.
+
+**Evaluation** (`server/evaluation/matching/`)
+
+- A made-up set of job postings and profiles with a relevance grade for every pair, written without looking at the ranking code. It contains synonyms, skills named only in the description, look-alikes that do not fit, and too senior jobs.
+- `npm run evaluate:matching` reports, for keywords alone, meaning alone and both together, how many of the best jobs are in the first 20. **Target: at least 95% for both together.** It also compares models.
+- Stage 6 repeats this with real jobs and profiles.
+
+**Growth.** Vectors are compared in the API's memory. That is exact and fast to some tens of thousands of jobs. Beyond that, the vector lookup moves to MongoDB Atlas Vector Search behind the same function.
+
+**Deployment.** The model runs where the worker runs. The worker already needs a host that can run Chromium for link reading, so a long-running container or server, not a serverless platform; Vercel only serves the frontend. The base image must be Debian or Ubuntu based, as for Playwright.
 
 ## Stage 5: "For you"
 

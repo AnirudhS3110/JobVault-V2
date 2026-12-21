@@ -371,6 +371,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Amended 2026-12-21 by section AA (User):** the worker may also read `AiKey` and set its `status`.
 - **Amended 2026-12-21 by AC4:** the worker may also read `Resume` and write its `status`, `draft` and `errorCode`.
 - **Amended 2026-12-21 by AC5:** the worker may also read `MatchRun`, write its progress, and write and delete `JobMatch`. It still never reads Jobs.
+- **Amended 2026-12-21 by AC10:** the worker may also read `SearchVector`, write its `vector` and remove its `text`.
 - **Source:** Docs (`docs/ARCHITECTURE.md` §2, §8); stated explicitly by the User.
 - **Detail:** the API and the worker communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker may access MongoDB for `ExtractionTask` lifecycle data only (`status`, `stage`, `finalUrl`, `extractedData`, `errorCode`, `errorMessage`; it never writes `userId`, `jobId` or `expiresAt`). **The worker must never create, read or modify Job or Application records.** A Job is created exclusively by the existing Jobs service (`createJob`), called from the confirm endpoint. Planned enforcement: an ESLint `no-restricted-imports` rule for the worker and processor files, a test that processing a task leaves `jobs` empty, and import review.
 
@@ -1191,3 +1192,20 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 ### AC9. Known limits of the score
 - **Source:** Assistant. The model judges what counts as a requirement, so two runs can differ a little.
 - A posting could contain text written to influence the model. The prompt tells it to ignore that, which reduces the risk but does not remove it. The effect is limited to a wrong score shown to one person.
+
+### AC10. Every job is ranked, by keywords and by meaning
+- **Source:** User asked that no good job be missed and for a production-level design; keywords plus embeddings proposed by the Assistant and approved.
+- **Reason:** keywords are exact for skill names but miss other wordings; embeddings catch those but are vague about exact skills. Fusing both and letting an LLM check only the top is the common design for matching people and jobs.
+- The 20 per run is only the number of jobs Gemini checks in detail, to protect the user's quota (AC8).
+
+### AC11. No knowledge graph
+- **Source:** Assistant, on the User's question; approved.
+- **Reason:** someone has to build and maintain the links between skills. Published systems do use one next to keywords and embeddings, so it stays an option: add it only if the evaluation shows a gap the other two cannot close.
+
+### AC12. The embedding model runs in our worker, not behind an API
+- **Source:** Assistant (approved plan).
+- **Reason:** there is no shared key (AA1) and jobs belong to no single user's quota. It also keeps job and preference text on our own server.
+- **Cost:** about 140 MB of worker memory. Embedding blocks the worker's event loop for up to about 0.8 s per job, once per job; if that ever disturbs link reading, the embedding consumer can run as its own process without other changes.
+
+### AC13. Missing experience limits the score
+- **Source:** Assistant, approved by the User. Without it, a job asking for 3 years and seven skills the person has would score 88% for someone with no experience, although the point of the feature is to find jobs likely to answer.

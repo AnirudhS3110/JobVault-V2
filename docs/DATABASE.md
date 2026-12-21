@@ -207,6 +207,22 @@ Fields:
 
 Index: unique `(userId, jobId)`. Written only by the worker, which also deletes matches for older preferences after a complete run; the API deletes them with the job preferences. It never makes a job visible: the API checks visibility on every read.
 
+### SearchVector
+
+The meaning of a job or of a set of job preferences as numbers, for ranking (`docs/MATCHING_PLAN.md` stage 4b).
+
+Fields:
+- _id
+- kind: JOB | PREFERENCES
+- ownerId: ObjectId (a Job or a User)
+- contentHash: string (over the model id and the text)
+- text: string | null (what to embed; removed once embedded)
+- vector: binary | null (384 32-bit floats; null until embedded)
+- createdAt
+- updatedAt
+
+Index: unique `(kind, ownerId)`. The API creates, replaces and deletes these records, with the job or the preferences; the worker writes only `vector` and the removal of `text`, matching on `contentHash`. A vector never makes a job visible and is never returned by the API.
+
 ## 5. Relationships
 
 User -> Job:
