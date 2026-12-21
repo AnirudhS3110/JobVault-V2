@@ -1095,13 +1095,13 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 
 ### AA4. Checked when saved, marked when refused
 - **Source:** Assistant (approved plan).
-- **Detail:** saving asks Google to list one model, which needs a valid key and generates nothing. A `401`, `403` or invalid-key answer during an extraction marks the key `REJECTED`, unless it was replaced meanwhile, and the user is asked for a new one. A key that is missing, refused or unreadable never fails an extraction.
+- **Detail:** saving asks Google to list one model, which needs a valid key and generates nothing. A `401`, `403` or invalid-key answer during an extraction marks the key `REJECTED`, unless it was replaced meanwhile, and the user is asked for a new one. A key that is missing, refused or unreadable never failed an extraction (until 2026-12-22: now it does, see AD1 and AD3).
 - **One extractor per task:** an extractor remembers refusals and cooldowns, so sharing one would let one user's key affect others. The cost is that a model cooldown is no longer remembered between tasks.
 
 ### AA5. Offering it
 - **Amended on 2026-12-22 by AD1:** the card takes the place of the link box until a key is saved. There is no offer to read a link again with AI.
 - **Source:** Assistant (approved plan).
-- **Detail:** on Add job, in Profile, and on a draft whose title or company is missing. After saving a key there, the link can be read again as a new task, which counts towards the daily limit.
+- **Detail (until AD1):** on Add job, in Profile, and on a draft whose title or company was missing. After saving a key there, the link could be read again as a new task, which counted towards the daily limit.
 
 ### AA6. AI is asked whenever a field is empty (2026-12-21)
 - **Replaced on 2026-12-22 by AD2 (User):** Gemini reads every page. The check that a value is on the page stays as described here.
@@ -1112,7 +1112,7 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - **NFKC is for comparison only (User)** and limited to styled characters that stand for exactly one plain one (𝐅 for F). Full NFKC would turn "₹50¹" into "₹501" and confirm a value the text does not state.
 - **Known limits:** the check proves that the words are in the text, not that they mean what the field says; the user's review covers that. A correct value can be dropped when the text words it differently.
 - **Costs:** usually one Gemini call per link on the user's own key, more when a model fails or a second reader is tried; a few more seconds per link; and the text of nearly every posting goes to Google, which the key settings now say. Links are limited to 20 per user in a rolling 24 hours by default (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`, 1 to 200). The limit is not atomic (J10), so treat it as a default, not a guarantee.
-- The offer to add a key still appears on a draft only when the title or company is missing.
+- The offer to add a key appeared on a draft only when the title or company was missing (removed by AD1).
 
 ## AB. Communities (V2, 2026-12-21)
 
