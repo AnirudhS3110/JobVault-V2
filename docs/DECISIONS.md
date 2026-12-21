@@ -1123,3 +1123,7 @@ Extends A5, which reserved this for V2. Requirements: `docs/PRD.md` 4.1.
 
 ### AB7. Outsiders get 404, members without the role get 403
 - **Source:** Assistant (approved plan), the same rule as for jobs. A pending request counts as an outsider.
+
+### AB8. An invite link survives sign-in
+- **Source:** Assistant (approved plan). A narrow exception to N3 (no "return to the page you wanted").
+- **Detail:** sign-in always ends at the home page (D7), so a signed-out visitor would lose the invite. The client keeps the code in `sessionStorage` (this tab only), opens the invite once from the home page after sign-in, and forgets it. Only a well-formed invite code is stored or read back, so it cannot be used to send anyone to another address.

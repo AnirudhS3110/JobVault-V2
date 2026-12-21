@@ -61,6 +61,10 @@ export const routes: RouteObject[] = [
               { path: 'jobs/:id', handle: { title: 'Job' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/jobs/job-detail-page'), 'JobDetailPage') },
               { path: 'tracker', handle: { title: 'Tracker', wide: true } satisfies RouteHandle, lazy: loadPage(() => import('@/features/applications/tracker-page'), 'TrackerPage') },
               { path: 'contributions', handle: { title: 'My contributions' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/contributions/contributions-page'), 'ContributionsPage') },
+              { path: 'communities', handle: { title: 'Communities' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/communities-page'), 'CommunitiesPage') },
+              { path: 'communities/:id', handle: { title: 'Community' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/community-page'), 'CommunityPage') },
+              // Where an invite link leads. A visitor signs in first and is brought back (features/auth/route-guards.tsx).
+              { path: 'invite/:code', handle: { title: 'Invitation' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/invite-page'), 'InvitePage') },
               // Reached from the user menu, so it has no navigation item.
               { path: 'profile', handle: { title: 'Profile' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/profile/profile-page'), 'ProfilePage') },
               { path: 'contributions/:id/edit', handle: { title: 'Edit job' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/contributions/edit-job-page'), 'EditJobPage') },

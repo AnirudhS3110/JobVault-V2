@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('the route table', () => {
-  it('has the nine pages, each loaded on demand and none imported up front', () => {
+  it('has every page, each loaded on demand and none imported up front', () => {
     expect(pageRoutes.map((route) => route.path ?? 'index')).toEqual([
       'login',
       'index',
@@ -38,6 +38,9 @@ describe('the route table', () => {
       'jobs/:id',
       'tracker',
       'contributions',
+      'communities',
+      'communities/:id',
+      'invite/:code',
       'profile',
       'contributions/:id/edit',
       // The development gallery exists only when the tests run in development mode, which they do.

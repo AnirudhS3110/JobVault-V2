@@ -22,6 +22,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     skills: ['Node.js', 'MongoDB'],
     closingDate: '2099-01-31T00:00:00.000Z',
     visibility: 'PUBLIC',
+    communities: [],
     createdBy: { name: 'Jane Doe', profilePicture: null },
     isOwner: false,
     application: null,

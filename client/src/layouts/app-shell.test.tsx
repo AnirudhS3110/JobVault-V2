@@ -41,7 +41,7 @@ describe('desktop shell', () => {
     await dashboardHeading()
 
     const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/explore', '/tracker', '/contributions', '/jobs/new'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/explore', '/communities', '/tracker', '/contributions', '/jobs/new'])
   })
 
   it('has one main landmark, the skip link, and the user in the menu button', async () => {

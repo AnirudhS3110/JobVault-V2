@@ -32,6 +32,8 @@ export const jobSchema = z.object({
   skills: z.array(z.string()),
   closingDate: optionalText,
   visibility: z.enum(VISIBILITIES),
+  /** Where a COMMUNITY job is shared, as far as the caller may know; empty for any other job. */
+  communities: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
   createdBy: z.object({ name: z.string(), profilePicture: z.string().nullish() }).nullable(),
   isOwner: z.boolean(),
   application: jobApplicationSchema.nullable(),

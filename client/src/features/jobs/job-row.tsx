@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CreatorBadge } from '@/components/shared/creator-badge'
 import type { Job } from '@/features/jobs/job-schemas'
@@ -12,7 +13,7 @@ const SKILLS_IN_ROW = 4
  * One job in the Explore list, a ruled row like a catalogue entry. The title is the link (stretched over the row
  * so the whole row opens the job); the save button sits above it. Every string is plain text.
  */
-export function JobRow({ job }: { job: Job }) {
+export function JobRow({ job, actions }: { job: Job; actions?: ReactNode }) {
   const posted = formatDate(job.createdAt)
   const location = useLocation()
 
@@ -38,7 +39,8 @@ export function JobRow({ job }: { job: Job }) {
           {posted && <time dateTime={job.createdAt}>Posted {posted}</time>}
         </p>
       </div>
-      <div className="relative z-10 shrink-0">
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2">
+        {actions}
         <SaveButton job={job} />
       </div>
     </li>
