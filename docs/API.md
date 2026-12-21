@@ -402,8 +402,8 @@ The task object (never contains the user id or raw page content):
 
 | `error.code` | Meaning |
 |---|---|
-| `SITE_RESTRICTED` | The site is on the restricted list, including after a redirect. Also, when the Crawl4AI fallback is off: `robots.txt` disallows the page, or permission could not be established reliably (fail closed) |
-| `ACCESS_RESTRICTED` | The page needs sign-in, shows a CAPTCHA or answered 401, 403, 429 or 999 (with the Crawl4AI fallback on, to that as well). No sign-in or CAPTCHA is attempted |
+| `SITE_RESTRICTED` | The site is on the restricted list, including after a redirect. Also, when Crawl4AI is off: `robots.txt` disallows the page, or permission could not be established reliably (fail closed) |
+| `ACCESS_RESTRICTED` | The page needs sign-in, shows a CAPTCHA or answered 401, 403, 429 or 999 (to Crawl4AI when it is on, otherwise to Playwright). No sign-in or CAPTCHA is attempted |
 | `URL_BLOCKED` | The address, or a redirect target, is not public (loopback, private, link-local, unsafe scheme or port) |
 | `PAGE_TIMEOUT`, `NAVIGATION_FAILED` | The page could not be loaded in time |
 | `UNSUPPORTED_CONTENT` | The URL is not an HTML page (a PDF or download, for example) |

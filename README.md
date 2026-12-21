@@ -59,7 +59,7 @@ The numbered steps are explained under [Application architecture](#application-a
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **My contributions** | See, edit and delete the jobs you added. |
 | **Dashboard** | Saved jobs, applications, interviews and jobs contributed, all counted from your real records. |
-| **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. An optional fallback reader lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
+| **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. Turning on Crawl4AI lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
 
 A shared job and a person's application to it are stored separately, so one user's status never appears on a job that others can see.
 
@@ -68,10 +68,10 @@ A shared job and a person's application to it are stored separately, so one user
 | Part | Technology |
 |---|---|
 | Backend (`server/`) | Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, Passport (Google OpenID Connect), `express-session` with a MongoDB session store, Helmet |
-| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, Playwright with headless Chromium to open pages, an optional self-hosted Crawl4AI container as the fallback, Cheerio for parsing, Gemini (`@google/genai`) with each user's own key to read the page |
+| Extraction worker (`server/`) | A separate Node.js process: BullMQ and Redis for the queue, a self-hosted Crawl4AI container to open pages, with Playwright and headless Chromium as the backup, Cheerio for parsing, Gemini (`@google/genai`) with each user's own key to read the page |
 | Frontend (`client/`) | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, Axios |
 | Testing | Vitest and Supertest (backend); Vitest, Testing Library, MSW and axe (frontend) |
-| Infrastructure | Docker (Redis for local development, optional Crawl4AI fallback reader), Git and GitHub |
+| Infrastructure | Docker (Redis for local development, Crawl4AI page reader), Git and GitHub |
 
 ## Application architecture
 
@@ -82,10 +82,10 @@ A shared job and a person's application to it are stored separately, so one user
 3. **Enqueue.** The API puts the task id on the BullMQ queue in Redis. The API never opens web pages itself.
 4. **Answer at once.** The API replies `202 { taskId }` straight away, so the request never waits for the page.
 5. **Pick up.** A BullMQ worker, running in a separate Node process, pulls the task id from the queue.
-6. **Validate the URL again.** The worker checks DNS, `robots.txt` and that the address is public.
-7. **Open the page.** Playwright opens the page in headless Chromium, which reaches the network only through a guarded proxy that connects to the address already validated (no SSRF).
+6. **Validate the URL again.** The worker checks DNS and that the address is public, and that the user's key is still there.
+7. **Open the page.** With Crawl4AI on (recommended), a self-hosted Crawl4AI container opens the page and returns its HTML. It reads far more sites than Playwright alone: Naukri, Foundit, Unstop and Workday refuse Playwright. The container opens pages through its own proxy, which reaches public addresses only.
 
-   **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
+   **7b. Playwright.** Without Crawl4AI, or when its container is down or too slow, Playwright opens the page in headless Chromium through a guarded proxy that connects only to the address already validated (no SSRF). It obeys `robots.txt` and says who it is, so more sites refuse it. LinkedIn is read by Crawl4AI only.
 8. **Collect the content.** The worker collects the page title, the headings, the job data the site publishes (JSON-LD) and the text. LinkedIn pages have their own small reader.
 9. **Read it with Gemini.** Gemini, with the user's own key, says whether the page shows one job and fills in every field it states. The code checks each value against the page and drops any that is not there. The site's own job data wins where it exists.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
@@ -96,7 +96,7 @@ A shared job and a person's application to it are stored separately, so one user
 
 - **Feature-oriented backend.** Each feature (auth, jobs, applications, extraction, dashboard) has its own routes, controller, service, validation and model. Controllers stay thin; business rules live in services.
 - **Worker kept separate from the API.** A slow or crashing page extraction cannot block API requests.
-- **SSRF protection.** Submitted URLs are checked in layers: URL syntax, a domain denylist, DNS resolution (every address must be public), `robots.txt`, and every redirect hop.
+- **SSRF protection.** Submitted URLs are checked in layers: URL syntax, a domain denylist, DNS resolution (every address must be public), and every redirect hop. Playwright also obeys `robots.txt`.
 - **Ownership on every query.** The signed-in user always comes from the server-side session, never from the request body.
 - **Server-Sent Events, not WebSockets.** Progress only flows from the server to the browser, so plain HTTP is enough and the session and ownership checks apply unchanged. Polling is the fallback.
 
@@ -176,7 +176,7 @@ cd server
 npx playwright install chromium
 ```
 
-**6. Crawl4AI fallback (optional, off by default).** A self-hosted container that reads pages Playwright cannot, including LinkedIn job and post pages. Read the LinkedIn note under [Known limitations](#known-limitations) first. In `server/.env` set `CRAWL4AI_ENABLED=true`, `LINKEDIN_EXTRACTION_ENABLED=true` (if you want LinkedIn) and a random `CRAWL4AI_API_TOKEN` of at least 32 characters. Then, from the repository root, start the container, and restart the API and the worker (they read `.env` only when they start):
+**6. Crawl4AI (recommended, off by default).** A self-hosted container that opens every page. Many job sites refuse Playwright, and LinkedIn job and post pages are read only through Crawl4AI. Read the LinkedIn note under [Known limitations](#known-limitations) first. In `server/.env` set `CRAWL4AI_ENABLED=true`, `LINKEDIN_EXTRACTION_ENABLED=true` (if you want LinkedIn) and a random `CRAWL4AI_API_TOKEN` of at least 32 characters. Then, from the repository root, start the container, and restart the API and the worker (they read `.env` only when they start):
 
 ```bash
 docker compose --env-file server/.env --profile crawl4ai up -d crawl4ai
@@ -291,7 +291,7 @@ That run is from before the tracker table (2026-12-17). After it, `tsc -b` and `
 
 Version 1 has these limits on purpose.
 
-- **LinkedIn needs the optional Crawl4AI fallback.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, the fallback ignores `robots.txt` on every site, and LinkedIn refused 3 of 10 job pages in a test and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
+- **LinkedIn needs Crawl4AI.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, Crawl4AI ignores `robots.txt` on every site, and LinkedIn refused 3 of 10 job pages in a test and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
 - **Extraction depends on the site.** Pages behind a login or CAPTCHA, or with little structured data, may produce partial results. The user always reviews them first.
 - **One open connection per running extraction.** Over HTTP/1.1 a browser allows about six connections per host, so production should use HTTP/2. If the connection fails, the client polls instead.
 - **Only the person who added a job can share it in a community.** A public job from Explore has to be added again to share it in one.

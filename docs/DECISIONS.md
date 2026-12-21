@@ -357,7 +357,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Rule:** do not weaken this to improve extraction coverage.
 
 ### J2. robots.txt is respected for every other site; failure to establish permission fails closed
-- **Amended 2026-12-18 by section Y (User):** this still governs Playwright. With `CRAWL4AI_ENABLED`, a page robots.txt does not allow is read by the fallback instead, which also does not use the honest user agent.
+- **Amended 2026-12-18 and 2026-12-22 by section Y (User):** this still governs Playwright, which since Y8 opens a page only without Crawl4AI or as its backup. With `CRAWL4AI_ENABLED`, a page robots.txt does not allow is read by the fallback instead, which also does not use the honest user agent.
 - **Source:** User; mechanics Assistant (approved).
 - **Detail:** before the worker opens a page it reads `robots.txt` for the page's origin, for the first URL and for every main-frame redirect hop (a disallowed iframe navigation is only aborted). Matching follows RFC 9309: `User-agent` groups with our token `JobVaultBot` (else `*`), `Allow`/`Disallow`, `*` and `$`, longest match wins, `Allow` wins a tie. Our own small parser, so the fail-closed rules stay under our control.
   - `200` and parsed: apply the rules.
@@ -1022,6 +1022,7 @@ The frontend and API are hosted on one parent domain over https (`app.example.co
 Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and with them off nothing changes.
 
 ### Y1. A self-hosted Crawl4AI container reads what Playwright cannot
+- **Order changed on 2026-12-22 by Y8:** Crawl4AI is first, Playwright the backup.
 - **Source:** User. Chosen over pasted text, a browser extension and paid data providers (cost).
 - **Detail:** one attempt, after `ACCESS_RESTRICTED`, `NAVIGATION_FAILED`, `PAGE_TIMEOUT` or `NOTHING_EXTRACTED`. Never for `URL_BLOCKED`, `UNSUPPORTED_CONTENT` or a restricted domain. `EXTRACTION_BLOCKED_DOMAINS` wins over everything, so an operator can still block any site, LinkedIn included. If both readers fail, the task reports the second failure. A container that is down is not retried (Assistant), so a task stays inside the 5-minute limit.
 
@@ -1055,6 +1056,14 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - **Source:** User (wants the fallback to cover every link Playwright cannot read; LinkedIn's Share button produces these links); details Assistant. Changes J1 and Y4. Only with `LINKEDIN_EXTRACTION_ENABLED`.
 - **Detail:** the worker asks `lnkd.in` once, as `JobVaultBot/1.0` and through the pinned lookup, and does not follow the answer. The destination is the redirect target or, for another site, the link on LinkedIn's "you are leaving LinkedIn" page. It then goes through the same checks as a submitted URL (scheme, public address, restricted domains, robots.txt), so a short link cannot reach anything a full link cannot. A second short link, or a LinkedIn page that is not a job or post, is `SITE_RESTRICTED`; no destination is `NAVIGATION_FAILED`.
 - The task keeps the short link as `sourceUrl`; `finalUrl` is the page that was read. Submitting both the short and the full link is therefore not recognised as the same job.
+
+### Y8. Crawl4AI opens every page first (2026-12-22)
+- **Source:** User ("go with Crawl4AI"), after asking how to use the self-hosted version well. Changes the order in Y1 and amends J2: with Crawl4AI on, `robots.txt` matters only when Playwright steps in.
+- **Reason, measured on 2026-12-22 from a home connection:** of 16 links Playwright got usable content from 7, Crawl4AI with the old settings from 12, with the new ones from 14. The other two were a closed job and a Cloudflare challenge. Of 12 real job pages (Naukri, Foundit, Unstop, Workday and others) the old settings read 10, the new ones 12. Naukri, Foundit, Unstop, TCS and Workday refuse the honest `JobVaultBot/1.0`.
+- **Settings:** wait 3 seconds instead of 2, close cookie notices, read frames and shadow DOM. When Crawl4AI reports a page that is still empty (`Structural:`), one more look after 8 seconds. Waiting is what mattered: pages built by scripts (Workday) were often empty after 2 seconds. A real refusal is never asked again.
+- **Playwright is the backup** only when the container could not deliver: down, too slow, wrong token. It keeps `robots.txt` and its honest name. Not for LinkedIn.
+- **Not used:** stealth, a changed user agent, `magic`, proxies, cookies, and Crawl4AI Cloud, which "runs the browsers and manages the proxies" (its README). The self-hosted server refuses proxies and scripts sent with a request anyway. So pages behind a bot challenge cannot be read, and the user is told so.
+- **Cost:** the risks in Y3 now apply to every link and not only to pages Playwright could not read: an ordinary Chrome identity, no `robots.txt`, and the weaker address checks of Y5.
 
 ## Z. Pushed extraction progress (2026-12-21)
 
