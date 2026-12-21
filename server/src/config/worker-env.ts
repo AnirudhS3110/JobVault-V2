@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { loadGeminiModels } from '../modules/extraction/gemini.config.js';
+import { loadGeminiModels } from '../modules/ai/gemini.config.js';
 import { aiKeySecretField, blockedDomainsField, switchField } from './env-fields.js';
 
 /**

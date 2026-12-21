@@ -1,5 +1,5 @@
 import { ApiError, GoogleGenAI } from '@google/genai';
-import { AI_OUTPUT_JSON_SCHEMA, GeminiApiError, type GeminiRequest, type GeminiTransport } from './gemini.client.js';
+import { GeminiApiError, type GeminiRequest, type GeminiTransport } from './gemini.types.js';
 
 /** Reads "7s" or "7.5s" style delays from a Google RPC error body. */
 function parseDelayMs(value: unknown): number | undefined {
@@ -55,16 +55,21 @@ export function createGeminiTransport(apiKey: string): GeminiTransport {
   const client = new GoogleGenAI({ apiKey });
 
   return {
-    async generate({ model, prompt, signal }: GeminiRequest): Promise<string> {
+    async generate({ model, prompt, signal, jsonSchema, maxOutputTokens, file }: GeminiRequest): Promise<string> {
       try {
         const response = await client.models.generateContent({
           model,
-          contents: prompt,
+          contents: file
+            ? [
+                { inlineData: { mimeType: file.mimeType, data: file.data.toString('base64') } },
+                { text: prompt },
+              ]
+            : prompt,
           config: {
             responseMimeType: 'application/json',
-            responseJsonSchema: AI_OUTPUT_JSON_SCHEMA,
+            responseJsonSchema: jsonSchema,
             temperature: 0,
-            maxOutputTokens: 1024,
+            maxOutputTokens,
             abortSignal: signal,
           },
         });

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { toApiError } from '../extraction/gemini.transport.js';
+import { toApiError } from '../ai/gemini.transport.js';
 import type { KeyCheck } from './ai-keys.service.js';
 
 const CHECK_TIMEOUT_MS = 10_000;

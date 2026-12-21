@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { createGeminiRunner } from '../ai/gemini.runner.js';
+import type { GeminiEvent, GeminiTransport } from '../ai/gemini.types.js';
 import { EXTRACTED_FIELDS_FOR_AI, type ExtractedJobData } from './extraction.data.js';
 import { isDateStated, isStated } from './gemini.grounding.js';
 
@@ -11,66 +13,10 @@ import { isDateStated, isStated } from './gemini.grounding.js';
  * switching models helps, or that any model is free to use: a second 429 simply stops the chain.
  */
 
-export const MAX_CALLS = 4;
-export const TOTAL_BUDGET_MS = 30_000;
-export const CALL_TIMEOUT_MS = 15_000;
-const SHORT_RETRY_MAX_MS = 5_000;
-const MODEL_COOLDOWN_MS = 5 * 60_000;
-const AUTH_BREAKER_MS = 15 * 60_000;
-const BACKOFF_BASE_MS = 1_000;
-const BACKOFF_CAP_MS = 4_000;
-const MAX_ATTEMPTS_PER_MODEL = 2;
-
-/** What a transport reports when the API (or the network) fails. Never carries the key or URL. */
-export class GeminiApiError extends Error {
-  constructor(
-    /** HTTP status; 0 for network errors and timeouts. */
-    public readonly status: number,
-    message: string,
-    public readonly options: { retryAfterMs?: number; projectWide?: boolean; invalidKey?: boolean; timedOut?: boolean } = {},
-  ) {
-    super(message);
-    this.name = 'GeminiApiError';
-  }
-}
-
-export interface GeminiRequest {
-  model: string;
-  prompt: string;
-  signal: AbortSignal;
-}
-
-/** Sends one request and returns the model's raw text. Implemented over the SDK, or faked. */
-export interface GeminiTransport {
-  generate(request: GeminiRequest): Promise<string>;
-}
-
-type ErrorKind = 'AUTH' | 'RATE_LIMIT' | 'TEMPORARY' | 'TIMEOUT' | 'MODEL_NOT_FOUND' | 'BAD_REQUEST';
-
-function classify(error: unknown): { kind: ErrorKind; retryAfterMs?: number; projectWide: boolean } {
-  if (!(error instanceof GeminiApiError)) {
-    return { kind: 'TEMPORARY', projectWide: false };
-  }
-  const { status, options } = error;
-  const projectWide = options.projectWide === true;
-  if (options.timedOut === true) {
-    // A call that hung will probably hang again; retrying it would use up the whole time budget.
-    return { kind: 'TIMEOUT', projectWide };
-  }
-  if (status === 401 || status === 403 || (status === 400 && options.invalidKey === true)) {
-    return { kind: 'AUTH', projectWide };
-  }
-  if (status === 429) {
-    return { kind: 'RATE_LIMIT', retryAfterMs: options.retryAfterMs, projectWide };
-  }
-  if (status === 404) {
-    return { kind: 'MODEL_NOT_FOUND', projectWide };
-  }
-  if (status === 0 || status === 408 || status >= 500) {
-    return { kind: 'TEMPORARY', projectWide };
-  }
-  return { kind: 'BAD_REQUEST', projectWide };
-}
+export { GeminiApiError } from '../ai/gemini.types.js';
+export type { GeminiRequest } from '../ai/gemini.types.js';
+export type { GeminiEvent, GeminiTransport };
+export { CALL_TIMEOUT_MS, MAX_CALLS, TOTAL_BUDGET_MS } from '../ai/gemini.runner.js';
 
 // --- prompt, output validation and grounding ---------------------------------------------------
 
@@ -156,6 +102,8 @@ export function mergeAiFields(data: ExtractedJobData, ai: AiOutput, model: strin
 
 // --- the chain ---------------------------------------------------------------------------------
 
+const EXTRACTION_MAX_OUTPUT_TOKENS = 1024;
+
 export interface GeminiExtractorOptions {
   transport: GeminiTransport;
   /** In order of preference; the second is used only when the first cannot answer. */
@@ -166,121 +114,24 @@ export interface GeminiExtractorOptions {
   onEvent?: (event: GeminiEvent) => void;
 }
 
-/** Safe to log: no key, no page text, no model output. */
-export type GeminiEvent =
-  | { type: 'auth_failed' }
-  | { type: 'breaker_open' }
-  | { type: 'rate_limited'; model: string }
-  | { type: 'model_failed'; model: string; kind: ErrorKind | 'INVALID_OUTPUT' }
-  | { type: 'stopped'; reason: 'budget' | 'calls' | 'rate_limit' };
-
 export interface GeminiExtractor {
   /** Returns validated, grounded values, or null. Never throws. */
   extract(pageText: string): Promise<{ fields: AiOutput; model: string } | null>;
 }
 
 export function createGeminiExtractor(options: GeminiExtractorOptions): GeminiExtractor {
-  const { transport, models } = options;
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const random = options.random ?? Math.random;
-  const emit = options.onEvent ?? (() => undefined);
-
-  // Memory of this extractor: stop hammering an account or model that just refused us. It belongs
-  // to one API key, so never share an extractor between users.
-  let authBlockedUntil = 0;
-  const modelCooldownUntil = new Map<string, number>();
+  const runner = createGeminiRunner(options);
 
   async function extract(pageText: string): Promise<{ fields: AiOutput; model: string } | null> {
-    if (models.length === 0 || pageText.trim() === '' || now() < authBlockedUntil) {
+    if (pageText.trim() === '') {
       return null;
     }
-
-    const deadline = now() + TOTAL_BUDGET_MS;
-    const prompt = buildPrompt(pageText);
-    let calls = 0;
-    let rateLimitedEarlier = false;
-
-    for (const model of models) {
-      if (now() < (modelCooldownUntil.get(model) ?? 0)) {
-        continue;
-      }
-
-      let attempts = 0;
-      let shortRetryUsed = false;
-      while (attempts < MAX_ATTEMPTS_PER_MODEL) {
-        if (calls >= MAX_CALLS) {
-          emit({ type: 'stopped', reason: 'calls' });
-          return null;
-        }
-        const remaining = deadline - now();
-        if (remaining <= 0) {
-          emit({ type: 'stopped', reason: 'budget' });
-          return null;
-        }
-
-        calls += 1;
-        attempts += 1;
-        try {
-          const raw = await transport.generate({
-            model,
-            prompt,
-            signal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, remaining)),
-          });
-          const parsed = aiOutputSchema.safeParse(JSON.parse(raw));
-          if (!parsed.success) {
-            emit({ type: 'model_failed', model, kind: 'INVALID_OUTPUT' });
-            break;
-          }
-          return { fields: groundOutput(parsed.data, pageText), model };
-        } catch (error) {
-          const failure = error instanceof SyntaxError ? null : classify(error);
-          if (failure === null) {
-            emit({ type: 'model_failed', model, kind: 'INVALID_OUTPUT' });
-            break; // not JSON: do not repeat the same prompt on this model
-          }
-
-          if (failure.kind === 'AUTH') {
-            // The key or project is refused. Another model cannot fix that, so stop everything.
-            authBlockedUntil = now() + AUTH_BREAKER_MS;
-            emit({ type: 'auth_failed' });
-            emit({ type: 'breaker_open' });
-            return null;
-          }
-
-          if (failure.kind === 'RATE_LIMIT') {
-            emit({ type: 'rate_limited', model });
-            const retryAfter = failure.retryAfterMs;
-            if (!shortRetryUsed && !rateLimitedEarlier && retryAfter !== undefined && retryAfter <= SHORT_RETRY_MAX_MS) {
-              shortRetryUsed = true;
-              attempts -= 1; // a short, server-requested wait does not use up a retry
-              await sleep(Math.min(retryAfter, Math.max(0, deadline - now())));
-              continue;
-            }
-            modelCooldownUntil.set(model, now() + MODEL_COOLDOWN_MS);
-            // One probe of the next model, and only if this refusal is not project-wide or a
-            // repeat. Whether models share a quota is unknown, so a second 429 ends it.
-            if (failure.projectWide || rateLimitedEarlier) {
-              emit({ type: 'stopped', reason: 'rate_limit' });
-              return null;
-            }
-            rateLimitedEarlier = true;
-            break;
-          }
-
-          if (failure.kind === 'TEMPORARY' && attempts < MAX_ATTEMPTS_PER_MODEL) {
-            const backoff = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** (attempts - 1));
-            const jitter = Math.floor(random() * backoff * 0.25);
-            await sleep(Math.min(backoff + jitter, Math.max(0, deadline - now())));
-            continue;
-          }
-
-          emit({ type: 'model_failed', model, kind: failure.kind });
-          break; // 404, other 4xx, or temporary errors that persisted: next model
-        }
-      }
-    }
-    return null;
+    const result = await runner.run({
+      prompt: buildPrompt(pageText),
+      schema: aiOutputSchema,
+      maxOutputTokens: EXTRACTION_MAX_OUTPUT_TOKENS,
+    });
+    return result.ok ? { fields: groundOutput(result.value, pageText), model: result.model } : null;
   }
 
   return { extract };

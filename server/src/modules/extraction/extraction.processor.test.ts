@@ -197,9 +197,9 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'gemini.client.ts', 'gemini.transport.ts', 'extraction.data.ts'];
+    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'gemini.client.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
     for (const file of files) {
-      const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
       expect(imports.filter((line) => /modules\/(jobs|applications)|\.\.\/(jobs|applications)\//.test(line)), file).toEqual([]);
     }
