@@ -20,12 +20,15 @@ import {
   NICE_TO_HAVE,
   NO_KEY_BODY,
   NO_KEY_TITLE,
+  NO_FURTHER_SUITABLE_BODY,
+  NO_FURTHER_SUITABLE_TITLE,
   NO_PREFERENCES_BODY,
   NO_PREFERENCES_TITLE,
   NO_SCORE,
   HIDE_WEAKER,
   NO_SUITABLE_BODY,
   NO_SUITABLE_TITLE,
+  readingJobs,
   NOTHING_NEW_BODY,
   NOTHING_NEW_TITLE,
   NEXT_JOBS_NOTE,
@@ -459,7 +462,7 @@ describe('For you page: states', () => {
 
   it('says when no run has been made yet and starts one from Find matches', async () => {
     const user = userEvent.setup()
-    const { matchesServer } = openMatches({ startTotalJobs: 2 })
+    const { matchesServer } = openMatches({ startConsideredJobs: 2 })
     await waitForMatches()
 
     expect(await screen.findByRole('heading', { name: NEVER_RUN_TITLE }, LOAD_WAIT)).toBeInTheDocument()
@@ -470,7 +473,7 @@ describe('For you page: states', () => {
     await user.click(button)
 
     await waitFor(() => expect(matchesServer.counts.start).toBe(1), LOAD_WAIT)
-    expect(await screen.findByText(scoredOf(0, 2), {}, LOAD_WAIT)).toBeInTheDocument()
+    expect(await screen.findByText(readingJobs(2), {}, LOAD_WAIT)).toBeInTheDocument()
     expect(button).toBeDisabled()
   })
 
@@ -494,6 +497,81 @@ describe('For you page: states', () => {
     expect(await screen.findByRole('heading', { name: NO_SUITABLE_TITLE }, LOAD_WAIT)).toBeInTheDocument()
     expect(screen.getByText(NO_SUITABLE_BODY)).toBeInTheDocument()
     expect(screen.getByText(NEXT_JOBS_NOTE)).toBeInTheDocument()
+  })
+
+  it('shows no suitable jobs found when a completed run chose no jobs', async () => {
+    openMatches({
+      run: makeMatchRun({ status: 'COMPLETED', totalJobs: 0, scoredJobs: 0 }),
+      matches: [],
+    })
+    await waitForMatches()
+
+    expect(await screen.findByRole('heading', { name: NO_SUITABLE_TITLE }, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.getByText(NO_SUITABLE_BODY)).toBeInTheDocument()
+  })
+
+  it('says no further suitable job was found this time when a completed run chose no jobs and matches stay', async () => {
+    openMatches({
+      run: makeMatchRun({ status: 'COMPLETED', totalJobs: 0, scoredJobs: 0 }),
+      matches: [makeMatch({ score: 90, job: { title: 'Existing match' } })],
+    })
+    await waitForMatches()
+
+    expect(await screen.findByText(NO_FURTHER_SUITABLE_TITLE, {}, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.getByText(NO_FURTHER_SUITABLE_BODY)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Existing match' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: NO_SUITABLE_TITLE })).not.toBeInTheDocument()
+  })
+
+  it('says the closest jobs are being read while a run is active before any job is chosen', async () => {
+    startClock()
+    const { matchesServer } = openMatches({
+      run: makeMatchRun({ status: 'PROCESSING', consideredJobs: 100, totalJobs: 0, scoredJobs: 0 }),
+    })
+    await waitForMatches()
+
+    expect(await screen.findByText(readingJobs(100), {}, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByText(scoredOf(0, 0))).not.toBeInTheDocument()
+
+    matchesServer.state.run = makeMatchRun({
+      status: 'PROCESSING',
+      consideredJobs: 100,
+      totalJobs: 20,
+      scoredJobs: 5,
+    })
+    await advance(2000)
+
+    expect(await screen.findByText(scoredOf(5, 20), {}, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByText(readingJobs(100))).not.toBeInTheDocument()
+  })
+
+  it('treats a missing consideredJobs as 0 while reading', async () => {
+    const prefs = fakeJobPreferencesServer(makeJobPreferences())
+    const keys = fakeAiKeyServer(makeAiKey())
+    const runWithoutConsidered = {
+      id: '665f1c2e9b1e8a0012345671',
+      status: 'QUEUED',
+      totalJobs: 0,
+      scoredJobs: 0,
+      incomplete: false,
+      error: null,
+      createdAt: '2026-12-21T10:00:00.000Z',
+    }
+    server.use(
+      meSignedIn(),
+      ...prefs.handlers,
+      ...keys.handlers,
+      http.get('*/api/matches', () =>
+        HttpResponse.json({
+          success: true,
+          data: { available: true, matches: [], run: runWithoutConsidered },
+        }),
+      ),
+    )
+    renderApp('/for-you')
+    await waitForMatches()
+
+    expect(await screen.findByText(readingJobs(0), {}, LOAD_WAIT)).toBeInTheDocument()
   })
 
   it('says nothingNew after the button when no other job fits right now', async () => {

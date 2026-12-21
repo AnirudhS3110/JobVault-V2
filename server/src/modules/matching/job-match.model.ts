@@ -25,6 +25,8 @@ export interface IJobMatch {
   score: number | null;
   requirements: JobRequirement[];
   limitedByExperience: boolean;
+  /** The quick read rated the job 0: no score, never returned by the API, only remembered. */
+  notSuitable: boolean;
   scoredAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -50,6 +52,7 @@ const jobMatchSchema = new Schema<IJobMatch>(
     score: { type: Number, default: null },
     requirements: { type: [requirementSchema], default: [] },
     limitedByExperience: { type: Boolean, default: false },
+    notSuitable: { type: Boolean, default: false },
     scoredAt: { type: Date, required: true },
   },
   { timestamps: true },

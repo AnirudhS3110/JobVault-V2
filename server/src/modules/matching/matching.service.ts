@@ -22,7 +22,13 @@ import {
 } from '../jobs/jobs.service.js';
 import type { JobView } from '../jobs/jobs.service.js';
 import { JobMatch, type JobMatchDocument, type JobRequirement } from './job-match.model.js';
-import { MatchRun, type MatchErrorCode, type MatchRunDocument, type MatchRunStatus } from './match-run.model.js';
+import {
+  MATCH_QUEUED_TIMEOUT_MS,
+  MatchRun,
+  type MatchErrorCode,
+  type MatchRunDocument,
+  type MatchRunStatus,
+} from './match-run.model.js';
 import {
   jobContentHash,
   preferencesContentHash,
@@ -32,7 +38,8 @@ import {
   type PreferencesContent,
 } from './matching.content.js';
 import { MATCH_ERROR_MESSAGES, MATCH_REQUEST_MESSAGES } from './matching.messages.js';
-import { createRelevanceScorer, MATCHING_SHORTLIST_SIZE } from './matching.shortlist.js';
+import { QUICK_READ_JOBS_PER_RUN } from './matching.quick-read.js';
+import { createRelevanceScorer } from './matching.shortlist.js';
 import { rankCandidates, type RankingCandidate } from './matching.ranking.js';
 
 /** The API's only way to reach the matching worker. The payload is the run id and nothing else. */
@@ -44,6 +51,8 @@ export const MATCHING_MAX_RUNS_PER_24_HOURS = 5;
 export const MATCHING_RUN_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** A processing run with no progress for this long is reported as FAILED with TIMEOUT. */
 export const MATCHING_STALE_AFTER_MS = 10 * 60 * 1000;
+/** A run still waiting in the queue for this long is reported as FAILED with TIMEOUT. */
+export const MATCHING_QUEUED_STALE_AFTER_MS = MATCH_QUEUED_TIMEOUT_MS;
 export const MATCHING_MAX_MATCHES = 200;
 /** How long a run start waits for a missing preferences vector before ranking by keywords alone. */
 export const MATCHING_PREFS_VECTOR_WAIT_MS = 5 * 1000;
@@ -65,6 +74,7 @@ export interface MatchingServiceOptions {
 export interface MatchRunView {
   id: string;
   status: MatchRunStatus;
+  consideredJobs: number;
   totalJobs: number;
   scoredJobs: number;
   incomplete: boolean;
@@ -114,6 +124,7 @@ function toRunView(run: MatchRunDocument): MatchRunView {
   return {
     id: run._id.toString(),
     status: run.status,
+    consideredJobs: run.consideredJobs ?? 0,
     totalJobs: run.totalJobs,
     scoredJobs: run.scoredJobs,
     incomplete,
@@ -159,18 +170,27 @@ export function createMatchingService(options: MatchingServiceOptions) {
   }
 
   /**
-   * Only a claimed (PROCESSING) run can be abandoned. A QUEUED run may simply be waiting behind
-   * other runs in the worker and must not fail; once a worker owns it, every progress write
-   * updates updatedAt, so ten quiet minutes means it is stuck.
+   * Once a worker owns a run (PROCESSING), every progress write updates updatedAt, so ten quiet
+   * minutes means it is stuck. A QUEUED run may simply be waiting behind other runs, so it gets 30
+   * minutes; after that no worker is running, and the worker ignores it if it still turns up.
    */
   async function failStaleRuns(userId: string, at: Date): Promise<void> {
-    const cutoff = new Date(at.getTime() - MATCHING_STALE_AFTER_MS);
+    const processingCutoff = new Date(at.getTime() - MATCHING_STALE_AFTER_MS);
+    const queuedCutoff = new Date(at.getTime() - MATCHING_QUEUED_STALE_AFTER_MS);
     await MatchRun.updateMany(
       {
         userId,
-        status: 'PROCESSING',
         active: true,
-        updatedAt: { $lt: cutoff },
+        $or: [
+          {
+            status: 'PROCESSING',
+            updatedAt: { $lt: processingCutoff },
+          },
+          {
+            status: 'QUEUED',
+            createdAt: { $lt: queuedCutoff },
+          },
+        ],
       },
       {
         $set: {
@@ -204,7 +224,9 @@ export function createMatchingService(options: MatchingServiceOptions) {
       ? preferencesContentHash(toPreferencesContent(preferences))
       : null;
 
-    const matches = await JobMatch.find({ userId }).lean<JobMatchDocument[]>();
+    const matches = await JobMatch.find({ userId, notSuitable: { $ne: true } }).lean<
+      JobMatchDocument[]
+    >();
     const jobIds = matches.map((match) => match.jobId.toString());
     const visible: JobView[] =
       jobIds.length > 0
@@ -434,10 +456,12 @@ export function createMatchingService(options: MatchingServiceOptions) {
       return { ...candidate, similarity: jobSimilarity };
     });
 
-    const ranked = rankCandidates(rankingCandidates, preferencesContent.experienceYears);
+    const ranked = rankCandidates(rankingCandidates, preferencesContent.experienceYears, {
+      hasPreferencesVector: preferencesVector !== null,
+    });
     const chosenCandidates = ranked
       .filter((entry) => !currentlyMatched.has(entry.jobId))
-      .slice(0, MATCHING_SHORTLIST_SIZE);
+      .slice(0, QUICK_READ_JOBS_PER_RUN);
 
     if (chosenCandidates.length === 0) {
       const state = await buildState(userId, at);
@@ -478,7 +502,9 @@ export function createMatchingService(options: MatchingServiceOptions) {
           contentHash: entry.contentHash,
           ...entry.content,
         })),
-        totalJobs: chosen.length,
+        consideredJobs: chosen.length,
+        quickReadDone: false,
+        totalJobs: 0,
         scoredJobs: 0,
         errorCode: null,
         createdAt: at,

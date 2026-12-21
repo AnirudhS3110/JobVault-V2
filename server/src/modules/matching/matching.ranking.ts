@@ -1,11 +1,8 @@
-/** Reciprocal rank fusion constant from the matching plan. */
-export const RRF_K = 60;
-
 /**
  * Minimum semantic similarity for a job to be considered by meaning alone.
  * One floor per embedding model, provisional until the evaluation tunes it.
  */
-export const SIMILARITY_FLOOR = 0.55;
+export const SIMILARITY_FLOOR = 0.65;
 
 /** A job is clearly too senior when its stated minimum is more than this above the person's years. */
 export const EXPERIENCE_TOO_SENIOR_MARGIN_YEARS = 2;
@@ -72,17 +69,20 @@ export interface RankingCandidate {
   createdAt: Date;
   /** Stage 4 keyword relevance total, or null when the job has no role or skill point. */
   keywordScore: number | null;
-  /** Cosine similarity to the preferences, or null when either vector is missing. */
+  /** Cosine similarity to the preferences, or null when the job vector is missing. */
   similarity: number | null;
   /** The job's free-text experience field. */
   experience: string | null;
 }
 
 export interface RankedCandidate extends RankingCandidate {
-  keywordRank: number | null;
-  meaningRank: number | null;
-  fusedScore: number;
   tooSenior: boolean;
+}
+
+export interface RankingOptions {
+  similarityFloor?: number;
+  /** False when the preferences have no vector yet: every job is ordered by keywords alone. */
+  hasPreferencesVector?: boolean;
 }
 
 function newestThenId(a: RankingCandidate, b: RankingCandidate): number {
@@ -93,18 +93,22 @@ function newestThenId(a: RankingCandidate, b: RankingCandidate): number {
 }
 
 /**
- * Reciprocal rank fusion of the keyword and meaning rankings.
- * - keyword ranks only jobs with a role or skill point (highest points first);
- * - meaning ranks only jobs whose similarity reaches the floor (highest first);
+ * Orders candidates for matching (docs/MATCHING_PLAN.md stage 4b):
+ * - with a preferences vector: jobs whose similarity reaches the floor come first, highest
+ *   similarity first, and that is the only order of those jobs. A job with no vector yet is
+ *   placed among them at the position its keyword points give it in the keyword order;
+ * - without a preferences vector: all jobs are ordered by their keyword points alone;
+ * - jobs whose similarity is below the floor are left out;
  * - ties are newest job first, then id, so the order is stable;
  * - jobs clearly too senior for the person go behind all others, not dropped.
  */
 export function rankCandidates(
   candidates: readonly RankingCandidate[],
   experienceYears: number | null,
-  options: { similarityFloor?: number } = {},
+  options: RankingOptions = {},
 ): RankedCandidate[] {
   const floor = options.similarityFloor ?? SIMILARITY_FLOOR;
+  const hasPreferencesVector = options.hasPreferencesVector ?? true;
 
   const keywordOrder = candidates
     .filter((candidate) => candidate.keywordScore !== null && candidate.keywordScore > 0)
@@ -112,44 +116,44 @@ export function rankCandidates(
       (a, b) =>
         (b.keywordScore ?? 0) - (a.keywordScore ?? 0) || newestThenId(a, b),
     );
-  const keywordRanks = new Map<string, number>();
+  const keywordIndex = new Map<string, number>();
   keywordOrder.forEach((candidate, index) => {
-    keywordRanks.set(candidate.jobId, index + 1);
+    keywordIndex.set(candidate.jobId, index);
   });
 
-  const meaningOrder = candidates
-    .filter((candidate) => candidate.similarity !== null && candidate.similarity >= floor)
-    .sort(
-      (a, b) => (b.similarity ?? 0) - (a.similarity ?? 0) || newestThenId(a, b),
-    );
-  const meaningRanks = new Map<string, number>();
-  meaningOrder.forEach((candidate, index) => {
-    meaningRanks.set(candidate.jobId, index + 1);
-  });
-
-  const ranked: RankedCandidate[] = [];
-  for (const candidate of candidates) {
-    const keywordRank = keywordRanks.get(candidate.jobId) ?? null;
-    const meaningRank = meaningRanks.get(candidate.jobId) ?? null;
-    if (keywordRank === null && meaningRank === null) {
-      continue;
+  let order: RankingCandidate[];
+  if (!hasPreferencesVector) {
+    order = keywordOrder;
+  } else {
+    const meaningOrder = candidates
+      .filter((candidate) => candidate.similarity !== null && candidate.similarity >= floor)
+      .sort(
+        (a, b) => (b.similarity ?? 0) - (a.similarity ?? 0) || newestThenId(a, b),
+      );
+    const noVectorJobs = candidates
+      .filter((candidate) => candidate.similarity === null && keywordIndex.has(candidate.jobId))
+      .sort(
+        (a, b) =>
+          (keywordIndex.get(a.jobId) ?? 0) - (keywordIndex.get(b.jobId) ?? 0),
+      );
+    order = [...meaningOrder];
+    for (const candidate of noVectorJobs) {
+      const target = keywordIndex.get(candidate.jobId) ?? 0;
+      order.splice(Math.min(target, order.length), 0, candidate);
     }
-    const fusedScore =
-      (keywordRank === null ? 0 : 1 / (RRF_K + keywordRank)) +
-      (meaningRank === null ? 0 : 1 / (RRF_K + meaningRank));
+  }
+
+  const indexed = order.map((candidate, index) => {
     const minimumYears = parseMinimumYears(candidate.experience);
     const tooSenior =
       experienceYears !== null &&
       minimumYears !== null &&
       minimumYears > experienceYears + EXPERIENCE_TOO_SENIOR_MARGIN_YEARS;
-    ranked.push({ ...candidate, keywordRank, meaningRank, fusedScore, tooSenior });
-  }
+    return { candidate, index, tooSenior };
+  });
 
-  ranked.sort(
-    (a, b) =>
-      Number(a.tooSenior) - Number(b.tooSenior) ||
-      b.fusedScore - a.fusedScore ||
-      newestThenId(a, b),
+  indexed.sort(
+    (a, b) => Number(a.tooSenior) - Number(b.tooSenior) || a.index - b.index,
   );
-  return ranked;
+  return indexed.map(({ candidate, tooSenior }) => ({ ...candidate, tooSenior }));
 }

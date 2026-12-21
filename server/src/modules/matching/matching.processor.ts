@@ -3,6 +3,7 @@ import { createGeminiRunner } from '../ai/gemini.runner.js';
 import type { GeminiTransport } from '../ai/gemini.types.js';
 import { JobMatch, type JobMatchDocument } from './job-match.model.js';
 import {
+  MATCH_QUEUED_TIMEOUT_MS,
   MatchRun,
   type MatchErrorCode,
   type MatchRunDocument,
@@ -15,6 +16,14 @@ import {
   matchingAnswerSchema,
   MATCHING_MAX_OUTPUT_TOKENS,
 } from './matching.prompt.js';
+import {
+  chooseQuickReadJobs,
+  cleanQuickReadAnswer,
+  planQuickReadRequests,
+  QUICK_READ_MAX_OUTPUT_TOKENS,
+  quickReadAnswerSchema,
+  type QuickReadRating,
+} from './matching.quick-read.js';
 import { scoreMatchRequirements } from './matching.score.js';
 
 /*
@@ -25,7 +34,7 @@ import { scoreMatchRequirements } from './matching.score.js';
  * Application or JobPreferences. ESLint enforces the imports.
  */
 
-/** Limits per batch from docs/MATCHING_PLAN.md stage 4. */
+/** Limits per batch from docs/MATCHING_PLAN.md stage 4. The quick read uses the same per request. */
 export const MATCHING_BATCH_SIZE = 5;
 export const MATCHING_BATCH_MAX_CALLS = 4;
 export const MATCHING_BATCH_CALL_TIMEOUT_MS = 45_000;
@@ -84,9 +93,18 @@ export async function processMatchRun(
   try {
     // Claim: QUEUED normally, or PROCESSING when an earlier try did not finish. BullMQ still
     // calls a retry after a worker crash attempt 1, so the status, not the attempt number, says
-    // whether this run is ours to continue.
+    // whether this run is ours to continue. A QUEUED run waiting longer than 30 minutes has
+    // timed out: its late start must do nothing.
+    const queuedCutoff = new Date(clock().getTime() - MATCH_QUEUED_TIMEOUT_MS);
     run = await MatchRun.findOneAndUpdate(
-      { _id: runId, status: { $in: ['QUEUED', 'PROCESSING'] }, active: true },
+      {
+        _id: runId,
+        active: true,
+        $or: [
+          { status: 'PROCESSING' },
+          { status: 'QUEUED', createdAt: { $gte: queuedCutoff } },
+        ],
+      },
       { $set: { status: 'PROCESSING' } },
       { returnDocument: 'after' },
     )
@@ -102,7 +120,13 @@ export async function processMatchRun(
 
   const claimedRun = run;
   const ownerId = claimedRun.userId.toString();
-  const jobs = Array.isArray(claimedRun.jobs) ? claimedRun.jobs : [];
+  const initialJobs = Array.isArray(claimedRun.jobs) ? claimedRun.jobs : [];
+  let jobs = initialJobs;
+  let totalJobs = claimedRun.totalJobs;
+  let scoredCount = 0;
+  // Also true on a retry after a crash, when an earlier try finished the quick read.
+  let quickReadCompleted = claimedRun.quickReadDone === true;
+  let fatalCode: MatchErrorCode | null = null;
 
   async function runIsActive(): Promise<boolean> {
     return (
@@ -112,6 +136,15 @@ export async function processMatchRun(
         active: true,
       })) !== null
     );
+  }
+
+  async function touchRun(): Promise<boolean> {
+    // Progress while the quick read is in flight counts for the 10-minute timeout.
+    const result = await MatchRun.collection.updateOne(
+      { _id: claimedRun._id, status: 'PROCESSING', active: true },
+      { $set: { updatedAt: clock() } },
+    );
+    return result.matchedCount > 0;
   }
 
   async function finalize(
@@ -129,14 +162,44 @@ export async function processMatchRun(
     return finished !== null;
   }
 
+  async function endRun(fatalCodeToStore: MatchErrorCode | null): Promise<void> {
+    const noChosenJobs = quickReadCompleted && totalJobs === 0;
+    const complete =
+      noChosenJobs ||
+      (totalJobs > 0 && scoredCount === totalJobs && fatalCodeToStore === null);
+    const status: 'COMPLETED' | 'FAILED' = noChosenJobs
+      ? 'COMPLETED'
+      : scoredCount > 0
+        ? 'COMPLETED'
+        : 'FAILED';
+    const errorCode: MatchErrorCode | null = complete
+      ? null
+      : (fatalCodeToStore ?? 'SCORING_FAILED');
+    const finished = await finalize(status, errorCode);
+    log({
+      runId,
+      outcome: finished ? `${status}${errorCode ? `:${errorCode}` : ''}` : 'SKIPPED',
+    });
+    if (finished && status === 'COMPLETED' && complete) {
+      // After a complete run, matches for earlier preferences are stale and removed.
+      await JobMatch.deleteMany({
+        userId: claimedRun.userId,
+        preferencesHash: { $ne: claimedRun.preferencesHash },
+      });
+    }
+  }
+
   try {
     // Count matches already written for this run (a retry after a crash), so those jobs are
     // skipped and the stored progress is reconciled even if the previous try crashed before
-    // updating scoredJobs.
-    const jobsById = new Map(jobs.map((job) => [job.jobId.toString(), job]));
+    // updating scoredJobs. Rejections are remembered separately, never scored.
+    const jobsById = new Map(
+      initialJobs.map((job) => [job.jobId.toString(), job]),
+    );
     const existing = await JobMatch.find({
       userId: claimedRun.userId,
-      jobId: { $in: jobs.map((job) => job.jobId) },
+      jobId: { $in: initialJobs.map((job) => job.jobId) },
+      notSuitable: { $ne: true },
     }).lean<JobMatchDocument[]>();
     const scoredJobIds = new Set<string>();
     for (const match of existing) {
@@ -150,7 +213,7 @@ export async function processMatchRun(
         scoredJobIds.add(jobId);
       }
     }
-    let scoredCount = scoredJobIds.size;
+    scoredCount = scoredJobIds.size;
     await MatchRun.updateOne(
       { _id: claimedRun._id, status: 'PROCESSING', active: true },
       { $set: { scoredJobs: scoredCount } },
@@ -160,26 +223,6 @@ export async function processMatchRun(
     if (preferences === null) {
       await endRun(null);
       return;
-    }
-
-    async function endRun(fatalCode: MatchErrorCode | null): Promise<void> {
-      const allScored = scoredCount === claimedRun.totalJobs && claimedRun.totalJobs > 0;
-      const status: 'COMPLETED' | 'FAILED' = scoredCount > 0 ? 'COMPLETED' : 'FAILED';
-      const errorCode: MatchErrorCode | null = allScored
-        ? null
-        : (fatalCode ?? 'SCORING_FAILED');
-      const finished = await finalize(status, errorCode);
-      log({
-        runId,
-        outcome: finished ? `${status}${errorCode ? `:${errorCode}` : ''}` : 'SKIPPED',
-      });
-      if (finished && status === 'COMPLETED' && allScored) {
-        // After a complete run, matches for earlier preferences are stale and removed.
-        await JobMatch.deleteMany({
-          userId: claimedRun.userId,
-          preferencesHash: { $ne: claimedRun.preferencesHash },
-        });
-      }
     }
 
     const access = await deps.readKey(ownerId);
@@ -201,8 +244,160 @@ export async function processMatchRun(
       onEvent: (event) => log({ runId, outcome: `gemini:${event.type}` }),
     });
 
+    /** Remembers jobs rated 0, in one write. False when the run ended and nothing was kept. */
+    async function storeRejections(rejected: readonly MatchRunJob[]): Promise<boolean> {
+      if (rejected.length === 0) {
+        return true;
+      }
+      const scoredAt = clock();
+      await JobMatch.bulkWrite(
+        rejected.map((job) => ({
+          updateOne: {
+            filter: { userId: claimedRun.userId, jobId: job.jobId },
+            update: {
+              $set: {
+                preferencesHash: claimedRun.preferencesHash,
+                contentHash: job.contentHash,
+                score: null,
+                requirements: [],
+                limitedByExperience: false,
+                notSuitable: true,
+                scoredAt,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+      // Check again after the write. A preferences deletion cancels the run before it deletes the
+      // matches, so either that deletion or this one removes the records.
+      if (await runIsActive()) {
+        return true;
+      }
+      await JobMatch.deleteMany({
+        userId: claimedRun.userId,
+        jobId: { $in: rejected.map((job) => job.jobId) },
+        preferencesHash: claimedRun.preferencesHash,
+        notSuitable: true,
+        scoredAt,
+      });
+      return false;
+    }
+
+    if (claimedRun.quickReadDone !== true) {
+      const plans = planQuickReadRequests(
+        preferences,
+        jobs.map((job) => ({ jobId: job.jobId.toString(), content: contentOf(job) })),
+      );
+      const ratings = new Map<string, QuickReadRating>();
+
+      for (const request of plans) {
+        if (!(await runIsActive())) {
+          log({ runId, outcome: 'SKIPPED' });
+          return;
+        }
+        const result = await runner.run({
+          prompt: request.prompt,
+          schema: quickReadAnswerSchema,
+          maxOutputTokens: QUICK_READ_MAX_OUTPUT_TOKENS,
+          limits: {
+            maxCalls: MATCHING_BATCH_MAX_CALLS,
+            callTimeoutMs: MATCHING_BATCH_CALL_TIMEOUT_MS,
+            totalBudgetMs: MATCHING_BATCH_TOTAL_BUDGET_MS,
+          },
+        });
+        if (!(await touchRun())) {
+          log({ runId, outcome: 'SKIPPED' });
+          return;
+        }
+        if (!result.ok) {
+          if (result.reason === 'AUTH') {
+            await access.markRejected();
+            fatalCode = 'AI_KEY_REJECTED';
+            break;
+          }
+          if (result.reason === 'RATE_LIMIT') {
+            fatalCode = 'RATE_LIMITED';
+            break;
+          }
+          // A failed request outside these limits leaves its jobs unrated; the next request goes on.
+          log({ runId, outcome: 'quick_read_failed' });
+          continue;
+        }
+        const cleaned = cleanQuickReadAnswer(result.value, request.labels);
+        request.labels.forEach((label, index) => {
+          const rating = cleaned.get(label);
+          const jobId = request.jobIds[index];
+          if (rating !== undefined && jobId !== undefined) {
+            ratings.set(jobId, rating);
+          }
+        });
+      }
+
+      if (fatalCode !== null) {
+        await endRun(fatalCode);
+        return;
+      }
+
+      const choice = chooseQuickReadJobs(
+        jobs.map((job) => ({ jobId: job.jobId.toString() })),
+        ratings,
+      );
+      const currentJobsById = new Map(
+        jobs.map((job) => [job.jobId.toString(), job]),
+      );
+      const rejectedJobs = choice.rejectedJobIds.flatMap((jobId) => {
+        const job = currentJobsById.get(jobId);
+        return job ? [job] : [];
+      });
+      if (!(await runIsActive()) || !(await storeRejections(rejectedJobs))) {
+        log({ runId, outcome: 'SKIPPED' });
+        return;
+      }
+
+      const rejectedIds = new Set(choice.rejectedJobIds);
+      const notRejectedIds = jobs
+        .map((job) => job.jobId)
+        .filter((jobId) => !rejectedIds.has(jobId.toString()));
+      if (notRejectedIds.length > 0) {
+        // A retry repeats an unfinished quick read: clear rejections this run stored earlier for
+        // jobs it now rates above 0 or leaves unrated.
+        await JobMatch.deleteMany({
+          userId: claimedRun.userId,
+          jobId: { $in: notRejectedIds },
+          preferencesHash: claimedRun.preferencesHash,
+          notSuitable: true,
+        });
+      }
+
+      const chosenJobs = choice.chosenJobIds.flatMap((jobId) => {
+        const job = currentJobsById.get(jobId);
+        return job ? [job] : [];
+      });
+      const reduced = await MatchRun.findOneAndUpdate(
+        { _id: claimedRun._id, status: 'PROCESSING', active: true },
+        {
+          $set: {
+            totalJobs: chosenJobs.length,
+            quickReadDone: true,
+            jobs: chosenJobs,
+          },
+        },
+        { returnDocument: 'after' },
+      )
+        .select('+preferences +jobs')
+        .lean<MatchRunDocument>();
+      if (!reduced) {
+        log({ runId, outcome: 'SKIPPED' });
+        return;
+      }
+      jobs = chosenJobs;
+      totalJobs = chosenJobs.length;
+      quickReadCompleted = true;
+    }
+
     const pending = jobs.filter((job) => !scoredJobIds.has(job.jobId.toString()));
-    let fatalCode: MatchErrorCode | null = null;
 
     for (let offset = 0; offset < pending.length; offset += MATCHING_BATCH_SIZE) {
       const batch = pending.slice(offset, offset + MATCHING_BATCH_SIZE);
@@ -279,6 +474,7 @@ export async function processMatchRun(
               score: evaluation.score,
               requirements: storedRequirements,
               limitedByExperience: evaluation.limitedByExperience,
+              notSuitable: false,
               scoredAt,
             },
           },

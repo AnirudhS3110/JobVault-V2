@@ -59,6 +59,7 @@ export function makeMatchRun(overrides: Partial<MatchRun> = {}): MatchRun {
   return {
     id: '665f1c2e9b1e8a0012345671',
     status: 'COMPLETED',
+    consideredJobs: 100,
     totalJobs: 2,
     scoredJobs: 2,
     incomplete: false,
@@ -74,8 +75,8 @@ export interface FakeMatchesServerOptions {
   run?: MatchRun | null
   /** Share the tracker map of a `fakeJobsServer`, so a save or un-save shows in the next `GET /api/matches`. */
   applications?: FakeApplications
-  /** Jobs reported by a run this fake starts (default 20). */
-  startTotalJobs?: number
+  /** Jobs reported as considered when this fake starts a run (default 100). */
+  startConsideredJobs?: number
 }
 
 /**
@@ -88,7 +89,7 @@ export function fakeMatchesServer({
   matches = [],
   run = null,
   applications,
-  startTotalJobs = 20,
+  startConsideredJobs = 100,
 }: FakeMatchesServerOptions = {}) {
   const state: { available: boolean; matches: Match[]; run: MatchRun | null } = {
     available,
@@ -135,7 +136,8 @@ export function fakeMatchesServer({
       state.run = makeMatchRun({
         id: runCounter === 1 ? '665f1c2e9b1e8a0012345671' : `665f1c2e9b1e8a001234567${runCounter}`,
         status: 'QUEUED',
-        totalJobs: startTotalJobs,
+        consideredJobs: startConsideredJobs,
+        totalJobs: 0,
         scoredJobs: 0,
         incomplete: false,
         error: null,

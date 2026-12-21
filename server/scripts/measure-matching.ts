@@ -125,7 +125,7 @@ async function main(): Promise<void> {
 
   const mb = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
   console.log(`jobs: ${JOB_COUNT}, skills: ${SKILLS.length}, description chars: 2500`);
-  console.log(`result: ${result.statusCode}, run jobs: ${result.data.run?.totalJobs ?? 0}`);
+  console.log(`result: ${result.statusCode}, considered jobs: ${result.data.run?.consideredJobs ?? 0}`);
   console.log(`time: ${elapsedMs.toFixed(0)} ms`);
   console.log(`max event loop delay: ${(loopDelay.max / 1e6).toFixed(1)} ms`);
   console.log(`rss before: ${mb(before.rss)} MB, peak: ${mb(peakRss)} MB, after: ${mb(after.rss)} MB`);

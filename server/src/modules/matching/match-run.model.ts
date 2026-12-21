@@ -16,6 +16,8 @@ export const MATCH_ERROR_CODES = [
 export type MatchErrorCode = (typeof MATCH_ERROR_CODES)[number];
 
 export const MATCH_RUN_TTL_SECONDS = 24 * 60 * 60;
+/** A run still waiting in the queue after this long has timed out. */
+export const MATCH_QUEUED_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** A job's text as copied into a run: its id and content hash plus the exact fields sent to Gemini. */
 export interface MatchRunJob extends JobContent {
@@ -35,6 +37,9 @@ export interface IMatchRun {
   preferencesHash: string;
   preferences: PreferencesContent | null;
   jobs: MatchRunJob[];
+  consideredJobs: number;
+  /** True once the quick read has chosen the jobs and `jobs` holds only those. */
+  quickReadDone: boolean;
   totalJobs: number;
   scoredJobs: number;
   errorCode: MatchErrorCode | null;
@@ -81,6 +86,8 @@ const matchRunSchema = new Schema<IMatchRun>(
     preferencesHash: { type: String, required: true },
     preferences: { type: preferencesCopySchema, default: null, select: false },
     jobs: { type: [jobCopySchema], default: [], select: false },
+    consideredJobs: { type: Number, required: true, default: 0 },
+    quickReadDone: { type: Boolean, default: false },
     totalJobs: { type: Number, required: true, default: 0 },
     scoredJobs: { type: Number, required: true, default: 0 },
     errorCode: { type: String, enum: MATCH_ERROR_CODES, default: null },

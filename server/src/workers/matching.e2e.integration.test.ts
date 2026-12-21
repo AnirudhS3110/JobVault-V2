@@ -43,13 +43,22 @@ const jobContent: JobContent = {
   skills: ['Node.js'],
 };
 
-function labelsFromPrompt(prompt: string): string[] {
+function promptJobs(prompt: string): Record<string, unknown>[] {
   const marker = 'Data:\n';
   const index = prompt.indexOf(marker);
   const data = JSON.parse(prompt.slice(index + marker.length)) as {
-    jobs: { label: string }[];
+    jobs: Record<string, unknown>[];
   };
-  return data.jobs.map((job) => job.label);
+  return data.jobs;
+}
+
+function isQuickPrompt(prompt: string): boolean {
+  const first = promptJobs(prompt)[0];
+  return first !== undefined && !('job' in first);
+}
+
+function labelsFromPrompt(prompt: string): string[] {
+  return promptJobs(prompt).map((job) => String(job.label));
 }
 
 describe.skipIf(!available)('a matching run through the real queue', () => {
@@ -81,7 +90,9 @@ describe.skipIf(!available)('a matching run through the real queue', () => {
           ...jobContent,
         },
       ],
-      totalJobs: 1,
+      consideredJobs: 1,
+      quickReadDone: false,
+      totalJobs: 0,
       scoredJobs: 0,
       errorCode: null,
     });
@@ -96,6 +107,11 @@ describe.skipIf(!available)('a matching run through the real queue', () => {
         createTransport: () => ({
           generate: (request) => {
             const labels = labelsFromPrompt(request.prompt);
+            if (isQuickPrompt(request.prompt)) {
+              return Promise.resolve(
+                JSON.stringify({ jobs: labels.map((label) => ({ label, rating: 3 })) }),
+              );
+            }
             return Promise.resolve(
               JSON.stringify({
                 jobs: labels.map((label) => ({
@@ -127,7 +143,14 @@ describe.skipIf(!available)('a matching run through the real queue', () => {
     const stored = await MatchRun.findById(runId)
       .select('+preferences +jobs')
       .lean<MatchRunDocument>();
-    expect(stored).toMatchObject({ status: 'COMPLETED', scoredJobs: 1, totalJobs: 1, errorCode: null });
+    expect(stored).toMatchObject({
+      status: 'COMPLETED',
+      consideredJobs: 1,
+      scoredJobs: 1,
+      totalJobs: 1,
+      errorCode: null,
+      quickReadDone: true,
+    });
     expect(stored?.active).toBeUndefined();
     expect(stored?.preferences).toBeNull();
     expect(stored?.jobs).toEqual([]);

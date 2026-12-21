@@ -43,6 +43,7 @@ const matchSchema = z.object({
 const matchRunSchema = z.object({
   id: z.string(),
   status: z.enum(MATCH_RUN_STATUSES),
+  consideredJobs: z.number().int().nonnegative().default(0),
   totalJobs: z.number().int().nonnegative(),
   scoredJobs: z.number().int().nonnegative(),
   incomplete: z.boolean(),

@@ -127,8 +127,8 @@ every open job the person may see and does not track
 - Gemini gives each job one number: 3 the person should clearly apply, 2 a reasonable application, 1 related but a poor fit (wrong level or a neighbouring field), 0 not for them. The prompt says to judge by meaning and not by shared words, that a job about teaching, selling, documenting or recruiting for a skill is not a job using it, and that more than 2 years short of the required experience is at most 1.
 - The best 20 with at least 1 go on to the detailed check, higher rating first, then in the order of the ranking. The run then keeps only their text.
 - A job rated 0 is remembered as not suitable for these preferences and this job text, so the next run goes on to other jobs. It is never shown. A job rated 1 or more that was not among the 20 is considered again next time.
-- A job missing from the answer counts as unrated and comes after the rated ones, in the order of the ranking. When a request fails for another reason than a refused key or a used-up limit, its 50 jobs count as unrated, so a run never fails because of the quick read alone.
-- When no job is rated 1 or more, the run is complete with nothing to score.
+- A job missing from the answer counts as unrated and comes after the rated ones, in the order of the ranking. When a request fails for another reason than a refused key or a used-up limit, its 50 jobs count as unrated, so a run never fails because of the quick read alone. When both fail, the first 20 of the ranking are checked in detail.
+- Only when every job is rated 0 is the run complete with nothing to score. A failing Gemini must never look like "no suitable jobs".
 
 **What was measured** (made-up set, 310 jobs, 10 profiles, 121 best jobs; share of the best jobs among the first 20 / 50 / 100)
 
@@ -140,6 +140,8 @@ every open job the person may see and does not track
 | Meaning, too senior jobs last | 77% | 97% | 99% |
 
 Five small models and other ways of writing the texts gave at most the same. So ranking by meaning loses almost nothing among the first 100 but cannot pick the best 20 itself; that needs reading, which is what the quick read is for.
+
+With the quick read, 98% (119 of 121) of the best jobs were among the 20 chosen. DeepSeek V4.1 Flash stood in for Gemini, rating the exact prompts without seeing the grades; the real Gemini has not been measured on this set. No best job was rated 0. One of the two missed was not among the first 100, the other had too many equally rated jobs before it and comes back in the next run.
 
 **Experience limit** (in `matching.score.ts`)
 

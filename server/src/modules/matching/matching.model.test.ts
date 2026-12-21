@@ -53,6 +53,9 @@ describe('MatchRun model', () => {
     expect(created.status).toBe('QUEUED');
     expect(created.active).toBe(true);
     expect(created.errorCode).toBeNull();
+    expect(created.consideredJobs).toBe(0);
+    expect(created.quickReadDone).toBe(false);
+    expect(created.totalJobs).toBe(1);
     expect(created.scoredJobs).toBe(0);
     expect(created.createdAt).toBeInstanceOf(Date);
 
@@ -96,6 +99,13 @@ describe('MatchRun model', () => {
     expect(activeIndex?.partialFilterExpression).toEqual({ active: true });
   });
 
+  it('stores consideredJobs and the quick-read marker', async () => {
+    const created = await MatchRun.create(
+      runDoc({ consideredJobs: 100, quickReadDone: true, totalJobs: 20 }),
+    );
+    expect(created).toMatchObject({ consideredJobs: 100, quickReadDone: true, totalJobs: 20 });
+  });
+
   it('builds the 24-hour TTL index and the per-user time index', async () => {
     const indexes = await MatchRun.collection.indexes();
     const ttl = indexes.find((index) => JSON.stringify(index.key) === '{"createdAt":1}');
@@ -125,12 +135,18 @@ describe('JobMatch model', () => {
     };
   }
 
-  it('defaults score to null and limitedByExperience to false, stores requirements, and allows one match per user and job', async () => {
+  it('defaults score to null, limitedByExperience to false and notSuitable to false, stores requirements, and allows one match per user and job', async () => {
     const base = matchDoc({ score: undefined, requirements: undefined });
     const created = await JobMatch.create(base);
     expect(created.score).toBeNull();
     expect(created.requirements).toEqual([]);
     expect(created.limitedByExperience).toBe(false);
+    expect(created.notSuitable).toBe(false);
+
+    const rejection = await JobMatch.create(
+      matchDoc({ score: null, notSuitable: true, requirements: [] }),
+    );
+    expect(rejection.notSuitable).toBe(true);
 
     await expect(JobMatch.create(matchDoc({ userId: base.userId, jobId: base.jobId }))).rejects.toThrow(
       /duplicate key/i,
