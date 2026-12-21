@@ -57,7 +57,7 @@ These documents are the source of truth. If implementation requires changing an 
 - Keep the extraction worker separate from the Express request-handling process.
 - Communicate with the worker through BullMQ and Redis.
 - Use REST APIs for frontend-backend communication.
-- Use polling for extraction status in V1. Do not introduce WebSockets without a concrete requirement.
+- Push extraction status with Server-Sent Events; polling is the fallback. Do not introduce WebSockets without a concrete requirement (a two-way feature).
 - Keep shared job opportunities separate from user-specific application records.
 - Follow the architecture documented in `docs/ARCHITECTURE.md`.
 

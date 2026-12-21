@@ -87,8 +87,8 @@ A shared job and a person's application to it are stored separately, so one user
    **7b. Fall back to Crawl4AI (optional, off by default).** If Playwright cannot read the page, or `robots.txt` does not allow it, the worker asks a self-hosted Crawl4AI container for the page once. LinkedIn job and post pages go straight there. The container opens the page through its own proxy, which also reaches public addresses only, and returns the HTML. Private addresses and blocked domains never get this second try.
 8. **Read the page.** The worker reads the JSON-LD, metadata and text. LinkedIn pages have their own small reader.
 9. **Fill the gaps (optional).** Only if needed and only if a Gemini key is configured, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
-10. **Save the draft.** The worker saves the draft and the current stage in MongoDB.
-11. **Poll.** The client polls `GET /api/extractions/:id` until the task is `COMPLETED` or `FAILED`.
+10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
+11. **Push.** The API reads the changed task and pushes it to the client over `GET /api/extractions/:id/events` (Server-Sent Events) until it is `COMPLETED` or `FAILED`. If the stream is unavailable, the client polls `GET /api/extractions/:id`.
 12. **Review and confirm.** The user edits the draft and chooses public or private. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.
 
 **Design decisions**
@@ -97,7 +97,7 @@ A shared job and a person's application to it are stored separately, so one user
 - **Worker kept separate from the API.** A slow or crashing page extraction cannot block API requests.
 - **SSRF protection.** Submitted URLs are checked in layers: URL syntax, a domain denylist, DNS resolution (every address must be public), `robots.txt`, and every redirect hop.
 - **Ownership on every query.** The signed-in user always comes from the server-side session, never from the request body.
-- **Polling, not WebSockets,** in Version 1, to keep the design simple.
+- **Server-Sent Events, not WebSockets.** Progress only flows from the server to the browser, so plain HTTP is enough and the session and ownership checks apply unchanged. Polling is the fallback.
 
 Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATABASE.md](docs/DATABASE.md), [docs/API.md](docs/API.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -127,7 +127,8 @@ Every response is `{ success, data }` or `{ success: false, error }`. All routes
 | `GET /api/jobs/:id`, `PATCH /api/jobs/:id`, `DELETE /api/jobs/:id` | View, edit, delete a job (edit and delete: owner only) |
 | `POST /api/applications`, `GET /api/applications` | Bookmark a job; my tracker |
 | `GET /api/applications/:id`, `PATCH /api/applications/:id`, `DELETE /api/applications/:id` | Read, update status and notes, remove |
-| `POST /api/extractions`, `GET /api/extractions/:id` | Start extraction from a URL; poll its status |
+| `POST /api/extractions`, `GET /api/extractions/:id` | Start extraction from a URL; read its status |
+| `GET /api/extractions/:id/events` | Stream its progress (Server-Sent Events) |
 | `POST /api/extractions/:id/confirm` | Confirm the reviewed result and create the job |
 | `GET /api/dashboard` | The four dashboard numbers |
 
@@ -291,7 +292,7 @@ Version 1 has these limits on purpose.
 
 - **LinkedIn needs the optional Crawl4AI fallback.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, the fallback ignores `robots.txt` on every site, and LinkedIn refused 3 of 10 job pages in a test and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
 - **Extraction depends on the site.** Pages behind a login or CAPTCHA, or with little structured data, may produce partial results. The user always reviews them first.
-- **Polling, not real-time.** The client asks for the extraction status repeatedly. This is simple, but every poll is a request.
+- **One open connection per running extraction.** Over HTTP/1.1 a browser allows about six connections per host, so production should use HTTP/2. If the connection fails, the client polls instead.
 - **No communities yet.** A job is either public or private. Community sharing is planned for Version 2.
 - **One parent domain in production.** The session cookie is `SameSite=Lax`, so the frontend and the API must be on one parent domain over https (for example `app.example.com` and `api.example.com`).
 
@@ -301,7 +302,6 @@ Version 1 has these limits on purpose.
 
 - **Communities.** Create a community, become its admin, appoint moderators, and invite people or accept join requests. Add community-only job visibility so a group of friends can share jobs privately.
 - **LinkedIn within its rules.** Replace the Crawl4AI route with one that respects each site's terms, for example AI-assisted extraction from content the user provides.
-- **WebSockets instead of polling.** Push the extraction result to the browser and cut the repeated status requests.
 - **Also planned:** notifications, expired-job detection, resume parsing, **AI powered job recommendations in Explore page** and a browser extension.
 
 

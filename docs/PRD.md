@@ -159,7 +159,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 - Employer accounts.
 - Resume parsing.
 - Personalized AI recommendations.
-- Real-time WebSocket updates.
+- Real-time WebSocket updates (extraction progress is pushed with Server-Sent Events).
 - Advanced job filtering.
 - Complex analytics.
 

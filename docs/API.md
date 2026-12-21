@@ -80,6 +80,7 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | DELETE | `/applications/:id` | session, owner | Remove from the tracker |
 | POST | `/extractions` | session | Start extracting a job page (202; 200 if one is already running for that URL) |
 | GET | `/extractions/:id` | session, owner | Poll an extraction task |
+| GET | `/extractions/:id/events` | session, owner | Stream an extraction task's changes (Server-Sent Events) |
 | POST | `/extractions/:id/confirm` | session, owner | Save the reviewed draft as a job (201; 200 on repeat) |
 | GET | `/dashboard` | session | The caller's summary numbers |
 
@@ -389,7 +390,20 @@ Errors:
 
 #### `GET /api/extractions/:id`
 
-Poll for progress (V1 uses polling, not WebSockets). Responds `200` with `{ "data": { "task": { ... } } }`. A task still unfinished after about 5 minutes is reported as `FAILED` with `TASK_TIMEOUT`. Errors: `400 VALIDATION_ERROR` (malformed id), `404 NOT_FOUND`.
+The task as it is now. The client polls this when the event stream is unavailable. Responds `200` with `{ "data": { "task": { ... } } }`. A task still unfinished after about 5 minutes is reported as `FAILED` with `TASK_TIMEOUT`. Errors: `400 VALIDATION_ERROR` (malformed id), `404 NOT_FOUND`.
+
+#### `GET /api/extractions/:id/events`
+
+Pushes progress as Server-Sent Events (`docs/DECISIONS.md` section Z). Responds `200` with `Content-Type: text/event-stream` and sends the current task at once, then again after every change:
+
+```
+event: task
+data: {"task":{ ... }}
+```
+
+`task` is the same object as above, without the `success` envelope. Lines starting with `:` are heartbeats. The stream ends when the task is `COMPLETED` or `FAILED`, and otherwise after 5 minutes; reconnect to continue. Delivery is best effort: a client should still call `GET /api/extractions/:id` now and then (ours does every 30 s).
+
+Errors, sent as ordinary JSON before the stream starts: `400 VALIDATION_ERROR` (malformed id), `404 NOT_FOUND`, `429 TOO_MANY_STREAMS` (5 open streams for this user), `503 EXTRACTION_UNAVAILABLE` (no Redis configured, or the server is stopping). Poll instead.
 
 #### `POST /api/extractions/:id/confirm`
 

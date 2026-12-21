@@ -32,6 +32,7 @@ Per `CLAUDE.md`, changing a Docs-sourced decision requires explaining why and as
 - **Detail:** the worker runs as its own process (entry `src/workers/extraction.worker.ts`), never inside an API request. The frontend polls extraction status; no WebSockets in V1. A Job is never auto-published when extraction finishes; the user must confirm.
 - **Reason (Docs):** user verification is required before an extracted job is published; WebSockets are out of V1 scope.
 - **Status (updated 2026-12-15):** implemented (section J). Never run on a deployed host.
+- **Superseded in part (2026-12-21):** progress is now pushed with Server-Sent Events and polling is the fallback (section Z). WebSockets are still not used.
 
 ### A4. Job data and application tracking kept separate
 - **Source:** Docs (`CLAUDE.md`, `docs/DATABASE.md`, `docs/PRD.md`).
@@ -1042,3 +1043,24 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 
 ### Y6. The token
 - **Source:** Assistant. `CRAWL4AI_API_TOKEN` needs at least 32 characters and lives only in `server/.env`; a short one or the placeholder stops the worker from starting.
+
+## Z. Pushed extraction progress (2026-12-21)
+
+### Z1. Server-Sent Events, with polling as the fallback
+- **Source:** User. Replaces the polling part of A3.
+- **Reason:** a poll costs about five MongoDB operations even when nothing changed, so load grew with the number of waiting users.
+- **Why not WebSockets:** updates flow one way. SSE is plain HTTP, so the session, ownership and rate-limit code applies unchanged, and browsers reconnect by themselves. A two-way feature such as chat would be a reason to look again.
+
+### Z2. How a change reaches the browser
+- **Source:** Assistant (approved plan).
+- **Detail:** the worker saves the change, then publishes the task id (nothing else) on the Redis channel `extraction:changed`. Each API process has one subscriber connection. It reads the task as its owner and sends it. Reads of one stream never overlap, so an older state cannot follow a newer one.
+- **Best effort:** a failed announcement never fails an extraction. While the stream is live the client still polls every 30 s, which covers a lost message and triggers the `TASK_TIMEOUT` check.
+
+### Z3. Limits of a stream
+- **Source:** Assistant (approved plan).
+- **Detail:** at most 5 per user per API process (`429 TOO_MANY_STREAMS`), a heartbeat every 20 s, and an end after 5 minutes, when the browser reconnects and its session is checked again. On shutdown the API ends its streams first, because the HTTP server waits for open responses.
+- **Known limit:** over HTTP/1.1 a browser allows about six connections per host across tabs, and each stream holds one. Serve production over HTTP/2.
+
+### Z4. The extraction rate limit is configurable
+- **Source:** User.
+- **Detail:** `EXTRACTION_JOBS_PER_MINUTE` (worker, 1-600, default 10 as before) is shared by all workers on the queue. At scale it is reached long before polling is a problem. Raising it helps only if `EXTRACTION_CONCURRENCY`, the number of workers and the Gemini quota allow it.

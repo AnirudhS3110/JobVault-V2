@@ -370,6 +370,7 @@ Added by the extraction milestone (all in `server/.env.example` with placeholder
 | `GEMINI_MODEL_PRIMARY` | worker | if a key is set | model id, no default in code |
 | `GEMINI_MODEL_FALLBACK` | worker | no | model id |
 | `EXTRACTION_CONCURRENCY` | worker | no | 2 (1-4) |
+| `EXTRACTION_JOBS_PER_MINUTE` | worker | no | 10 (1-600) |
 | `EXTRACTION_NAV_TIMEOUT_MS` / `EXTRACTION_TASK_TIMEOUT_MS` | worker | no | 20000 / 60000 |
 | `CRAWL4AI_ENABLED` | worker | no | `false` |
 | `CRAWL4AI_URL` / `CRAWL4AI_TIMEOUT_MS` | worker | no | `http://127.0.0.1:11235` / 45000 (10000-60000) |
