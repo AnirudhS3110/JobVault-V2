@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 export default defineConfig([
   globalIgnores(['dist', 'coverage']),
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'scripts/**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       globals: globals.node,
@@ -41,6 +41,16 @@ export default defineConfig([
       'src/modules/resume/resume.processor.ts',
       'src/modules/resume/resume.draft.ts',
       'src/modules/resume/resume.model.ts',
+      'src/modules/matching/matching.processor.ts',
+      'src/modules/matching/matching.prompt.ts',
+      'src/modules/matching/matching.score.ts',
+      'src/modules/matching/matching.content.ts',
+      'src/modules/matching/match-run.model.ts',
+      'src/modules/matching/job-match.model.ts',
+      'src/modules/embeddings/embedding.processor.ts',
+      'src/modules/embeddings/embedder.ts',
+      'src/modules/embeddings/search-vector.model.ts',
+      'src/modules/embeddings/embedding.config.ts',
     ],
     ignores: ['**/*.test.ts'],
     rules: {

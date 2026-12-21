@@ -4,6 +4,7 @@ import { Application, type ApplicationStatus } from '../applications/application
 import { User } from '../auth/user.model.js';
 import { activeCommunityIds, assertCanShare } from '../communities/community-access.js';
 import { Community } from '../communities/community.model.js';
+import { toJobContent, type JobContent } from '../matching/matching.content.js';
 import { Job, type IJob, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
   CreateJobInput,
@@ -487,4 +488,135 @@ export async function deleteJob(
   if (!deleted) {
     throw new AppError(404, 'NOT_FOUND', 'Job not found');
   }
+}
+
+// --- matching ----------------------------------------------------------------------------------
+
+/** UTC midnight of the current day. A job closing today is still open. */
+export function utcStartOfDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+function openClosingFilter(now: Date): JobFilter {
+  return {
+    $or: [{ closingDate: null }, { closingDate: { $gte: utcStartOfDay(now) } }],
+  };
+}
+
+export type MatchingCandidateJob = Pick<
+  LeanJob,
+  | '_id'
+  | 'title'
+  | 'company'
+  | 'description'
+  | 'location'
+  | 'employmentType'
+  | 'experience'
+  | 'salary'
+  | 'internshipDuration'
+  | 'skills'
+  | 'createdAt'
+>;
+
+export interface FindMatchingCandidatesOptions {
+  /** Jobs not to return, usually the ones the person already tracks. */
+  excludeJobIds?: readonly string[];
+  /** Pre-built whole-word, case-insensitive patterns for "mentions a wanted skill or role word". */
+  mentionPatterns?: readonly RegExp[];
+  /** Defaults to 500 newest. */
+  limit?: number;
+  now?: Date;
+}
+
+/**
+ * Candidate jobs for matching: PUBLIC, or COMMUNITY in a community the person is an ACTIVE member
+ * of. PRIVATE jobs are never candidates, not even the person's own. Deleted jobs, jobs whose
+ * closing day passed (UTC) and excluded ids are left out; newest first, up to 500 by default.
+ */
+export async function findMatchingCandidates(
+  userId: string,
+  options: FindMatchingCandidatesOptions = {},
+): Promise<MatchingCandidateJob[]> {
+  const now = options.now ?? new Date();
+  const excluded = (options.excludeJobIds ?? []).map((id) => new Types.ObjectId(id));
+  const mentionPatterns = options.mentionPatterns ?? [];
+  const conditions: JobFilter[] = [
+    { deletedAt: null },
+    openClosingFilter(now),
+  ];
+  const communityIds = await activeCommunityIds(userId);
+  const visibilityOptions: JobFilter[] = [{ visibility: 'PUBLIC' }];
+  if (communityIds.length > 0) {
+    visibilityOptions.push({ visibility: 'COMMUNITY', communityIds: { $in: communityIds } });
+  }
+  conditions.push({ $or: visibilityOptions });
+  if (excluded.length > 0) {
+    conditions.push({ _id: { $nin: excluded } });
+  }
+  if (mentionPatterns.length > 0) {
+    conditions.push({
+      $or: mentionPatterns.flatMap((pattern) => [
+        { title: pattern },
+        { description: pattern },
+        { skills: pattern },
+      ]),
+    });
+  }
+
+  return Job.find({ $and: conditions })
+    .select(
+      'title company description location employmentType experience salary internshipDuration skills createdAt',
+    )
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(options.limit ?? 500)
+    .lean<MatchingCandidateJob[]>();
+}
+
+export interface MatchingJobWithContent {
+  job: JobView;
+  content: JobContent;
+}
+
+/**
+ * Job views (never including description) for the given ids, using the same visibility rule as
+ * every other job read and leaving out deleted jobs and jobs whose closing day passed (UTC).
+ * Passing `includeContent: true` also returns the exact text that was scored, for the outdated check.
+ */
+export async function findMatchingJobViews(
+  viewerId: string,
+  jobIds: readonly string[],
+  options?: { now?: Date; includeContent?: false },
+): Promise<JobView[]>;
+export async function findMatchingJobViews(
+  viewerId: string,
+  jobIds: readonly string[],
+  options: { now?: Date; includeContent: true },
+): Promise<MatchingJobWithContent[]>;
+export async function findMatchingJobViews(
+  viewerId: string,
+  jobIds: readonly string[],
+  options: { now?: Date; includeContent?: boolean } = {},
+): Promise<JobView[] | MatchingJobWithContent[]> {
+  if (jobIds.length === 0) {
+    return [];
+  }
+  const now = options.now ?? new Date();
+  const jobs = await Job.find({
+    _id: { $in: jobIds },
+    deletedAt: null,
+    $and: [openClosingFilter(now), await visibleTo(viewerId)],
+  }).lean<LeanJob[]>();
+  const views = await toJobViews(jobs, viewerId, { includeDescription: false });
+  if (!options.includeContent) {
+    return views;
+  }
+  const viewById = new Map(views.map((view) => [view.id, view]));
+  const result: MatchingJobWithContent[] = [];
+  for (const job of jobs) {
+    const view = viewById.get(job._id.toString());
+    if (view) {
+      result.push({ job: view, content: toJobContent(job) });
+    }
+  }
+  return result;
 }

@@ -12,9 +12,12 @@ import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
 import { createShortLinkResolver } from '../modules/extraction/linkedin-short-link.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
 import { createRobotsChecker } from '../modules/extraction/robots.service.js';
+import { JobMatch } from '../modules/matching/job-match.model.js';
+import { MatchRun } from '../modules/matching/match-run.model.js';
 import { Resume, ResumeRead } from '../modules/resume/resume.model.js';
 import { redactSecrets } from '../utils/redact.js';
 import { startExtractionWorker } from './extraction.runtime.js';
+import { startMatchingWorker, type MatchingWorkerHandle } from './matching.runtime.js';
 import { startResumeWorker, type ResumeWorkerHandle } from './resume.runtime.js';
 
 /**
@@ -62,7 +65,13 @@ async function main(): Promise<void> {
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
-  await Promise.all([ExtractionTask.init(), Resume.init(), ResumeRead.init()]);
+  await Promise.all([
+    ExtractionTask.init(),
+    Resume.init(),
+    ResumeRead.init(),
+    MatchRun.init(),
+    JobMatch.init(),
+  ]);
   log('Connected to MongoDB');
   log(describeAi(config));
   log(describeFallback(config));
@@ -107,23 +116,36 @@ async function main(): Promise<void> {
   log(`Extraction worker started (concurrency ${config.concurrency}, at most ${config.jobsPerMinute} per minute)`);
 
   let resumeHandle: ResumeWorkerHandle | undefined;
+  let matchingHandle: MatchingWorkerHandle | undefined;
   if (config.ai) {
     const ai = config.ai;
+    const readKey = createUserKeyReader({
+      encryptionSecret: ai.encryptionSecret,
+      onEvent: (event) => log(`ai key: ${event}`),
+    });
     resumeHandle = startResumeWorker({
       redisUrl: config.redisUrl,
       deps: {
         encryptionSecret: ai.encryptionSecret,
         models: ai.models,
-        readKey: createUserKeyReader({
-          encryptionSecret: ai.encryptionSecret,
-          onEvent: (event) => log(`ai key: ${event}`),
-        }),
+        readKey,
         createTransport: (apiKey) => createGeminiTransport(apiKey),
         log: (event) => log(`resume ${event.readId} ${event.outcome}`),
       },
       log,
     });
     log('Resume worker started (concurrency 1)');
+    matchingHandle = startMatchingWorker({
+      redisUrl: config.redisUrl,
+      deps: {
+        models: ai.models,
+        readKey,
+        createTransport: (apiKey) => createGeminiTransport(apiKey),
+        log: (event) => log(`matching ${event.runId} ${event.outcome}`),
+      },
+      log,
+    });
+    log('Matching worker started (concurrency 1)');
   }
 
   let stopping = false;
@@ -136,6 +158,7 @@ async function main(): Promise<void> {
     setTimeout(() => process.exit(1), 30_000).unref();
     await handle.close(); // lets running tasks finish
     await resumeHandle?.close();
+    await matchingHandle?.close();
     publisher.close();
     await fetcher.close();
     await disconnectDatabase();

@@ -13,12 +13,16 @@ import { createExtractionProducer, type ExtractionProducer } from './modules/ext
 import { createExtractionStreams, type ExtractionStreams } from './modules/extraction/extraction.stream.js';
 import { JobPreferences } from './modules/job-preferences/job-preferences.model.js';
 import { Job } from './modules/jobs/job.model.js';
+import { JobMatch } from './modules/matching/job-match.model.js';
+import { MatchRun } from './modules/matching/match-run.model.js';
+import { createMatchingProducer, type MatchingProducer } from './modules/matching/matching.queue.js';
 import { Resume, ResumeRead } from './modules/resume/resume.model.js';
 import { createResumeProducer, type ResumeProducer } from './modules/resume/resume.queue.js';
 
 let server: Server | undefined;
 let extractionProducer: ExtractionProducer | undefined;
 let resumeProducer: ResumeProducer | undefined;
+let matchingProducer: MatchingProducer | undefined;
 let extractionSubscriber: ExtractionSubscriber | undefined;
 let extractionStreams: ExtractionStreams | undefined;
 
@@ -43,15 +47,18 @@ async function start(): Promise<void> {
     CommunityMembership.init(),
     Resume.init(),
     ResumeRead.init(),
+    MatchRun.init(),
+    JobMatch.init(),
   ]);
 
   // Without Redis the API still runs; only URL extraction answers 503.
   extractionProducer = env.REDIS_URL ? createExtractionProducer(env.REDIS_URL) : undefined;
   resumeProducer = env.REDIS_URL ? createResumeProducer(env.REDIS_URL) : undefined;
+  matchingProducer = env.REDIS_URL ? createMatchingProducer(env.REDIS_URL) : undefined;
   extractionSubscriber = env.REDIS_URL ? createExtractionSubscriber(env.REDIS_URL) : undefined;
   extractionStreams = extractionSubscriber && createExtractionStreams({ events: extractionSubscriber });
   if (!extractionProducer) {
-    console.warn('REDIS_URL is not set: URL extraction and resume reading are disabled');
+    console.warn('REDIS_URL is not set: URL extraction, resume reading and matching are disabled');
   }
 
   if (!env.AI_KEY_ENCRYPTION_SECRET) {
@@ -63,6 +70,10 @@ async function start(): Promise<void> {
     resume: {
       encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null,
       queue: resumeProducer ?? null,
+    },
+    matching: {
+      encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null,
+      queue: matchingProducer ?? null,
     },
     extraction: {
       queue: extractionProducer ?? null,
@@ -97,6 +108,7 @@ async function shutdown(signal: string): Promise<void> {
     }
     await extractionProducer?.close();
     await resumeProducer?.close();
+    await matchingProducer?.close();
     await disconnectDatabase();
     process.exit(0);
   } catch (err) {

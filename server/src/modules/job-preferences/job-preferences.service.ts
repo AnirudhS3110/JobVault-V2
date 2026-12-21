@@ -1,3 +1,5 @@
+import { JobMatch } from '../matching/job-match.model.js';
+import { MatchRun } from '../matching/match-run.model.js';
 import { JobPreferences, type IJobPreferences, type JobType } from './job-preferences.model.js';
 import type { SaveJobPreferencesInput } from './job-preferences.validation.js';
 
@@ -55,7 +57,28 @@ export async function saveJobPreferences(
   return toView(saved);
 }
 
-/** Deletes the caller's own record. Works when there is none. */
+/**
+ * Deletes the caller's own record, stops an active match run as CANCELLED (removing its copies)
+ * and deletes the caller's matches. Works when there is none. Cancelling the run happens before
+ * deleting matches, so a worker write racing this request either happens before the run is ended
+ * (and is then deleted below) or sees the run inactive and removes its own write.
+ */
 export async function deleteJobPreferences(userId: string): Promise<void> {
   await JobPreferences.deleteOne({ userId });
+  await MatchRun.updateMany(
+    {
+      userId,
+      $or: [{ active: true }, { status: { $in: ['QUEUED', 'PROCESSING'] } }],
+    },
+    {
+      $set: {
+        status: 'FAILED',
+        errorCode: 'CANCELLED',
+        preferences: null,
+        jobs: [],
+      },
+      $unset: { active: 1 },
+    },
+  );
+  await JobMatch.deleteMany({ userId });
 }
