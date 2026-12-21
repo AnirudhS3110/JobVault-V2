@@ -390,6 +390,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Detail:** one small function (a Node `http` server handling forwarding and `CONNECT`, about 150 lines) that reuses the same pinned lookup as the `robots.txt` fetch, applies the denylist per host and caps bytes per task. HTTPS stays end to end through `CONNECT`. `page.route` stays as a first layer. No further networking abstraction.
 
 ### J7. Gemini: two configurable models, bounded fallback, no quota assumptions
+- **Amended 2026-12-22 by section AD:** for links, 30 s per call, 60 s per read and 8,192 output tokens; the answer is checked value by value instead of being refused as a whole; a Gemini failure can end the task.
 - **Amended 2026-12-21 by section AA (User):** the key is each user's own, and a refused key is marked `REJECTED` instead of pausing AI for 15 minutes. The model chain is unchanged.
 - **Source:** User (models and ordering); error handling Assistant (approved plan).
 - **Detail:** primary `GEMINI_MODEL_PRIMARY` (the user's value: `gemini-3.8-flash`), fallback `GEMINI_MODEL_FALLBACK` (`gemini-3.5-flash-lite`), then deterministic extraction. The user states these IDs are verified against Google's current model documentation; the Assistant has not checked them. No model name appears in application code. AI is enabled only when the key and the primary model are both set.
@@ -1083,6 +1084,7 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - **Detail:** a button leads to Google AI Studio; the user pastes the key into JobVault. The worker no longer reads `GEMINI_API_KEY`, so it cannot be used for other people by mistake. The models stay a server setting.
 
 ### AA2. A key unlocks AI help, not link reading
+- **Replaced on 2026-12-22 by AD1 (User):** reading a link now needs a key.
 - **Source:** User (chosen over locking all link reading).
 - **Reason:** reading a link works without AI; a key only fills in more of the form. (Originally: Gemini was asked only when the title or company was missing. Changed by AA6.)
 
@@ -1097,10 +1099,12 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - **One extractor per task:** an extractor remembers refusals and cooldowns, so sharing one would let one user's key affect others. The cost is that a model cooldown is no longer remembered between tasks.
 
 ### AA5. Offering it
+- **Amended on 2026-12-22 by AD1:** the card takes the place of the link box until a key is saved. There is no offer to read a link again with AI.
 - **Source:** Assistant (approved plan).
 - **Detail:** on Add job, in Profile, and on a draft whose title or company is missing. After saving a key there, the link can be read again as a new task, which counts towards the daily limit.
 
 ### AA6. AI is asked whenever a field is empty (2026-12-21)
+- **Replaced on 2026-12-22 by AD2 (User):** Gemini reads every page. The check that a value is on the page stays as described here.
 - **Source:** User. Experience, skills and salary are often stated only inside the description, so asking only about a missing title or company left them empty.
 - **Detail:** with a key saved, Gemini is asked when any field it could fill is empty (`hasAiGaps`), which is nearly every posting. Its text includes the JSON-LD description when the page does not show it.
 - **Priority is unchanged:** it fills empty fields only. A value read from the page is never replaced, and the description is never written by AI.
@@ -1217,3 +1221,38 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 - **Reason:** fusing keywords and meaning found 67% of the best jobs in the first 20, meaning alone 75%, and no model or wording got past 77%; but 99% were among the first 100. A quick read by Gemini chooses the 20 out of those 100.
 - **Cost:** two more, short Gemini requests per run on the user's key (6 instead of 4).
 - The model changed from bge-small to arctic-embed-s: same size and speed, slightly better on the test set, and the files come from its maker.
+
+---
+
+## AD. Links are read by Gemini, with the user's own key (2026-12-22)
+
+Design: `docs/superpowers/specs/2026-12-21-gemini-link-reading-design.md`. Scores: `server/evaluation/extraction/README.md`.
+
+### AD1. Reading a link needs the user's own working key
+- **Source:** User. Replaces AA2. A user without a key enters the job by hand.
+- **Detail:** the API answers `409 AI_KEY_REQUIRED` and creates no task. The worker looks the key up again before it opens anything, because a key can be removed or refused in between. Without `AI_KEY_ENCRYPTION_SECRET` nobody can save a key, so submitting answers `503`.
+- **Cost:** people who read links without a key lose that until they add one.
+
+### AD2. Gemini reads the page, code checks every answer
+- **Source:** User ("fill all places by just using Gemini"). Replaces AA6.
+- **Reason:** before, the title was the first `h1` of the page and AI was not allowed to correct it. On 28 real job pages that gave titles such as "Sorry, Internet Explorer 11 is no longer supported by SmartRecruiters" and "job details".
+- **Detail:** Gemini gets the page title, the headings, the site's own job data and the visible text, and says whether the page shows one job, a list or no job. Each value must be on the page (`gemini.grounding.ts`). A bad value is dropped alone; before, one skill that was too long discarded the whole answer.
+- Gemini still never writes the description. It marks the first and last words and the code copies that part of the page.
+
+### AD3. The site's own job data wins
+- **Source:** Assistant, approved by the User with the design.
+- **Reason:** most job sites publish the title, company and place for search engines, in separate fields. Small errors in that data (raw line breaks, trailing commas, `&amp;`, a type written as a URL) are repaired instead of discarding it.
+- With several postings on a page, only the one named by the page's title or main heading counts. A single posting is trusted as it is.
+- If Gemini cannot answer, a page with this data still gives a draft.
+
+### AD4. A CAPTCHA script does not make a page unreadable
+- **Source:** Assistant, approved with the design.
+- **Reason:** Greenhouse, SmartRecruiters and every site behind Cloudflare load such a script on readable pages. 9 of 47 real job pages were refused for it.
+- **Detail:** it counts only on a page with no job data and under 1,500 characters of text. Nothing is solved or signed in to, as before.
+
+### AD5. One plain sentence and the form
+- **Source:** User. "This website can't be read. Enter the job details yourself and post it." stands above the empty form, with the link filled in. A closed page, a list of jobs, a missing key and a Gemini failure have their own sentence (`extraction.messages.ts`).
+
+### AD6. A set of real pages decides
+- **Source:** Assistant, approved with the design.
+- **Detail:** 59 pages from 37 sites with answers typed by hand, 13 of them kept for a final check. `npm run evaluate:extraction` scores a change. The saved pages are other companies' content, so they stay on the developer's machine and out of Git.
