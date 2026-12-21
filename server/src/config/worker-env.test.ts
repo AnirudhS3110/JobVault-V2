@@ -11,6 +11,7 @@ describe('loadWorkerConfig', () => {
       mongoUri: base.MONGODB_URI,
       redisUrl: base.REDIS_URL,
       concurrency: 2,
+      jobsPerMinute: 10,
       navigationTimeoutMs: 20_000,
       taskTimeoutMs: 60_000,
       extraRestrictedDomains: [],
@@ -32,12 +33,16 @@ describe('loadWorkerConfig', () => {
     expect(loadWorkerConfig({ ...base, EXTRACTION_CONCURRENCY: '', EXTRACTION_BLOCKED_DOMAINS: '' }).concurrency).toBe(2);
   });
 
-  it.each([['EXTRACTION_CONCURRENCY', '0'], ['EXTRACTION_CONCURRENCY', '9'], ['EXTRACTION_NAV_TIMEOUT_MS', '10'], ['EXTRACTION_TASK_TIMEOUT_MS', 'abc']])(
+  it.each([['EXTRACTION_CONCURRENCY', '0'], ['EXTRACTION_CONCURRENCY', '9'], ['EXTRACTION_JOBS_PER_MINUTE', '0'], ['EXTRACTION_JOBS_PER_MINUTE', '601'], ['EXTRACTION_NAV_TIMEOUT_MS', '10'], ['EXTRACTION_TASK_TIMEOUT_MS', 'abc']])(
     'rejects %s=%s',
     (name, value) => {
       expect(() => loadWorkerConfig({ ...base, [name]: value })).toThrow(new RegExp(name));
     },
   );
+
+  it('reads how many extractions may start per minute', () => {
+    expect(loadWorkerConfig({ ...base, EXTRACTION_JOBS_PER_MINUTE: '60' }).jobsPerMinute).toBe(60);
+  });
 
   it('adds the configured blocked domains', () => {
     expect(loadWorkerConfig({ ...base, EXTRACTION_BLOCKED_DOMAINS: 'a.example, B.example' }).extraRestrictedDomains).toEqual([

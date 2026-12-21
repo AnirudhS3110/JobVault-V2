@@ -78,10 +78,11 @@ async function main(): Promise<void> {
   const handle = startExtractionWorker({
     redisUrl: config.redisUrl,
     concurrency: config.concurrency,
+    jobsPerMinute: config.jobsPerMinute,
     deps,
     log,
   });
-  log(`Extraction worker started (concurrency ${config.concurrency})`);
+  log(`Extraction worker started (concurrency ${config.concurrency}, at most ${config.jobsPerMinute} per minute)`);
 
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {

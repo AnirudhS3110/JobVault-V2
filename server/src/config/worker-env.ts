@@ -14,6 +14,7 @@ const workerEnvSchema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/, error: 'must be a redis:// or rediss:// URL' }),
   EXTRACTION_BLOCKED_DOMAINS: blockedDomainsField,
   EXTRACTION_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  EXTRACTION_JOBS_PER_MINUTE: z.coerce.number().int().min(1).max(600).default(10),
   EXTRACTION_NAV_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(20_000),
   EXTRACTION_TASK_TIMEOUT_MS: z.coerce.number().int().min(5000).max(180_000).default(60_000),
   CRAWL4AI_ENABLED: switchField,
@@ -51,6 +52,8 @@ export interface WorkerConfig {
   redisUrl: string;
   extraRestrictedDomains: string[];
   concurrency: number;
+  /** Extractions that may start per minute, shared by every worker on the queue. */
+  jobsPerMinute: number;
   navigationTimeoutMs: number;
   taskTimeoutMs: number;
   /** Null when AI help is not configured. */
@@ -78,6 +81,7 @@ export function loadWorkerConfig(source: Record<string, string | undefined>): Wo
     redisUrl: env.REDIS_URL,
     extraRestrictedDomains: env.EXTRACTION_BLOCKED_DOMAINS,
     concurrency: env.EXTRACTION_CONCURRENCY,
+    jobsPerMinute: env.EXTRACTION_JOBS_PER_MINUTE,
     navigationTimeoutMs: env.EXTRACTION_NAV_TIMEOUT_MS,
     taskTimeoutMs: env.EXTRACTION_TASK_TIMEOUT_MS,
     gemini: loadGeminiConfig(source),
