@@ -12,6 +12,8 @@ import {
   type RateLimitOptions,
 } from './middlewares/rate-limit.middleware.js';
 import { requestLogger } from './middlewares/request-logger.middleware.js';
+import type { AiKeysOptions } from './modules/ai-keys/ai-keys.service.js';
+import { createAiKeysRouter } from './modules/ai-keys/ai-keys.routes.js';
 import { applicationsRouter } from './modules/applications/applications.routes.js';
 import { configurePassport } from './modules/auth/auth.passport.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -22,6 +24,8 @@ import { jobsRouter } from './modules/jobs/jobs.routes.js';
 
 export interface AppOptions {
   extraction?: ExtractionRouterOptions;
+  /** Without an encryption secret, users cannot save their own Gemini key. */
+  aiKeys?: Partial<AiKeysOptions>;
   /** Rate limits. Defaults to DEFAULT_RATE_LIMITS, except under NODE_ENV=test where limiting is off unless given. */
   rateLimit?: RateLimitOptions;
 }
@@ -62,6 +66,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api/applications', applicationsRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/extractions', createExtractionRouter(options.extraction));
+  app.use('/api/ai-key', createAiKeysRouter(options.aiKeys));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

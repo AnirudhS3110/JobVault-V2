@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { deploymentWarnings } from './config/deployment-check.js';
 import { env } from './config/env.js';
+import { AiKey } from './modules/ai-keys/ai-key.model.js';
 import { Application } from './modules/applications/application.model.js';
 import { ExtractionTask } from './modules/extraction/extraction.model.js';
 import { createExtractionSubscriber, type ExtractionSubscriber } from './modules/extraction/extraction.events.js';
@@ -26,7 +27,7 @@ async function start(): Promise<void> {
   console.log('Connected to MongoDB');
 
   // Build indexes before serving traffic so the first requests never run unindexed.
-  await Promise.all([Job.init(), Application.init(), ExtractionTask.init()]);
+  await Promise.all([Job.init(), Application.init(), ExtractionTask.init(), AiKey.init()]);
 
   // Without Redis the API still runs; only URL extraction answers 503.
   extractionProducer = env.REDIS_URL ? createExtractionProducer(env.REDIS_URL) : undefined;
@@ -36,7 +37,12 @@ async function start(): Promise<void> {
     console.warn('REDIS_URL is not set: URL extraction is disabled');
   }
 
+  if (!env.AI_KEY_ENCRYPTION_SECRET) {
+    console.warn('AI_KEY_ENCRYPTION_SECRET is not set: users cannot save their own Gemini key');
+  }
+
   const app = createApp({
+    aiKeys: { encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null },
     extraction: {
       queue: extractionProducer ?? null,
       streams: extractionStreams ?? null,
