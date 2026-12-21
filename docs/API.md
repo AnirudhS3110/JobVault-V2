@@ -408,7 +408,7 @@ The task object (never contains the user id or raw page content):
 | `PAGE_TIMEOUT`, `NAVIGATION_FAILED` | The page could not be loaded in time |
 | `UNSUPPORTED_CONTENT` | The URL is not an HTML page (a PDF or download, for example) |
 | `JOB_LIST` | The page lists several jobs and none of them is its subject |
-| `NOTHING_EXTRACTED` | No job was found on the page, for example because it has closed |
+| `NOTHING_EXTRACTED` | No job was found on the page, for example because it has closed, or the site answered 404 or 410 |
 | `AI_KEY_MISSING` | The Gemini key was removed before the page was read |
 | `AI_KEY_REJECTED` | Google refused the key |
 | `RATE_LIMITED` | The key's Gemini limit is reached; try again later |

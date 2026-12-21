@@ -302,7 +302,17 @@ describe('access barriers and bad pages', () => {
     expect(await stored(id)).toMatchObject({ errorCode: 'ACCESS_RESTRICTED', extractedData: null });
   });
 
-  it.each([404, 500, 301])('HTTP %i is NAVIGATION_FAILED', async (status) => {
+  it.each([404, 410])('HTTP %i says that there is no such job', async (status) => {
+    const id = await newTask();
+    const { deps, events } = rig({ page: { html: jobPage, finalUrl: URL_OK, status } });
+
+    await processExtractionTask(id, deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'NOTHING_EXTRACTED' });
+    expect(events).toContainEqual(expect.objectContaining({ stage: 'PAGE_REFUSED', outcome: `HTTP ${status}` }));
+  });
+
+  it.each([500, 301])('HTTP %i is NAVIGATION_FAILED', async (status) => {
     const id = await newTask();
 
     await processExtractionTask(id, rig({ page: { html: '', finalUrl: URL_OK, status } }).deps);
@@ -711,7 +721,7 @@ describe('the chrome reader path', () => {
     ['a redirect to a restricted site', { obeysRobots: false, page: { html: jobPage, finalUrl: 'https://lnkd.in/abc', status: 200 } }, 'SITE_RESTRICTED'],
     ['a redirect to LinkedIn', { obeysRobots: false, page: { html: jobPage, finalUrl: LINKEDIN, status: 200 } }, 'SITE_RESTRICTED'],
     ['a file that is not a page', { obeysRobots: false, fetchError: new PageFetchError('UNSUPPORTED_CONTENT') }, 'UNSUPPORTED_CONTENT'],
-    ['an error status on the page', { obeysRobots: false, page: { html: '', finalUrl: URL_OK, status: 404 } }, 'NAVIGATION_FAILED'],
+    ['an error status on the page', { obeysRobots: false, page: { html: '', finalUrl: URL_OK, status: 500 } }, 'NAVIGATION_FAILED'],
     ['a blocked address', { obeysRobots: false, fetchError: new PageFetchError('URL_BLOCKED') }, 'URL_BLOCKED'],
   ])('reports %s from the chrome reader as %s', async (_name, options, code) => {
     const id = await newTask();
@@ -864,7 +874,8 @@ describe('Crawl4AI as the backup of the chrome reader', () => {
     ['AI_KEY_REJECTED', { page: barePage, aiResult: { ok: false, reason: 'AUTH' } }],
     ['AI_KEY_MISSING', { withoutKey: true }],
     ['UNSUPPORTED_CONTENT', { fetchError: new PageFetchError('UNSUPPORTED_CONTENT') }],
-    ['NAVIGATION_FAILED', { page: { html: '', finalUrl: URL_OK, status: 404 } }],
+    ['NOTHING_EXTRACTED', { page: { html: '', finalUrl: URL_OK, status: 404 } }],
+    ['NAVIGATION_FAILED', { page: { html: '', finalUrl: URL_OK, status: 500 } }],
     ['URL_BLOCKED', { page: { html: jobPage, finalUrl: 'http://10.0.0.1/', status: 200 } }],
   ])('is not used for %s when it would be the same again', async (code, chrome) => {
     const id = await newTask();

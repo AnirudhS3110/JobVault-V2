@@ -96,12 +96,18 @@ type TaskUpdate = Partial<
 >;
 
 class TaskFailure extends Error {
-  constructor(public readonly code: ExtractionErrorCode) {
+  constructor(
+    public readonly code: ExtractionErrorCode,
+    /** The site itself said so: another reader would get the same answer. */
+    public readonly isFinal = false,
+  ) {
     super(code);
   }
 }
 
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
+/** The site says that there is no such page, for example because the job was taken down. */
+const GONE_STATUSES = new Set([404, 410]);
 
 /** Failures of the page itself. Anything else, such as a list of jobs or a Gemini problem, says more. */
 const PAGE_UNREADABLE_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
@@ -122,7 +128,7 @@ function isWorthBackup(error: unknown): boolean {
     return error.code !== 'UNSUPPORTED_CONTENT' && PAGE_UNREADABLE_CODES.has(error.code);
   }
   if (error instanceof TaskFailure) {
-    return error.code === 'ACCESS_RESTRICTED' || error.code === 'NOTHING_EXTRACTED';
+    return !error.isFinal && (error.code === 'ACCESS_RESTRICTED' || error.code === 'NOTHING_EXTRACTED');
   }
   return true;
 }
@@ -282,6 +288,12 @@ export async function processExtractionTask(
     const landed = await allow(page.finalUrl);
     if (landed) {
       throw new TaskFailure(landed);
+    }
+    if (page.status < 200 || page.status >= 300) {
+      log({ taskId, stage: 'PAGE_REFUSED', outcome: `HTTP ${page.status}`, fetcher: name });
+    }
+    if (GONE_STATUSES.has(page.status)) {
+      throw new TaskFailure('NOTHING_EXTRACTED', true);
     }
     if (ACCESS_DENIED_STATUSES.has(page.status)) {
       throw new TaskFailure('ACCESS_RESTRICTED');
