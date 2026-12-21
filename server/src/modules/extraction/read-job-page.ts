@@ -33,11 +33,18 @@ function startsWithWords(rest: string, prefix: string): boolean {
   return !/[\p{L}\p{N}]/u.test(rest.charAt(start.length));
 }
 
-/** Removes a leading code such as "ADUS-" or "100 " when Gemini confirms the name that follows. */
-function withoutCompanyCode(company: string, geminiCompany: string): string {
-  const match = /^(?:\d{2,5} |[A-Z]{2,5}-)(.+)$/.exec(company);
-  const rest = match?.[1];
-  return rest !== undefined && startsWithWords(rest, geminiCompany) ? rest : company;
+/**
+ * Removes a leading code such as "ADUS-" or "100 ", which Workday puts there, when Gemini confirms
+ * the name that follows or the page shows that name and never the code.
+ */
+function withoutCompanyCode(company: string, geminiCompany: string, visibleText: string): string {
+  const [, code, rest] = /^(\d{2,5}(?= )|[A-Z]{2,5}(?=-))[ -](.+)$/.exec(company) ?? [];
+  if (code === undefined || rest === undefined) {
+    return company;
+  }
+  const [name = ''] = rest.split(/[\s,]/);
+  const onlyTheNameIsShown = isStated(name, visibleText) && !isStated(code, visibleText);
+  return startsWithWords(rest, geminiCompany) || onlyTheNameIsShown ? rest : company;
 }
 
 /** Adds the place modes Gemini found when the site's place wins, without repeating or overflowing. */
@@ -86,7 +93,7 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
       draft.location = withPlaceModes(siteLocation, fields.location);
     }
     if (siteCompany !== null && fields.company !== null) {
-      draft.company = withoutCompanyCode(siteCompany, fields.company);
+      draft.company = withoutCompanyCode(siteCompany, fields.company, page.visibleText);
     }
     draft.closingDate ??= fields.closingDate;
     if (draft.skills.length === 0 && fields.skills.length > 0) {

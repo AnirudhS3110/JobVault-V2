@@ -204,6 +204,19 @@ describe('buildDraft', () => {
     it('leaves the company unchanged without a Gemini company', () => {
       expect(companyDraft('ADUS-Adobe Inc.', null)).toBe('ADUS-Adobe Inc.');
     });
+
+    it.each([
+      ['ADUS-Adobe Inc.', 'Changing the world is what Adobe does.', 'Adobe Inc.'],
+      ['100 Salesforce, Inc.', 'Salesforce is the #1 CRM.', 'Salesforce, Inc.'],
+      ['HCL-Technologies', 'HCL builds technologies for banks.', 'HCL-Technologies'],
+      ['100 Thieves', 'Join 100 Thieves. Thieves wanted.', '100 Thieves'],
+      ['ADUS-Adobe Inc.', 'A great place to work.', 'ADUS-Adobe Inc.'],
+    ])('for %j on a page that says %j, when Gemini copied the site: %j', (site, visibleText, expected) => {
+      const jobData = { ...NO_JOB_DATA, title: 'Backend Engineer', company: site };
+      const draft = buildDraft(page({ jobData, visibleText }), reading({ fields: { company: site } }));
+
+      expect(draft.company).toBe(expected);
+    });
   });
 
   describe('place modes from Gemini', () => {
