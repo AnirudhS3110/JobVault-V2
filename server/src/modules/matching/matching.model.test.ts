@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../../test/database.js';
-import { JobMatch } from './job-match.model.js';
+import { JobMatch, JOB_MATCH_TTL_SECONDS } from './job-match.model.js';
 import { MatchRun, MATCH_RUN_TTL_SECONDS } from './match-run.model.js';
 
 function runDoc(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -125,11 +125,12 @@ describe('JobMatch model', () => {
     };
   }
 
-  it('defaults score to null, stores requirements, and allows one match per user and job', async () => {
+  it('defaults score to null and limitedByExperience to false, stores requirements, and allows one match per user and job', async () => {
     const base = matchDoc({ score: undefined, requirements: undefined });
     const created = await JobMatch.create(base);
     expect(created.score).toBeNull();
     expect(created.requirements).toEqual([]);
+    expect(created.limitedByExperience).toBe(false);
 
     await expect(JobMatch.create(matchDoc({ userId: base.userId, jobId: base.jobId }))).rejects.toThrow(
       /duplicate key/i,
@@ -142,6 +143,10 @@ describe('JobMatch model', () => {
       (index) => JSON.stringify(index.key) === '{"userId":1,"jobId":1}' && index.unique === true,
     );
     expect(unique).toBeDefined();
+
+    const ttl = indexes.find((index) => JSON.stringify(index.key) === '{"scoredAt":1}');
+    expect(ttl?.expireAfterSeconds).toBe(JOB_MATCH_TTL_SECONDS);
+    expect(ttl?.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
   });
 
   it('rejects unknown requirement importance or result', async () => {

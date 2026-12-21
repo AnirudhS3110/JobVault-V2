@@ -14,7 +14,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "dev:worker": "tsx watch src/workers/extraction.worker.ts",
     "start:worker": "node dist/workers/extraction.worker.js",
-    "model:download": "tsx scripts/download-model.ts"
+    "model:download": "tsx scripts/download-model.ts",
+    "measure:matching": "tsx scripts/measure-matching.ts"
   },
   "license": "ISC",
   "dependencies": {

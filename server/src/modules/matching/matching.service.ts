@@ -3,8 +3,23 @@ import { AppError } from '../../utils/app-error.js';
 import { createSecretBox, type SecretBox } from '../../utils/secret-box.js';
 import { AiKey, type IAiKey } from '../ai-keys/ai-key.model.js';
 import { Application } from '../applications/application.model.js';
+import {
+  indexJobs,
+  indexPreferences,
+  isSearchIndexConfigured,
+  loadJobVectors,
+  reportSearchIndexFailure,
+  waitForPreferencesVector,
+} from '../embeddings/search-index.js';
+import { similarity } from '../embeddings/embeddings.service.js';
 import { JobPreferences } from '../job-preferences/job-preferences.model.js';
-import { findMatchingCandidates, findMatchingJobViews, type MatchingJobWithContent } from '../jobs/jobs.service.js';
+import {
+  findMatchingJobViews,
+  findMatchingJobsByIds,
+  iterateMatchingCandidates,
+  loadMatchingJobContents,
+  loadVisibleJobContents,
+} from '../jobs/jobs.service.js';
 import type { JobView } from '../jobs/jobs.service.js';
 import { JobMatch, type JobMatchDocument, type JobRequirement } from './job-match.model.js';
 import { MatchRun, type MatchErrorCode, type MatchRunDocument, type MatchRunStatus } from './match-run.model.js';
@@ -13,16 +28,12 @@ import {
   preferencesContentHash,
   toJobContent,
   toPreferencesContent,
+  type JobContent,
   type PreferencesContent,
 } from './matching.content.js';
 import { MATCH_ERROR_MESSAGES, MATCH_REQUEST_MESSAGES } from './matching.messages.js';
-import {
-  buildTermRegExp,
-  MATCHING_SHORTLIST_SIZE,
-  mentionTerms,
-  shortlistJobs,
-  type ShortlistCandidate,
-} from './matching.shortlist.js';
+import { createRelevanceScorer, MATCHING_SHORTLIST_SIZE } from './matching.shortlist.js';
+import { rankCandidates, type RankingCandidate } from './matching.ranking.js';
 
 /** The API's only way to reach the matching worker. The payload is the run id and nothing else. */
 export interface MatchingQueue {
@@ -31,10 +42,15 @@ export interface MatchingQueue {
 
 export const MATCHING_MAX_RUNS_PER_24_HOURS = 5;
 export const MATCHING_RUN_WINDOW_MS = 24 * 60 * 60 * 1000;
-/** A run not finished after this is reported as FAILED with TIMEOUT and no longer blocks a new one. */
+/** A processing run with no progress for this long is reported as FAILED with TIMEOUT. */
 export const MATCHING_STALE_AFTER_MS = 10 * 60 * 1000;
-export const MATCHING_CANDIDATE_LIMIT = 500;
 export const MATCHING_MAX_MATCHES = 200;
+/** How long a run start waits for a missing preferences vector before ranking by keywords alone. */
+export const MATCHING_PREFS_VECTOR_WAIT_MS = 5 * 1000;
+export const MATCHING_VECTOR_CHUNK_SIZE = 500;
+export const MATCHING_CANDIDATE_YIELD_EVERY = 200;
+/** Jobs updated shortly before a match was scored get their text checked for the outdated flag. */
+export const MATCHING_OUTDATED_LOOKBACK_MS = 60 * 1000;
 
 const UNFINISHED: readonly MatchRunStatus[] = ['QUEUED', 'PROCESSING'];
 
@@ -60,6 +76,7 @@ export interface MatchItemView {
   job: JobView;
   score: number | null;
   requirements: JobRequirement[];
+  limitedByExperience: boolean;
   outdated: boolean;
   scoredAt: Date;
 }
@@ -86,6 +103,10 @@ function isDuplicateKeyError(error: unknown): boolean {
   return (error as { code?: unknown }).code === 11000;
 }
 
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 function toRunView(run: MatchRunDocument): MatchRunView {
   const incomplete = run.status === 'COMPLETED' && run.scoredJobs < run.totalJobs;
   const needsError = run.status === 'FAILED' || incomplete;
@@ -105,6 +126,7 @@ function toMatchView(entry: {
   job: JobView;
   score: number | null;
   requirements: readonly JobRequirement[];
+  limitedByExperience: boolean;
   outdated: boolean;
   scoredAt: Date;
   jobCreatedAt: Date;
@@ -117,6 +139,7 @@ function toMatchView(entry: {
       importance: requirement.importance,
       result: requirement.result,
     })),
+    limitedByExperience: entry.limitedByExperience,
     outdated: entry.outdated,
     scoredAt: entry.scoredAt,
   };
@@ -135,14 +158,19 @@ export function createMatchingService(options: MatchingServiceOptions) {
     return { box, queue };
   }
 
-  /** A run that never finished (worker down, crashed) must not block its owner forever. */
+  /**
+   * Only a claimed (PROCESSING) run can be abandoned. A QUEUED run may simply be waiting behind
+   * other runs in the worker and must not fail; once a worker owns it, every progress write
+   * updates updatedAt, so ten quiet minutes means it is stuck.
+   */
   async function failStaleRuns(userId: string, at: Date): Promise<void> {
     const cutoff = new Date(at.getTime() - MATCHING_STALE_AFTER_MS);
     await MatchRun.updateMany(
       {
         userId,
-        status: { $in: UNFINISHED },
-        createdAt: { $lt: cutoff },
+        status: 'PROCESSING',
+        active: true,
+        updatedAt: { $lt: cutoff },
       },
       {
         $set: {
@@ -178,29 +206,51 @@ export function createMatchingService(options: MatchingServiceOptions) {
 
     const matches = await JobMatch.find({ userId }).lean<JobMatchDocument[]>();
     const jobIds = matches.map((match) => match.jobId.toString());
-    const visible: MatchingJobWithContent[] =
+    const visible: JobView[] =
       jobIds.length > 0
-        ? await findMatchingJobViews(userId, jobIds, { now: at, includeContent: true })
+        ? await findMatchingJobViews(userId, jobIds, { now: at, includeContent: false })
         : [];
-    const visibleById = new Map(visible.map((entry) => [entry.job.id, entry]));
+    const visibleById = new Map(visible.map((entry) => [entry.id, entry]));
 
-    const ranked = [];
+    // Only jobs changed shortly before (or after) they were scored need their text checked.
+    const suspiciousIds = new Set<string>();
     for (const match of matches) {
-      const entry = visibleById.get(match.jobId.toString());
+      const id = match.jobId.toString();
+      const entry = visibleById.get(id);
       if (!entry) {
         continue;
       }
+      if (entry.updatedAt.getTime() >= match.scoredAt.getTime() - MATCHING_OUTDATED_LOOKBACK_MS) {
+        suspiciousIds.add(id);
+      }
+    }
+    const suspiciousContents =
+      suspiciousIds.size > 0
+        ? await loadVisibleJobContents(userId, [...suspiciousIds], { now: at })
+        : new Map<string, JobContent>();
+
+    const ranked = [];
+    for (const match of matches) {
+      const id = match.jobId.toString();
+      const entry = visibleById.get(id);
+      if (!entry) {
+        continue;
+      }
+      const content = suspiciousContents.get(id);
+      const contentChanged =
+        content !== undefined && match.contentHash !== jobContentHash(content);
       const outdated =
         currentPreferencesHash === null ||
         match.preferencesHash !== currentPreferencesHash ||
-        match.contentHash !== jobContentHash(entry.content);
+        contentChanged;
       ranked.push({
-        job: entry.job,
+        job: entry,
         score: match.score,
         requirements: match.requirements,
+        limitedByExperience: Boolean(match.limitedByExperience),
         outdated,
         scoredAt: match.scoredAt,
-        jobCreatedAt: entry.job.createdAt,
+        jobCreatedAt: entry.createdAt,
       });
     }
 
@@ -238,6 +288,21 @@ export function createMatchingService(options: MatchingServiceOptions) {
     const at = now();
     await failStaleRuns(userId, at);
     return buildState(userId, at);
+  }
+
+  async function requestMissingJobVectors(jobIds: readonly string[]): Promise<void> {
+    if (!isSearchIndexConfigured() || jobIds.length === 0) {
+      return;
+    }
+    for (let offset = 0; offset < jobIds.length; offset += MATCHING_VECTOR_CHUNK_SIZE) {
+      const chunk = jobIds.slice(offset, offset + MATCHING_VECTOR_CHUNK_SIZE);
+      try {
+        const jobs = await findMatchingJobsByIds(chunk);
+        await indexJobs(jobs);
+      } catch {
+        reportSearchIndexFailure();
+      }
+    }
   }
 
   async function startRun(userId: string): Promise<StartRunResult> {
@@ -278,29 +343,122 @@ export function createMatchingService(options: MatchingServiceOptions) {
         { jobId: Types.ObjectId; preferencesHash: string; contentHash: string }[]
       >(),
     ]);
-
-    const mentionPatterns = mentionTerms(preferencesContent).map((term) => buildTermRegExp(term));
-    const candidates = await findMatchingCandidates(userId, {
-      excludeJobIds: tracked.map((application) => application.jobId.toString()),
-      mentionPatterns,
-      now: at,
-      limit: MATCHING_CANDIDATE_LIMIT,
-    });
-    const shortlistCandidates: ShortlistCandidate[] = candidates.map((job) => ({
-      jobId: job._id.toString(),
-      createdAt: job.createdAt,
-      content: toJobContent(job),
-    }));
-    const chosen = shortlistJobs(
-      preferencesContent,
-      shortlistCandidates,
-      existingMatches.map((match) => ({
-        jobId: match.jobId.toString(),
-        preferencesHash: match.preferencesHash,
-        contentHash: match.contentHash,
-      })),
-      MATCHING_SHORTLIST_SIZE,
+    const trackedIds = tracked.map((application) => application.jobId.toString());
+    const currentMatchHashes = new Map(
+      existingMatches
+        .filter((match) => match.preferencesHash === preferencesHash)
+        .map((match) => [match.jobId.toString(), match.contentHash]),
     );
+
+    const scoreRelevance = createRelevanceScorer(preferencesContent);
+    const candidates: RankingCandidate[] = [];
+    const currentlyMatched = new Set<string>();
+    let seen = 0;
+
+    for await (const job of iterateMatchingCandidates(userId, {
+      excludeJobIds: trackedIds,
+      now: at,
+    })) {
+      const content = toJobContent(job);
+      const relevance = scoreRelevance({
+        title: content.title,
+        description: content.description,
+        skills: content.skills,
+        location: content.location,
+        employmentType: content.employmentType,
+      });
+      const jobId = job._id.toString();
+      const existingHash = currentMatchHashes.get(jobId);
+      if (existingHash !== undefined && jobContentHash(content) === existingHash) {
+        currentlyMatched.add(jobId);
+      }
+      candidates.push({
+        jobId,
+        createdAt: job.createdAt,
+        keywordScore: relevance?.total ?? null,
+        similarity: null,
+        experience: job.experience,
+      });
+      seen += 1;
+      if (seen % MATCHING_CANDIDATE_YIELD_EVERY === 0) {
+        await yieldToEventLoop();
+      }
+    }
+
+    if (candidates.length === 0) {
+      const state = await buildState(userId, at);
+      return { statusCode: 200, data: { ...state, nothingNew: true } };
+    }
+
+    if (isSearchIndexConfigured()) {
+      try {
+        await indexPreferences(userId, preferencesContent);
+      } catch {
+        reportSearchIndexFailure();
+      }
+    }
+    const preferencesVector = await waitForPreferencesVector(
+      userId,
+      preferencesContent,
+      MATCHING_PREFS_VECTOR_WAIT_MS,
+    );
+
+    const jobVectors = new Map<string, Float32Array>();
+    for (
+      let offset = 0;
+      offset < candidates.length;
+      offset += MATCHING_VECTOR_CHUNK_SIZE
+    ) {
+      const chunk = candidates
+        .slice(offset, offset + MATCHING_VECTOR_CHUNK_SIZE)
+        .map((candidate) => candidate.jobId);
+      const loaded = await loadJobVectors(chunk);
+      for (const [jobId, vector] of loaded) {
+        jobVectors.set(jobId, vector);
+      }
+    }
+
+    if (isSearchIndexConfigured()) {
+      const missingVectors = candidates
+        .filter((candidate) => !jobVectors.has(candidate.jobId))
+        .map((candidate) => candidate.jobId);
+      await requestMissingJobVectors(missingVectors);
+    }
+
+    const rankingCandidates: RankingCandidate[] = candidates.map((candidate) => {
+      const vector = jobVectors.get(candidate.jobId);
+      const jobSimilarity =
+        preferencesVector !== null && vector !== undefined
+          ? similarity(preferencesVector, vector)
+          : null;
+      return { ...candidate, similarity: jobSimilarity };
+    });
+
+    const ranked = rankCandidates(rankingCandidates, preferencesContent.experienceYears);
+    const chosenCandidates = ranked
+      .filter((entry) => !currentlyMatched.has(entry.jobId))
+      .slice(0, MATCHING_SHORTLIST_SIZE);
+
+    if (chosenCandidates.length === 0) {
+      const state = await buildState(userId, at);
+      return { statusCode: 200, data: { ...state, nothingNew: true } };
+    }
+
+    const contents = await loadMatchingJobContents(
+      userId,
+      chosenCandidates.map((entry) => entry.jobId),
+      { excludeJobIds: trackedIds, now: at },
+    );
+    const contentById = new Map(contents.map((entry) => [entry.jobId, entry.content]));
+    const chosen: { jobId: string; content: JobContent; contentHash: string }[] = [];
+    for (const entry of chosenCandidates) {
+      const content = contentById.get(entry.jobId);
+      if (!content) {
+        // Made private, deleted, closed or tracked between ranking and this re-read.
+        continue;
+      }
+      chosen.push({ jobId: entry.jobId, content, contentHash: jobContentHash(content) });
+    }
 
     if (chosen.length === 0) {
       const state = await buildState(userId, at);
@@ -338,6 +496,24 @@ export function createMatchingService(options: MatchingServiceOptions) {
         }
       }
       throw error;
+    }
+
+    // A deletion racing the run creation may have run before this record existed.
+    const stillSaved = await JobPreferences.exists({ userId });
+    if (!stillSaved) {
+      await MatchRun.updateOne(
+        { _id: created._id },
+        {
+          $set: {
+            status: 'FAILED',
+            errorCode: 'CANCELLED',
+            preferences: null,
+            jobs: [],
+          },
+          $unset: { active: 1 },
+        },
+      );
+      throw new AppError(409, 'PREFERENCES_REQUIRED', MATCH_REQUEST_MESSAGES.PREFERENCES_REQUIRED);
     }
 
     try {

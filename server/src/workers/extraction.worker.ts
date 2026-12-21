@@ -12,10 +12,13 @@ import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
 import { createShortLinkResolver } from '../modules/extraction/linkedin-short-link.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
 import { createRobotsChecker } from '../modules/extraction/robots.service.js';
+import { createEmbedder } from '../modules/embeddings/embedder.js';
+import { SearchVector } from '../modules/embeddings/search-vector.model.js';
 import { JobMatch } from '../modules/matching/job-match.model.js';
 import { MatchRun } from '../modules/matching/match-run.model.js';
 import { Resume, ResumeRead } from '../modules/resume/resume.model.js';
 import { redactSecrets } from '../utils/redact.js';
+import { startEmbeddingWorker, type EmbeddingWorkerHandle } from './embedding.runtime.js';
 import { startExtractionWorker } from './extraction.runtime.js';
 import { startMatchingWorker, type MatchingWorkerHandle } from './matching.runtime.js';
 import { startResumeWorker, type ResumeWorkerHandle } from './resume.runtime.js';
@@ -71,6 +74,7 @@ async function main(): Promise<void> {
     ResumeRead.init(),
     MatchRun.init(),
     JobMatch.init(),
+    SearchVector.init(),
   ]);
   log('Connected to MongoDB');
   log(describeAi(config));
@@ -117,6 +121,7 @@ async function main(): Promise<void> {
 
   let resumeHandle: ResumeWorkerHandle | undefined;
   let matchingHandle: MatchingWorkerHandle | undefined;
+  let embeddingHandle: EmbeddingWorkerHandle | undefined;
   if (config.ai) {
     const ai = config.ai;
     const readKey = createUserKeyReader({
@@ -125,6 +130,7 @@ async function main(): Promise<void> {
     });
     resumeHandle = startResumeWorker({
       redisUrl: config.redisUrl,
+      concurrency: 3,
       deps: {
         encryptionSecret: ai.encryptionSecret,
         models: ai.models,
@@ -134,9 +140,10 @@ async function main(): Promise<void> {
       },
       log,
     });
-    log('Resume worker started (concurrency 1)');
+    log('Resume worker started (concurrency 3)');
     matchingHandle = startMatchingWorker({
       redisUrl: config.redisUrl,
+      concurrency: 5,
       deps: {
         models: ai.models,
         readKey,
@@ -145,7 +152,22 @@ async function main(): Promise<void> {
       },
       log,
     });
-    log('Matching worker started (concurrency 1)');
+    log('Matching worker started (concurrency 5)');
+
+    const embedder = createEmbedder({
+      modelDir: config.embeddingModelDir,
+      allowDownload: config.nodeEnv !== 'production',
+    });
+    embeddingHandle = startEmbeddingWorker({
+      redisUrl: config.redisUrl,
+      deps: { embedder },
+      log,
+    });
+    // Load the model in the background so link reading, resumes and matching are not delayed.
+    void embedder.embed('JOB', 'warm-up').then(
+      () => log('Embedding model ready'),
+      () => log('Embedding model not available; run "npm run model:download"'),
+    );
   }
 
   let stopping = false;
@@ -159,6 +181,7 @@ async function main(): Promise<void> {
     await handle.close(); // lets running tasks finish
     await resumeHandle?.close();
     await matchingHandle?.close();
+    await embeddingHandle?.close();
     publisher.close();
     await fetcher.close();
     await disconnectDatabase();

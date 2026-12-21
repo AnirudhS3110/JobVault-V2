@@ -7,6 +7,10 @@ import { AiKey } from './modules/ai-keys/ai-key.model.js';
 import { Application } from './modules/applications/application.model.js';
 import { CommunityMembership } from './modules/communities/community-membership.model.js';
 import { Community } from './modules/communities/community.model.js';
+import { createEmbeddingProducer, type EmbeddingProducer } from './modules/embeddings/embedding.queue.js';
+import { createEmbeddingsService } from './modules/embeddings/embeddings.service.js';
+import { configureSearchIndex, repairSearchVectors, reportSearchIndexFailure } from './modules/embeddings/search-index.js';
+import { SearchVector } from './modules/embeddings/search-vector.model.js';
 import { ExtractionTask } from './modules/extraction/extraction.model.js';
 import { createExtractionSubscriber, type ExtractionSubscriber } from './modules/extraction/extraction.events.js';
 import { createExtractionProducer, type ExtractionProducer } from './modules/extraction/extraction.queue.js';
@@ -23,8 +27,10 @@ let server: Server | undefined;
 let extractionProducer: ExtractionProducer | undefined;
 let resumeProducer: ResumeProducer | undefined;
 let matchingProducer: MatchingProducer | undefined;
+let embeddingProducer: EmbeddingProducer | undefined;
 let extractionSubscriber: ExtractionSubscriber | undefined;
 let extractionStreams: ExtractionStreams | undefined;
+let shuttingDown = false;
 
 async function start(): Promise<void> {
   if (env.NODE_ENV === 'production') {
@@ -49,12 +55,14 @@ async function start(): Promise<void> {
     ResumeRead.init(),
     MatchRun.init(),
     JobMatch.init(),
+    SearchVector.init(),
   ]);
 
   // Without Redis the API still runs; only URL extraction answers 503.
   extractionProducer = env.REDIS_URL ? createExtractionProducer(env.REDIS_URL) : undefined;
   resumeProducer = env.REDIS_URL ? createResumeProducer(env.REDIS_URL) : undefined;
   matchingProducer = env.REDIS_URL ? createMatchingProducer(env.REDIS_URL) : undefined;
+  embeddingProducer = env.REDIS_URL ? createEmbeddingProducer(env.REDIS_URL) : undefined;
   extractionSubscriber = env.REDIS_URL ? createExtractionSubscriber(env.REDIS_URL) : undefined;
   extractionStreams = extractionSubscriber && createExtractionStreams({ events: extractionSubscriber });
   if (!extractionProducer) {
@@ -64,6 +72,8 @@ async function start(): Promise<void> {
   if (!env.AI_KEY_ENCRYPTION_SECRET) {
     console.warn('AI_KEY_ENCRYPTION_SECRET is not set: users cannot save their own Gemini key');
   }
+
+  configureSearchIndex(createEmbeddingsService({ queue: embeddingProducer ?? null }));
 
   const app = createApp({
     aiKeys: { encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET ?? null },
@@ -88,10 +98,14 @@ async function start(): Promise<void> {
   });
   server = app.listen(env.PORT, () => {
     console.log(`JobVault API listening on port ${env.PORT} (${env.NODE_ENV})`);
+    if (env.AI_KEY_ENCRYPTION_SECRET && matchingProducer && embeddingProducer) {
+      void repairSearchVectors({ shouldStop: () => shuttingDown }).catch(reportSearchIndexFailure);
+    }
   });
 }
 
 async function shutdown(signal: string): Promise<void> {
+  shuttingDown = true;
   console.log(`${signal} received, shutting down...`);
   // Force exit if open connections keep the process alive.
   setTimeout(() => process.exit(1), 10_000).unref();
@@ -109,6 +123,7 @@ async function shutdown(signal: string): Promise<void> {
     await extractionProducer?.close();
     await resumeProducer?.close();
     await matchingProducer?.close();
+    await embeddingProducer?.close();
     await disconnectDatabase();
     process.exit(0);
   } catch (err) {

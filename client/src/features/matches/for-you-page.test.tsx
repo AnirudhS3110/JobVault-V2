@@ -14,6 +14,7 @@ import {
   INCOMPLETE_TITLE,
   KEY_REJECTED_BODY,
   KEY_REJECTED_TITLE,
+  LIMITED_BY_EXPERIENCE,
   LOAD_FAILED,
   LOADING,
   NICE_TO_HAVE,
@@ -259,6 +260,30 @@ describe('For you page: a row', () => {
     expect(text.indexOf('Node.js', text.indexOf(REQUIREMENT_LABELS.MET))).toBeLessThan(
       text.indexOf('Docker', text.indexOf(REQUIREMENT_LABELS.MET)),
     )
+  })
+
+  it('explains when missing experience limited the score', async () => {
+    openMatches({
+      matches: [
+        makeMatch({ score: 79, limitedByExperience: true, job: { title: 'Limited role' } }),
+        makeMatch({ score: 85, job: { title: 'Normal role' } }),
+      ],
+    })
+    await waitForMatches()
+
+    expect(within(rowOf('Limited role')).getByText(LIMITED_BY_EXPERIENCE)).toBeInTheDocument()
+    expect(within(rowOf('Normal role')).queryByText(LIMITED_BY_EXPERIENCE)).not.toBeInTheDocument()
+  })
+
+  it('treats a missing limitedByExperience field as false', async () => {
+    const withoutField = { ...makeMatch({ job: { title: 'Old server role' } }) } as Partial<
+      ReturnType<typeof makeMatch>
+    >
+    delete withoutField.limitedByExperience
+    openMatches({ matches: [withoutField as ReturnType<typeof makeMatch>] })
+    await waitForMatches()
+
+    expect(within(rowOf('Old server role')).queryByText(LIMITED_BY_EXPERIENCE)).not.toBeInTheDocument()
   })
 
   it('shortens long requirement lists and shows all on request', async () => {

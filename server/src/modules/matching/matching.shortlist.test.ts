@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  jobContentHash,
-  preferencesContentHash,
-  type JobContent,
-  type PreferencesContent,
-} from './matching.content.js';
+import type { JobContent, PreferencesContent } from './matching.content.js';
 import {
   buildTermRegExp,
   containsTerm,
+  createRelevanceScorer,
   IGNORED_ROLE_WORDS,
-  mentionTerms,
   relevanceScore,
-  shortlistJobs,
-  type ShortlistCandidate,
 } from './matching.shortlist.js';
 
 function prefs(overrides: Partial<PreferencesContent> = {}): PreferencesContent {
@@ -42,13 +35,7 @@ function content(overrides: Partial<JobContent> = {}): JobContent {
   };
 }
 
-function candidate(
-  jobId: string,
-  overrides: Partial<JobContent> = {},
-  createdAt = new Date('2026-12-21T10:00:00Z'),
-): ShortlistCandidate {
-  return { jobId, createdAt, content: content(overrides) };
-}
+
 
 describe('whole-word matching', () => {
   it.each([
@@ -174,89 +161,31 @@ describe('relevance points', () => {
   });
 });
 
-describe('shortlist', () => {
-  it('orders best relevance first and newest first on ties, limiting to 20', () => {
-    const jobs = Array.from({ length: 25 }, (_value, index) =>
-      candidate(
-        `job-${String(index).padStart(2, '0')}`,
-        { title: 'Backend Developer', skills: ['Node.js'] },
-        new Date(Date.UTC(2026, 11, 1, 0, index)),
-      ),
-    );
-    jobs[0] = candidate(
-      'job-best',
-      { title: 'Backend Developer', skills: ['Node.js', 'MongoDB'] },
-      new Date(Date.UTC(2020, 0, 1)),
-    );
+describe('compiled relevance scorer', () => {
+  it('gives the same points as relevanceScore and finds several skills in one description pass', () => {
+    const wanted = prefs({
+      roles: ['Backend developer'],
+      skills: ['Node.js', 'MongoDB', 'Docker', 'Kubernetes', 'C++', 'Machine Learning'],
+      locations: ['Remote'],
+      jobTypes: ['FULL_TIME'],
+    });
+    const job = content({
+      title: 'Backend Developer',
+      description: 'Use Node.js, MongoDB and C++ to run Machine Learning pipelines on Kubernetes.',
+      skills: [],
+      location: 'Remote',
+      employmentType: 'Full-time',
+    });
+    const scorer = createRelevanceScorer(wanted);
 
-    const picked = shortlistJobs(
-      prefs({ skills: ['Node.js', 'MongoDB'] }),
-      jobs,
-      [],
-      20,
-    );
-
-    expect(picked).toHaveLength(20);
-    expect(picked[0]?.jobId).toBe('job-best');
-    // Among the tied remaining candidates, newest first.
-    const tied = picked.slice(1);
-    for (let i = 1; i < tied.length; i += 1) {
-      const prev = tied[i - 1]?.createdAt.getTime() ?? 0;
-      const current = tied[i]?.createdAt.getTime() ?? 0;
-      expect(prev).toBeGreaterThanOrEqual(current);
-    }
-  });
-
-  it('skips jobs that already have a current match for the same preferences and content', () => {
-    const preferences = prefs({ skills: ['Node.js'] });
-    const job = candidate('job-1', { skills: ['Node.js'] });
-    const currentMatch = {
-      jobId: 'job-1',
-      preferencesHash: preferencesContentHash(preferences),
-      contentHash: jobContentHash(job.content),
-    };
-
-    expect(shortlistJobs(preferences, [job], [currentMatch])).toEqual([]);
-
-    // Same preferences, changed job content: scored again.
-    const changedJob = candidate('job-1', { skills: ['Node.js'], title: 'Backend Developer' });
-    expect(shortlistJobs(preferences, [changedJob], [currentMatch])).toHaveLength(1);
-
-    // Changed preferences, same job content: scored again.
-    const changedPreferences = prefs({ skills: ['Node.js', 'MongoDB'] });
-    expect(shortlistJobs(changedPreferences, [job], [currentMatch])).toHaveLength(1);
-  });
-
-  it('a second run goes on to the next jobs', () => {
-    const preferences = prefs({ skills: ['Node.js'] });
-    const jobs = Array.from({ length: 25 }, (_value, index) =>
-      candidate(
-        `job-${index}`,
-        { title: 'Backend Developer', skills: ['Node.js'] },
-        new Date(Date.UTC(2026, 11, 1, 0, index)),
-      ),
-    );
-    const first = shortlistJobs(preferences, jobs);
-    expect(first).toHaveLength(20);
-
-    const currentMatches = first.map((entry) => ({
-      jobId: entry.jobId,
-      preferencesHash: preferencesContentHash(preferences),
-      contentHash: entry.contentHash,
-    }));
-    const second = shortlistJobs(preferences, jobs, currentMatches);
-
-    expect(second).toHaveLength(5);
-    expect(second.map((entry) => entry.jobId).sort()).toEqual(
-      jobs.slice(0, 5).map((job) => job.jobId).sort(),
-    );
-  });
-
-  it('mention terms are wanted skills plus non-ignored role words', () => {
-    const terms = mentionTerms(
-      prefs({ roles: ['Senior Backend Developer'], skills: ['Node.js', 'node.js', 'C++'] }),
-    );
-    expect(terms).toEqual(['Node.js', 'C++', 'backend', 'developer']);
-    expect(mentionTerms(prefs({ roles: ['and of senior'], skills: [] }))).toEqual([]);
+    // Whole role 6, five skills in the description (1 each), location 2, job type 2.
+    expect(scorer(job)).toEqual({
+      role: 6,
+      skill: 5,
+      location: 2,
+      jobType: 2,
+      total: 15,
+    });
+    expect(scorer(job)?.total).toBe(relevanceScore(wanted, job));
   });
 });

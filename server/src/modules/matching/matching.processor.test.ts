@@ -284,6 +284,40 @@ describe('successful scoring', () => {
     ]);
   });
 
+  it('applies the experience limit, stores only the three requirement fields and the limited flag', async () => {
+    const seeded = await setup({
+      jobs: 1,
+      preferences: { ...PREFERENCES, experienceYears: 0 },
+    });
+    const r = rig((request) => {
+      const labels = promptData(request.prompt).jobs.map((job) => job.label);
+      return JSON.stringify({
+        jobs: labels.map((label) => ({
+          label,
+          requirements: [
+            { text: 'Node.js', importance: 'MUST', result: 'MET' },
+            { text: 'MongoDB', importance: 'MUST', result: 'MET' },
+            {
+              text: '3+ years',
+              importance: 'MUST',
+              result: 'MET',
+              asksExperience: true,
+              minimumYears: 3,
+            },
+          ],
+        })),
+      });
+    });
+
+    await processMatchRun(seeded.runId, r.deps);
+
+    const match = await JobMatch.findOne({ userId: seeded.userId }).lean();
+    expect(match).toMatchObject({ score: 59, limitedByExperience: true });
+    for (const requirement of match?.requirements ?? []) {
+      expect(Object.keys(requirement).sort()).toEqual(['importance', 'result', 'text']);
+    }
+  });
+
   it('cuts more than 12 requirements down to 12', async () => {
     const seeded = await setup({ jobs: 1 });
     const r = rig((request) => {

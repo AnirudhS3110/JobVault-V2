@@ -14,6 +14,8 @@ export interface RateLimitOptions {
   general: RateLimitTier;
   /** POST, PATCH and DELETE requests, counted per signed-in user (or IP when signed out). */
   write: RateLimitTier;
+  /** POST /api/matches/runs, because ranking every job uses the server's own processor. */
+  matchingRuns: RateLimitTier;
 }
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -23,6 +25,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitOptions = {
   auth: { windowMs: FIFTEEN_MINUTES_MS, max: 30 },
   general: { windowMs: FIFTEEN_MINUTES_MS, max: 1500 },
   write: { windowMs: FIFTEEN_MINUTES_MS, max: 300 },
+  matchingRuns: { windowMs: FIFTEEN_MINUTES_MS, max: 20 },
 };
 
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'DELETE']);
@@ -46,10 +49,12 @@ export function createRateLimiters(options: RateLimitOptions): {
   auth: RequestHandler;
   general: RequestHandler;
   write: RequestHandler;
+  matchingRuns: RequestHandler;
 } {
   return {
     auth: createLimiter(options.auth, false),
     general: createLimiter(options.general, true),
     write: createLimiter(options.write, true, (req) => !WRITE_METHODS.has(req.method)),
+    matchingRuns: createLimiter(options.matchingRuns, true),
   };
 }

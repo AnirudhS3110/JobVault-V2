@@ -6,6 +6,10 @@ export type RequirementImportance = (typeof REQUIREMENT_IMPORTANCES)[number];
 export const REQUIREMENT_RESULTS = ['MET', 'PARTLY', 'MISSING'] as const;
 export type RequirementResult = (typeof REQUIREMENT_RESULTS)[number];
 
+/** Kept 90 days after scoring. */
+export const JOB_MATCH_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+/** The three fields stored and returned per requirement. */
 export interface JobRequirement {
   text: string;
   importance: RequirementImportance;
@@ -20,6 +24,7 @@ export interface IJobMatch {
   contentHash: string;
   score: number | null;
   requirements: JobRequirement[];
+  limitedByExperience: boolean;
   scoredAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -44,6 +49,7 @@ const jobMatchSchema = new Schema<IJobMatch>(
     contentHash: { type: String, required: true },
     score: { type: Number, default: null },
     requirements: { type: [requirementSchema], default: [] },
+    limitedByExperience: { type: Boolean, default: false },
     scoredAt: { type: Date, required: true },
   },
   { timestamps: true },
@@ -51,5 +57,7 @@ const jobMatchSchema = new Schema<IJobMatch>(
 
 // One match per user and job; also serves the user's match list and older-preference deletion.
 jobMatchSchema.index({ userId: 1, jobId: 1 }, { unique: true });
+// Matches are removed 90 days after they were scored.
+jobMatchSchema.index({ scoredAt: 1 }, { expireAfterSeconds: JOB_MATCH_TTL_SECONDS });
 
 export const JobMatch = model<IJobMatch>('JobMatch', jobMatchSchema);

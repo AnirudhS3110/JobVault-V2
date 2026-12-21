@@ -14,7 +14,7 @@ const payloadSchema = z.object({ readId: z.uuid() });
 export interface ResumeWorkerOptions {
   redisUrl: string;
   deps: ResumeProcessorDeps;
-  /** Defaults to 1: resume reads are short and rare. */
+  /** Defaults to 3: resume reads mostly wait for Gemini on their own keys. */
   concurrency?: number;
   queueName?: string;
   /** Receives job id and error class only; never messages, payloads or secrets. */
@@ -45,7 +45,7 @@ export function startResumeWorker(options: ResumeWorkerOptions): ResumeWorkerHan
     },
     {
       connection,
-      concurrency: options.concurrency ?? 1,
+      concurrency: options.concurrency ?? 3,
     },
   );
 

@@ -15,7 +15,7 @@ import {
   matchingAnswerSchema,
   MATCHING_MAX_OUTPUT_TOKENS,
 } from './matching.prompt.js';
-import { scoreRequirements } from './matching.score.js';
+import { scoreMatchRequirements } from './matching.score.js';
 
 /*
  * BOUNDARY (docs/DECISIONS.md J3, AC5): this file runs in the worker process. It may touch MongoDB
@@ -263,7 +263,12 @@ export async function processMatchRun(
           log({ runId, outcome: 'SKIPPED' });
           return;
         }
-        const score = scoreRequirements(requirements);
+        const evaluation = scoreMatchRequirements(requirements, preferences.experienceYears);
+        const storedRequirements = requirements.map((requirement) => ({
+          text: requirement.text,
+          importance: requirement.importance,
+          result: requirement.result,
+        }));
         const scoredAt = clock();
         const written = await JobMatch.findOneAndUpdate(
           { userId: claimedRun.userId, jobId: job.jobId },
@@ -271,8 +276,9 @@ export async function processMatchRun(
             $set: {
               preferencesHash: claimedRun.preferencesHash,
               contentHash: job.contentHash,
-              score,
-              requirements,
+              score: evaluation.score,
+              requirements: storedRequirements,
+              limitedByExperience: evaluation.limitedByExperience,
               scoredAt,
             },
           },

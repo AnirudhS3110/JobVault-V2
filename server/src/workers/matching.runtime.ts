@@ -15,7 +15,7 @@ const payloadSchema = z.object({ runId: z.string().regex(/^[0-9a-fA-F]{24}$/) })
 export interface MatchingWorkerOptions {
   redisUrl: string;
   deps: MatchingProcessorDeps;
-  /** Defaults to 1: one run at a time, matching the plan's concurrency. */
+  /** Defaults to 5: runs mostly wait for Gemini on their own keys. */
   concurrency?: number;
   queueName?: string;
   /** Receives job id and error class only; never messages, payloads or secrets. */
@@ -46,7 +46,7 @@ export function startMatchingWorker(options: MatchingWorkerOptions): MatchingWor
     },
     {
       connection,
-      concurrency: options.concurrency ?? 1,
+      concurrency: options.concurrency ?? 5,
       // The queue carries run ids only; the processor uses this worker's connection/mongoose.
     },
   );

@@ -65,6 +65,7 @@ export function createApp(options: AppOptions = {}): Express {
     const limiters = createRateLimiters(rateLimitOptions);
     app.use('/api/auth', limiters.auth);
     app.use('/api', limiters.general, limiters.write);
+    app.post('/api/matches/runs', limiters.matchingRuns);
   }
 
   app.use('/api/auth', authRouter);

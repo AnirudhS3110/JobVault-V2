@@ -69,6 +69,7 @@ export const REQUIREMENT_LABELS = {
   MISSING: 'Missing',
 } as const
 export const NICE_TO_HAVE = 'Nice to have'
+export const LIMITED_BY_EXPERIENCE = 'Score limited: this job asks for more experience than you have.'
 export const SHOW_ALL_REQUIREMENTS = 'Show all requirements'
 export const SHOW_FEWER_REQUIREMENTS = 'Show fewer requirements'
 

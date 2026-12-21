@@ -1,3 +1,8 @@
+import {
+  indexPreferences,
+  removePreferences,
+  reportSearchIndexFailure,
+} from '../embeddings/search-index.js';
 import { JobMatch } from '../matching/job-match.model.js';
 import { MatchRun } from '../matching/match-run.model.js';
 import { JobPreferences, type IJobPreferences, type JobType } from './job-preferences.model.js';
@@ -54,6 +59,7 @@ export async function saveJobPreferences(
   if (!saved) {
     throw new Error('Job preferences missing after save');
   }
+  void indexPreferences(userId, saved).catch(reportSearchIndexFailure);
   return toView(saved);
 }
 
@@ -65,6 +71,7 @@ export async function saveJobPreferences(
  */
 export async function deleteJobPreferences(userId: string): Promise<void> {
   await JobPreferences.deleteOne({ userId });
+  void removePreferences(userId).catch(reportSearchIndexFailure);
   await MatchRun.updateMany(
     {
       userId,

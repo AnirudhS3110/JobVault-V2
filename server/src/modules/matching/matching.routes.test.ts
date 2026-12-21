@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { DEFAULT_RATE_LIMITS } from '../../middlewares/rate-limit.middleware.js';
 import { loginAgent, registerFakeGoogleStrategy, type TestGoogleClaims } from '../../test/auth.js';
 import { clearTestDatabase, startTestDatabase, stopTestDatabase } from '../../test/database.js';
 import { createSecretBox } from '../../utils/secret-box.js';
@@ -11,6 +12,13 @@ import { Application } from '../applications/application.model.js';
 import { User } from '../auth/user.model.js';
 import { Community } from '../communities/community.model.js';
 import { CommunityMembership } from '../communities/community-membership.model.js';
+import { createEmbeddingsService } from '../embeddings/embeddings.service.js';
+import { encodeVector, SearchVector } from '../embeddings/search-vector.model.js';
+import {
+  buildJobSearchText,
+  buildPreferencesSearchText,
+  configureSearchIndex,
+} from '../embeddings/search-index.js';
 import { JobPreferences } from '../job-preferences/job-preferences.model.js';
 import { Job, type JobDocument } from '../jobs/job.model.js';
 import { JobMatch, type JobRequirement } from './job-match.model.js';
@@ -51,6 +59,7 @@ interface MatchBody {
   job: Record<string, unknown>;
   score: number | null;
   requirements: JobRequirement[];
+  limitedByExperience: boolean;
   outdated: boolean;
   scoredAt: string;
 }
@@ -222,6 +231,7 @@ async function seedMatch(
   options: {
     score?: number | null;
     requirements?: JobRequirement[];
+    limitedByExperience?: boolean;
     preferencesHash?: string;
     contentHash?: string;
     scoredAt?: Date;
@@ -241,8 +251,57 @@ async function seedMatch(
     contentHash: options.contentHash ?? jobContentHash(content),
     score: options.score === undefined ? 80 : options.score,
     requirements: options.requirements ?? THREE_REQUIREMENTS,
+    limitedByExperience: options.limitedByExperience ?? false,
     scoredAt: options.scoredAt ?? new Date(),
   });
+}
+
+function unitVector(axis: number): Float32Array {
+  const vector = new Float32Array(384);
+  vector[axis] = 1;
+  return vector;
+}
+
+const embeddingService = createEmbeddingsService({ queue: null });
+
+async function seedVector(
+  kind: 'JOB' | 'PREFERENCES',
+  ownerId: string,
+  text: string,
+  vector: Float32Array,
+): Promise<void> {
+  await SearchVector.create({
+    kind,
+    ownerId,
+    contentHash: embeddingService.hashText(text),
+    text: null,
+    vector: encodeVector(vector),
+  });
+}
+
+async function seedJobVector(job: JobDocument, vector: Float32Array): Promise<void> {
+  await seedVector(
+    'JOB',
+    job._id.toString(),
+    buildJobSearchText({
+      _id: job._id,
+      title: job.title,
+      skills: job.skills,
+      employmentType: job.employmentType,
+      location: job.location,
+      description: job.description,
+      visibility: job.visibility,
+    }),
+    vector,
+  );
+}
+
+async function seedPreferencesVector(
+  userId: string,
+  preferences: PreferencesContent,
+  vector: Float32Array,
+): Promise<void> {
+  await seedVector('PREFERENCES', userId, buildPreferencesSearchText(preferences), vector);
 }
 
 function copyOfJob(job: JobDocument) {
@@ -348,6 +407,7 @@ beforeAll(async () => {
 afterAll(stopTestDatabase);
 beforeEach(async () => {
   await clearTestDatabase();
+  configureSearchIndex(null);
   enqueued = [];
   enqueueFailure = null;
   queue = fakeQueue();
@@ -435,11 +495,13 @@ describe('GET /api/matches', () => {
     for (const match of body.data.matches) {
       expect(Object.keys(match).sort()).toEqual([
         'job',
+        'limitedByExperience',
         'outdated',
         'requirements',
         'score',
         'scoredAt',
       ]);
+      expect(match.limitedByExperience).toBe(false);
       expect(Object.keys(match.job)).not.toContain('description');
       expect(Object.keys(match.job)).toEqual(expect.arrayContaining(['id', 'application', 'communities']));
       for (const requirement of match.requirements) {
@@ -1109,6 +1171,424 @@ describe('visibility and security', () => {
         status: 'FAILED',
         error: { code: 'CANCELLED', message: expect.any(String) as string },
       },
+    });
+  });
+});
+
+describe('ranking every job by keywords and meaning', () => {
+  it('chooses a job in other words by its vector, leaves out an unrelated one, and still finds a job without a vector by keywords', async () => {
+    configureSearchIndex(embeddingService);
+    const { userId, preferences } = await seedPreferences(ALICE.email);
+    await seedKey(ALICE.email);
+    await seedPreferencesVector(userId, preferences, unitVector(0));
+
+    const semantic = await createJob(userId, {
+      title: 'Server-side engineer',
+      description: 'Build REST services with Express and Kubernetes.',
+      skills: ['Kubernetes'],
+    });
+    const unrelated = await createJob(userId, {
+      title: 'HR Executive',
+      description: 'Recruitment, payroll and office administration.',
+      skills: ['Payroll'],
+    });
+    const keywordOnly = await createJob(userId, {
+      title: 'Backend Engineer',
+      description: 'Build APIs with Node.js.',
+      skills: ['Node.js'],
+    });
+    await seedJobVector(semantic, unitVector(0));
+    await seedJobVector(unrelated, unitVector(1));
+
+    const res = await alice.post('/api/matches/runs');
+
+    expect(res.status).toBe(202);
+    const body = res.body as MatchesBody;
+    expect(body.data.run?.totalJobs).toBe(2);
+    const stored = await storedRun(body.data.run?.id ?? '');
+    expect(stored.jobs.map((job) => job.jobId.toString())).toEqual(
+      expect.arrayContaining([semantic._id.toString(), keywordOnly._id.toString()]),
+    );
+    expect(stored.jobs.map((job) => job.jobId.toString())).not.toContain(unrelated._id.toString());
+
+    // The keyword-only job had no vector; a pending vector request was stored for it.
+    const requested = await SearchVector.findOne({ kind: 'JOB', ownerId: keywordOnly._id }).lean();
+    expect(requested?.text).toContain('Backend Engineer');
+    expect(requested?.vector).toBeNull();
+  });
+
+  it('considers more than 500 candidates and picks the best one even when it is the oldest', async () => {
+    const { userId } = await seedPreferences(ALICE.email, {
+      roles: ['Backend developer'],
+      skills: ['Node.js', 'MongoDB'],
+    });
+    await seedKey(ALICE.email);
+    const oldest = new Types.ObjectId();
+    const docs = Array.from({ length: 510 }, (_value, index) => ({
+      _id: index === 0 ? oldest : new Types.ObjectId(),
+      title: 'Backend Developer',
+      company: 'Acme',
+      description: 'Build APIs with Node.js.',
+      sourceUrl: `https://example.com/job-${index}`,
+      location: 'Remote',
+      employmentType: 'Full-time',
+      skills: index === 0 ? ['Node.js', 'MongoDB'] : ['Node.js'],
+      visibility: 'PUBLIC',
+      createdBy: new Types.ObjectId(userId),
+      createdAt: index === 0 ? new Date('2020-01-01T00:00:00Z') : new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+      updatedAt: index === 0 ? new Date('2020-01-01T00:00:00Z') : new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+    }));
+    await Job.insertMany(docs);
+
+    const res = await alice.post('/api/matches/runs');
+
+    expect(res.status).toBe(202);
+    const body = res.body as MatchesBody;
+    expect(body.data.run?.totalJobs).toBe(20);
+    const stored = await storedRun(body.data.run?.id ?? '');
+    expect(stored.jobs[0]?.jobId.toString()).toBe(oldest.toString());
+    expect(stored.jobs).toHaveLength(20);
+  });
+
+  it('applies the matching visibility rule to every kind of job on the new path', async () => {
+    const bobId = await userIdOf(BOB.email);
+    const { userId: aliceId } = await seedPreferences(ALICE.email);
+    await seedKey(ALICE.email);
+    await seedPreferences(BOB.email);
+    const activeCommunity = await createCommunity(bobId, 'Active Community');
+    const otherCommunity = await createCommunity(bobId, 'Other Community');
+    const pendingCommunity = await createCommunity(bobId, 'Pending Community');
+    await addMembership(activeCommunity._id, aliceId, 'ACTIVE');
+    await addMembership(pendingCommunity._id, aliceId, 'PENDING');
+
+    const activeJob = await createJob(bobId, {
+      title: 'Backend Engineer',
+      visibility: 'COMMUNITY',
+      communityIds: [activeCommunity._id],
+    });
+    await createJob(bobId, {
+      title: 'Backend Engineer',
+      visibility: 'COMMUNITY',
+      communityIds: [otherCommunity._id],
+    });
+    await createJob(bobId, {
+      title: 'Backend Engineer',
+      visibility: 'COMMUNITY',
+      communityIds: [pendingCommunity._id],
+    });
+    await createJob(bobId, { title: 'Backend Engineer', visibility: 'PRIVATE' });
+    await createJob(aliceId, { title: 'Backend Engineer', visibility: 'PRIVATE' });
+    await createJob(bobId, { title: 'Backend Engineer', deletedAt: new Date() });
+    await createJob(bobId, {
+      title: 'Backend Engineer',
+      closingDate: new Date(Date.UTC(2020, 0, 1)),
+    });
+    const tracked = await createJob(bobId, { title: 'Backend Engineer' });
+    expect((await alice.post('/api/applications').send({ jobId: tracked._id.toString() })).status).toBe(201);
+    const openPublic = await createJob(bobId, { title: 'Backend Engineer' });
+
+    const res = await alice.post('/api/matches/runs');
+
+    expect(res.status).toBe(202);
+    const body = res.body as MatchesBody;
+    expect(body.data.run?.totalJobs).toBe(2);
+    const stored = await storedRun(body.data.run?.id ?? '');
+    expect(stored.jobs.map((job) => job.jobId.toString()).sort()).toEqual(
+      [activeJob._id.toString(), openPublic._id.toString()].sort(),
+    );
+  });
+
+  it(
+    'does not copy a job into the run when it becomes PRIVATE between ranking and creating the run',
+    async () => {
+      configureSearchIndex(embeddingService);
+      const { userId } = await seedPreferences(ALICE.email);
+      await seedKey(ALICE.email);
+      const hidden = await createJob(userId, { title: 'Backend Engineer' });
+      const visible = await createJob(userId, { title: 'Backend Engineer' });
+      setTimeout(() => {
+        void Job.updateOne({ _id: hidden._id }, { $set: { visibility: 'PRIVATE' } }).exec();
+      }, 100);
+
+      const res = await alice.post('/api/matches/runs');
+
+      expect(res.status).toBe(202);
+      expect((await Job.findById(hidden._id).lean())?.visibility).toBe('PRIVATE');
+      const body = res.body as MatchesBody;
+      expect(body.data.run?.totalJobs).toBe(1);
+      const stored = await storedRun(body.data.run?.id ?? '');
+      expect(stored.jobs.map((job) => job.jobId.toString())).toEqual([visible._id.toString()]);
+    },
+    15_000,
+  );
+
+  it(
+    'ranks by keywords alone when the preferences vector does not arrive in time',
+    async () => {
+      configureSearchIndex(embeddingService);
+      const { userId } = await seedPreferences(ALICE.email);
+      await seedKey(ALICE.email);
+      const semantic = await createJob(userId, {
+        title: 'Server-side engineer',
+        description: 'Build REST services with Express and Kubernetes.',
+        skills: ['Kubernetes'],
+      });
+      const keywordOnly = await createJob(userId, {
+        title: 'Backend Engineer',
+        description: 'Build APIs with Node.js.',
+        skills: ['Node.js'],
+      });
+      await seedJobVector(semantic, unitVector(0));
+
+      const res = await alice.post('/api/matches/runs');
+
+      expect(res.status).toBe(202);
+      const body = res.body as MatchesBody;
+      expect(body.data.run?.totalJobs).toBe(1);
+      const stored = await storedRun(body.data.run?.id ?? '');
+      expect(stored.jobs.map((job) => job.jobId.toString())).toEqual([keywordOnly._id.toString()]);
+    },
+    15_000,
+  );
+});
+
+describe('hardening', () => {
+  it('cancels a just-created run when the preferences disappeared at that moment', async () => {
+    const { userId } = await seedPreferences(ALICE.email);
+    await seedKey(ALICE.email);
+    await createJob(userId);
+    const existsSpy = vi.spyOn(JobPreferences, 'exists').mockReturnValue({
+      then: (resolve: (value: null) => void, reject?: (reason: unknown) => void) => {
+        void JobPreferences.deleteOne({ userId }).then(
+          () => resolve(null),
+          (error: unknown) => reject?.(error),
+        );
+      },
+    } as unknown as ReturnType<typeof JobPreferences.exists>);
+
+    try {
+      const res = await alice.post('/api/matches/runs');
+      expect(res.status).toBe(409);
+      expect((res.body as ErrorBody).error.code).toBe('PREFERENCES_REQUIRED');
+    } finally {
+      existsSpy.mockRestore();
+    }
+
+    expect(enqueued).toEqual([]);
+    const runs = await MatchRun.find({}).select('+preferences +jobs').lean<MatchRunDocument[]>();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: 'FAILED', errorCode: 'CANCELLED' });
+    expect(runs[0]?.active).toBeUndefined();
+    expect(runs[0]?.preferences).toBeNull();
+    expect(runs[0]?.jobs).toEqual([]);
+  });
+
+  it('reports a changed job as outdated on polling without reading descriptions of unchanged old jobs', async () => {
+    const { userId } = await seedPreferences(ALICE.email);
+    const oldDate = new Date('2025-01-01T00:00:00Z');
+    const unchanged = await createJob(userId, { title: 'Unchanged Backend Role' });
+    const changed = await createJob(userId, { title: 'Changed Backend Role' });
+    await Job.collection.updateMany(
+      { _id: { $in: [unchanged._id, changed._id] } },
+      { $set: { createdAt: oldDate, updatedAt: oldDate } },
+    );
+    const scoredAt = new Date();
+    await seedMatch(userId, unchanged, { scoredAt });
+    await seedMatch(userId, changed, { scoredAt });
+    await Job.updateOne({ _id: changed._id }, { $set: { description: 'A completely different role' } });
+
+    interface CapturedFind {
+      filter: unknown;
+      projections: unknown[];
+    }
+    const originalFind = Job.find.bind(Job);
+    const calls: CapturedFind[] = [];
+    const findSpy = vi.spyOn(Job, 'find').mockImplementation((...args: unknown[]) => {
+      const call: CapturedFind = { filter: args[0], projections: [] };
+      calls.push(call);
+      const query = (originalFind as (...a: unknown[]) => ReturnType<typeof Job.find>)(...args);
+      const originalSelect = query.select.bind(query);
+      query.select = ((value: unknown) => {
+        call.projections.push(value);
+        return originalSelect(value as never);
+      }) as typeof query.select;
+      return query;
+    });
+
+    let res;
+    try {
+      res = await alice.get('/api/matches');
+    } finally {
+      findSpy.mockRestore();
+    }
+
+    expect(res.status).toBe(200);
+    const matches = (res.body as MatchesBody).data.matches;
+    const byId = new Map(matches.map((match) => [match.job.id, match]));
+    expect(byId.get(unchanged._id.toString())?.outdated).toBe(false);
+    expect(byId.get(changed._id.toString())?.outdated).toBe(true);
+
+    expect(calls[0]?.projections).toContain('-description');
+    const contentCall = calls.find((call) => {
+      const filter = call.filter as { _id?: { $in?: string[] } };
+      return filter._id?.$in?.includes(changed._id.toString()) === true &&
+        filter._id.$in.includes(unchanged._id.toString()) === false;
+    });
+    expect(contentCall).toBeDefined();
+    expect(contentCall?.projections ?? []).not.toContain('-description');
+  });
+
+  it('starts two users’ runs at the same time without mixing them up', async () => {
+    const { userId: aliceId } = await seedPreferences(ALICE.email);
+    const { userId: bobId } = await seedPreferences(BOB.email);
+    await seedKey(ALICE.email);
+    await seedKey(BOB.email);
+    await createJob(aliceId, { visibility: 'PUBLIC', title: 'Backend Engineer' });
+
+    const [aliceRes, bobRes] = await Promise.all([
+      alice.post('/api/matches/runs'),
+      bob.post('/api/matches/runs'),
+    ]);
+
+    expect(aliceRes.status).toBe(202);
+    expect(bobRes.status).toBe(202);
+    const aliceRunId = (aliceRes.body as MatchesBody).data.run?.id;
+    const bobRunId = (bobRes.body as MatchesBody).data.run?.id;
+    expect(aliceRunId).toBeDefined();
+    expect(bobRunId).toBeDefined();
+    expect(aliceRunId).not.toBe(bobRunId);
+    expect(enqueued.sort()).toEqual([aliceRunId, bobRunId].sort());
+    expect(await MatchRun.countDocuments()).toBe(2);
+    expect(await MatchRun.countDocuments({ userId: aliceId })).toBe(1);
+    expect(await MatchRun.countDocuments({ userId: bobId })).toBe(1);
+  });
+
+  it('applies a separate rate limit of 20 runs per 15 minutes per user to POST /api/matches/runs', async () => {
+    expect(DEFAULT_RATE_LIMITS.matchingRuns).toEqual({ windowMs: 15 * 60 * 1000, max: 20 });
+    const limitedApp = createApp({
+      matching: { encryptionSecret: SECRET, queue },
+      rateLimit: {
+        ...DEFAULT_RATE_LIMITS,
+        matchingRuns: { windowMs: 60 * 1000, max: 2 },
+      },
+    });
+    registerFakeGoogleStrategy();
+    const limitedAlice = await loginAgent(limitedApp, ALICE);
+    const { userId } = await seedPreferences(ALICE.email);
+    await seedKey(ALICE.email);
+    await createJob(userId);
+
+    const first = await limitedAlice.post('/api/matches/runs');
+    const second = await limitedAlice.post('/api/matches/runs');
+    const third = await limitedAlice.post('/api/matches/runs');
+
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(200);
+    expect(third.status).toBe(429);
+    expect((third.body as ErrorBody).error.code).toBe('RATE_LIMITED');
+  });
+
+  it('returns limitedByExperience from the matches endpoint', async () => {
+    const { userId } = await seedPreferences(ALICE.email);
+    const job = await createJob(userId, { title: 'Limited Backend Role' });
+    await seedMatch(userId, job, { score: 59, limitedByExperience: true });
+
+    const res = await alice.get('/api/matches');
+
+    expect(res.status).toBe(200);
+    expect((res.body as MatchesBody).data.matches[0]).toMatchObject({
+      score: 59,
+      limitedByExperience: true,
+    });
+  });
+
+  it('skips jobs with a current match and a second run goes on to the next jobs', async () => {
+    const { userId } = await seedPreferences(ALICE.email);
+    await seedKey(ALICE.email);
+    const jobs = await Promise.all(
+      Array.from({ length: 25 }, (_value, index) =>
+        createJob(userId, {
+          title: 'Backend Engineer',
+          skills: ['Node.js'],
+          createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+        }),
+      ),
+    );
+    const first = await alice.post('/api/matches/runs');
+    expect(first.status).toBe(202);
+    const firstRunId = (first.body as MatchesBody).data.run?.id ?? '';
+    const firstRun = await storedRun(firstRunId);
+    const firstIds = firstRun.jobs.map((job) => job.jobId.toString());
+    expect(firstIds).toHaveLength(20);
+
+    // Finish the first run as if its 20 jobs were scored.
+    await MatchRun.updateOne(
+      { _id: firstRunId },
+      { $set: { status: 'COMPLETED', scoredJobs: 20, preferences: null, jobs: [] }, $unset: { active: 1 } },
+    );
+    const firstJobs = await Job.find({ _id: { $in: firstIds } });
+    for (const job of firstJobs) {
+      await seedMatch(userId, job);
+    }
+
+    const second = await alice.post('/api/matches/runs');
+    expect(second.status).toBe(202);
+    const secondRunId = (second.body as MatchesBody).data.run?.id ?? '';
+    expect((second.body as MatchesBody).data.run?.totalJobs).toBe(5);
+    const secondRun = await storedRun(secondRunId);
+    const secondIds = secondRun.jobs.map((job) => job.jobId.toString());
+    expect(secondIds).toHaveLength(5);
+    expect(secondIds.some((id) => firstIds.includes(id))).toBe(false);
+    expect(secondIds.sort()).toEqual(
+      jobs
+        .map((job) => job._id.toString())
+        .filter((id) => !firstIds.includes(id))
+        .sort(),
+    );
+  });
+
+  it('does not time out a run waiting in the queue', async () => {
+    const clock = new Date('2026-12-21T10:00:00.000Z');
+    const timed = await harness({ now: () => clock });
+    const { userId } = await seedPreferences(ALICE.email);
+    await seedRun(userId, {
+      status: 'QUEUED',
+      active: true,
+      createdAt: new Date(clock.getTime() - 60 * 60 * 1000),
+    });
+
+    const res = await timed.alice.get('/api/matches');
+
+    expect((res.body as MatchesBody).data.run).toMatchObject({
+      status: 'QUEUED',
+      error: null,
+    });
+    const stored = await MatchRun.findOne({ userId }).lean();
+    expect(stored?.status).toBe('QUEUED');
+    expect(stored?.active).toBe(true);
+  });
+
+  it('does not time out a processing run that is still making progress', async () => {
+    const clock = new Date('2026-12-21T10:00:00.000Z');
+    const timed = await harness({ now: () => clock });
+    const { userId } = await seedPreferences(ALICE.email);
+    const run = await seedRun(userId, {
+      status: 'PROCESSING',
+      active: true,
+      createdAt: new Date(clock.getTime() - 60 * 60 * 1000),
+      scoredJobs: 5,
+      totalJobs: 20,
+    });
+    await MatchRun.collection.updateOne(
+      { _id: run._id },
+      { $set: { createdAt: new Date(clock.getTime() - 60 * 60 * 1000), updatedAt: new Date(clock.getTime() - 60 * 1000) } },
+    );
+
+    const res = await timed.alice.get('/api/matches');
+
+    expect((res.body as MatchesBody).data.run).toMatchObject({
+      status: 'PROCESSING',
+      error: null,
     });
   });
 });

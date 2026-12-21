@@ -48,6 +48,7 @@ export function makeMatch(
     job,
     score: 85,
     requirements: [makeRequirement()],
+    limitedByExperience: false,
     outdated: false,
     scoredAt: '2026-12-21T10:00:00.000Z',
     ...rest,

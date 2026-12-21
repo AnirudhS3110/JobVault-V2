@@ -35,6 +35,7 @@ const matchSchema = z.object({
   job: jobSchema,
   score: z.number().nullable(),
   requirements: z.array(requirementSchema),
+  limitedByExperience: z.boolean().default(false),
   outdated: z.boolean(),
   scoredAt: z.string(),
 })

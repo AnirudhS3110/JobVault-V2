@@ -4,6 +4,11 @@ import { Application, type ApplicationStatus } from '../applications/application
 import { User } from '../auth/user.model.js';
 import { activeCommunityIds, assertCanShare } from '../communities/community-access.js';
 import { Community } from '../communities/community.model.js';
+import {
+  indexJob,
+  removeJobs,
+  reportSearchIndexFailure,
+} from '../embeddings/search-index.js';
 import { toJobContent, type JobContent } from '../matching/matching.content.js';
 import { Job, type IJob, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
@@ -236,6 +241,11 @@ async function listJobs(
  * `options.id` lets a caller that must be idempotent (confirming an extraction) choose the id up
  * front: creating the same id twice fails with a duplicate-key error instead of a second Job.
  */
+function scheduleIndexUpdate(task: () => Promise<void>): void {
+  // Never await indexing and never let a failure reach the caller.
+  void Promise.resolve().then(task).catch(reportSearchIndexFailure);
+}
+
 export async function createJob(
   userId: string,
   input: CreateJobInput,
@@ -248,7 +258,9 @@ export async function createJob(
     createdBy: userId,
     ...(options.id && { _id: options.id }),
   });
-  return toDetailView(job.toObject<LeanJob>(), userId);
+  const stored = job.toObject<LeanJob>();
+  scheduleIndexUpdate(() => indexJob(stored));
+  return toDetailView(stored, userId);
 }
 
 /** Explore: PUBLIC, not deleted, newest first. PRIVATE and COMMUNITY jobs can never appear here. */
@@ -283,8 +295,13 @@ export async function removeJobsFromCommunity(
   jobId?: string,
 ): Promise<number> {
   const id = new Types.ObjectId(communityId);
+  const filter: JobFilter = {
+    communityIds: id,
+    ...(jobId !== undefined && { _id: jobId, deletedAt: null }),
+  };
+  const affected = await Job.find(filter, '_id').lean<{ _id: Types.ObjectId }[]>();
   const result = await Job.updateMany(
-    { communityIds: id, ...(jobId !== undefined && { _id: jobId, deletedAt: null }) },
+    filter,
     [
       {
         $set: {
@@ -303,6 +320,15 @@ export async function removeJobsFromCommunity(
     ],
     { updatePipeline: true },
   );
+  if (affected.length > 0) {
+    const updatedJobs = await Job.find({ _id: { $in: affected.map((job) => job._id) } }).lean<
+      LeanJob[]
+    >();
+    for (const job of updatedJobs) {
+      // Jobs that became PRIVATE lose their vector; the others keep theirs unchanged.
+      scheduleIndexUpdate(() => indexJob(job));
+    }
+  }
   return result.matchedCount;
 }
 
@@ -469,6 +495,7 @@ export async function updateJob(
   if (!updated) {
     throw new AppError(404, 'NOT_FOUND', 'Job not found');
   }
+  scheduleIndexUpdate(() => indexJob(updated));
   return toDetailView(updated, userId);
 }
 
@@ -488,6 +515,7 @@ export async function deleteJob(
   if (!deleted) {
     throw new AppError(404, 'NOT_FOUND', 'Job not found');
   }
+  scheduleIndexUpdate(() => removeJobs([deleted._id.toString()]));
 }
 
 // --- matching ----------------------------------------------------------------------------------
@@ -515,61 +543,117 @@ export type MatchingCandidateJob = Pick<
   | 'salary'
   | 'internshipDuration'
   | 'skills'
+  | 'visibility'
   | 'createdAt'
 >;
 
-export interface FindMatchingCandidatesOptions {
-  /** Jobs not to return, usually the ones the person already tracks. */
-  excludeJobIds?: readonly string[];
-  /** Pre-built whole-word, case-insensitive patterns for "mentions a wanted skill or role word". */
-  mentionPatterns?: readonly RegExp[];
-  /** Defaults to 500 newest. */
-  limit?: number;
-  now?: Date;
-}
-
-/**
- * Candidate jobs for matching: PUBLIC, or COMMUNITY in a community the person is an ACTIVE member
- * of. PRIVATE jobs are never candidates, not even the person's own. Deleted jobs, jobs whose
- * closing day passed (UTC) and excluded ids are left out; newest first, up to 500 by default.
- */
-export async function findMatchingCandidates(
-  userId: string,
-  options: FindMatchingCandidatesOptions = {},
-): Promise<MatchingCandidateJob[]> {
-  const now = options.now ?? new Date();
-  const excluded = (options.excludeJobIds ?? []).map((id) => new Types.ObjectId(id));
-  const mentionPatterns = options.mentionPatterns ?? [];
-  const conditions: JobFilter[] = [
-    { deletedAt: null },
-    openClosingFilter(now),
-  ];
+/** The visibility rule for matching candidates: PUBLIC or COMMUNITY they are an ACTIVE member of. */
+async function matchingVisibilityFilter(userId: string): Promise<JobFilter> {
   const communityIds = await activeCommunityIds(userId);
   const visibilityOptions: JobFilter[] = [{ visibility: 'PUBLIC' }];
   if (communityIds.length > 0) {
     visibilityOptions.push({ visibility: 'COMMUNITY', communityIds: { $in: communityIds } });
   }
-  conditions.push({ $or: visibilityOptions });
+  return { $or: visibilityOptions };
+}
+
+function matchingCandidateFilter(
+  userId: string,
+  options: { excludeJobIds?: readonly string[]; now: Date },
+): Promise<JobFilter> {
+  const excluded = (options.excludeJobIds ?? []).map((id) => new Types.ObjectId(id));
+  return matchingVisibilityFilter(userId).then((visibility) => {
+    const conditions: JobFilter[] = [
+      { deletedAt: null },
+      openClosingFilter(options.now),
+      visibility,
+    ];
+    if (excluded.length > 0) {
+      conditions.push({ _id: { $nin: excluded } });
+    }
+    return { $and: conditions };
+  });
+}
+
+export interface MatchingCandidateOptions {
+  /** Jobs not to return, usually the ones the person already tracks. */
+  excludeJobIds?: readonly string[];
+  now?: Date;
+}
+
+const MATCHING_CANDIDATE_FIELDS =
+  'title company description location employmentType experience salary internshipDuration skills visibility createdAt';
+
+/**
+ * Streams candidate jobs for matching: PUBLIC, or COMMUNITY in a community the person is an
+ * ACTIVE member of. PRIVATE jobs are never candidates, not even the person's own. Deleted jobs,
+ * jobs whose closing day passed (UTC) and excluded ids are left out. There is no number limit and
+ * no word filter; the cursor yields one job at a time so descriptions are never all in memory.
+ */
+export async function* iterateMatchingCandidates(
+  userId: string,
+  options: MatchingCandidateOptions = {},
+): AsyncGenerator<MatchingCandidateJob> {
+  const now = options.now ?? new Date();
+  const filter = await matchingCandidateFilter(userId, { ...options, now });
+  const cursor = Job.find(filter)
+    .select(MATCHING_CANDIDATE_FIELDS)
+    .sort({ createdAt: -1, _id: -1 })
+    .batchSize(500)
+    .lean<MatchingCandidateJob[]>()
+    .cursor();
+  for await (const job of cursor) {
+    yield job;
+  }
+}
+
+/** Re-reads candidate documents by id for requesting missing vectors, in batches. */
+export async function findMatchingJobsByIds(
+  jobIds: readonly string[],
+): Promise<MatchingCandidateJob[]> {
+  if (jobIds.length === 0) {
+    return [];
+  }
+  return Job.find({
+    _id: { $in: jobIds.map((id) => new Types.ObjectId(id)) },
+    deletedAt: null,
+    visibility: { $in: ['PUBLIC', 'COMMUNITY'] },
+  })
+    .select(MATCHING_CANDIDATE_FIELDS)
+    .lean<MatchingCandidateJob[]>();
+}
+
+export interface MatchingJobContent {
+  jobId: string;
+  content: JobContent;
+}
+
+/**
+ * Loads the text of chosen matching jobs again with exactly the matching visibility rule:
+ * not deleted, PUBLIC or COMMUNITY for an active member (never PRIVATE, not even the creator's
+ * own), closing day not passed, and not tracked.
+ */
+export async function loadMatchingJobContents(
+  userId: string,
+  jobIds: readonly string[],
+  options: MatchingCandidateOptions = {},
+): Promise<MatchingJobContent[]> {
+  if (jobIds.length === 0) {
+    return [];
+  }
+  const now = options.now ?? new Date();
+  const excluded = (options.excludeJobIds ?? []).map((id) => new Types.ObjectId(id));
+  const conditions: JobFilter[] = [
+    { _id: { $in: jobIds.map((id) => new Types.ObjectId(id)) } },
+    { deletedAt: null },
+    openClosingFilter(now),
+    await matchingVisibilityFilter(userId),
+  ];
   if (excluded.length > 0) {
     conditions.push({ _id: { $nin: excluded } });
   }
-  if (mentionPatterns.length > 0) {
-    conditions.push({
-      $or: mentionPatterns.flatMap((pattern) => [
-        { title: pattern },
-        { description: pattern },
-        { skills: pattern },
-      ]),
-    });
-  }
-
-  return Job.find({ $and: conditions })
-    .select(
-      'title company description location employmentType experience salary internshipDuration skills createdAt',
-    )
-    .sort({ createdAt: -1, _id: -1 })
-    .limit(options.limit ?? 500)
-    .lean<MatchingCandidateJob[]>();
+  const jobs = await Job.find({ $and: conditions }).lean<LeanJob[]>();
+  return jobs.map((job) => ({ jobId: job._id.toString(), content: toJobContent(job) }));
 }
 
 export interface MatchingJobWithContent {
@@ -601,11 +685,16 @@ export async function findMatchingJobViews(
     return [];
   }
   const now = options.now ?? new Date();
-  const jobs = await Job.find({
+  const query = Job.find({
     _id: { $in: jobIds },
     deletedAt: null,
     $and: [openClosingFilter(now), await visibleTo(viewerId)],
-  }).lean<LeanJob[]>();
+  });
+  if (!options.includeContent) {
+    // Polling never loads job descriptions unless they are needed for the outdated check.
+    query.select('-description');
+  }
+  const jobs = await query.lean<LeanJob[]>();
   const views = await toJobViews(jobs, viewerId, { includeDescription: false });
   if (!options.includeContent) {
     return views;
@@ -617,6 +706,28 @@ export async function findMatchingJobViews(
     if (view) {
       result.push({ job: view, content: toJobContent(job) });
     }
+  }
+  return result;
+}
+
+/** Loads the text of the given visible jobs, only for the matches that may have changed since scoring. */
+export async function loadVisibleJobContents(
+  viewerId: string,
+  jobIds: readonly string[],
+  options: { now?: Date } = {},
+): Promise<Map<string, JobContent>> {
+  const result = new Map<string, JobContent>();
+  if (jobIds.length === 0) {
+    return result;
+  }
+  const now = options.now ?? new Date();
+  const jobs = await Job.find({
+    _id: { $in: jobIds },
+    deletedAt: null,
+    $and: [openClosingFilter(now), await visibleTo(viewerId)],
+  }).lean<LeanJob[]>();
+  for (const job of jobs) {
+    result.set(job._id.toString(), toJobContent(job));
   }
   return result;
 }

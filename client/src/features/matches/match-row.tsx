@@ -12,6 +12,7 @@ import { bandForScore, type MatchBand } from '@/features/matches/match-bands'
 import type { Match, Requirement, RequirementResult } from '@/features/matches/matches-api'
 import {
   BAND_LABELS,
+  LIMITED_BY_EXPERIENCE,
   NICE_TO_HAVE,
   NO_SCORE,
   OUTDATED,
@@ -97,7 +98,7 @@ function Requirements({ requirements }: RequirementsProps) {
  * its band words, the job's facts, what is met, partly met and missing, and the save button stay readable on their own.
  */
 export function MatchRow({ match }: { match: Match }) {
-  const { job, score, requirements, outdated } = match
+  const { job, score, requirements, limitedByExperience, outdated } = match
   const posted = formatDate(job.createdAt)
   const location = useLocation()
   const band = bandForScore(score)
@@ -136,6 +137,7 @@ export function MatchRow({ match }: { match: Match }) {
             {outdated && <Badge variant="outline">{OUTDATED}</Badge>}
           </p>
           <Requirements requirements={requirements} />
+          {limitedByExperience && <p className="text-xs text-muted-foreground">{LIMITED_BY_EXPERIENCE}</p>}
         </div>
         <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2">
           <SaveButton job={job} />

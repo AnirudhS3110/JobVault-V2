@@ -6,6 +6,7 @@ import {
   cleanMatchingAnswer,
   cleanRequirements,
   matchingAnswerSchema,
+  MATCHING_MAX_OUTPUT_TOKENS,
   MATCHING_MAX_REQUIREMENT_TEXT_LENGTH,
   MATCHING_MAX_REQUIREMENTS,
 } from './matching.prompt.js';
@@ -59,9 +60,34 @@ describe('buildMatchingPrompt', () => {
     expect(schema.type).toBe('object');
     expect(
       matchingAnswerSchema.parse({
-        jobs: [{ label: 'J1', requirements: [{ text: 'x', importance: 'MAYBE', result: 'NO' }] }],
+        jobs: [
+          {
+            label: 'J1',
+            requirements: [
+              {
+                text: 'x',
+                importance: 'MAYBE',
+                result: 'NO',
+                asksExperience: true,
+                minimumYears: 'three',
+              },
+            ],
+          },
+        ],
       }),
     ).toBeDefined();
+  });
+
+  it('asks for equivalents, fair judging and experience minimums, with the 16384 token limit', () => {
+    const prompt = buildMatchingPrompt(preferences, [{ label: 'J1', content: job }]);
+    expect(MATCHING_MAX_OUTPUT_TOKENS).toBe(16384);
+    expect(prompt).toMatch(/K8s[\s\S]*Kubernetes/);
+    expect(prompt).toMatch(/Express[\s\S]*Node\.js/);
+    expect(prompt).toMatch(/closely related but different skill is PARTLY/i);
+    expect(prompt).toMatch(/Location, salary and job type are requirements only when the posting makes them a condition/i);
+    expect(prompt).toMatch(/asksExperience/);
+    expect(prompt).toMatch(/minimumYears/);
+    expect(prompt).toMatch(/Never guess a number/i);
   });
 });
 
@@ -99,6 +125,26 @@ describe('cleanRequirements', () => {
   it('handles a missing requirements list', () => {
     expect(cleanRequirements(null)).toEqual([]);
     expect(cleanRequirements(undefined)).toEqual([]);
+  });
+
+  it('keeps a valid experience minimum only when the requirement asks for years', () => {
+    expect(
+      cleanRequirements([
+        { text: '3+ years', importance: 'MUST', result: 'MET', asksExperience: true, minimumYears: 3 },
+        { text: '2+ years', importance: 'MUST', result: 'MET', asksExperience: true, minimumYears: '2' },
+        { text: 'years?', importance: 'MUST', result: 'MET', asksExperience: true, minimumYears: -1 },
+        { text: 'years?', importance: 'MUST', result: 'MET', asksExperience: true },
+        { text: 'years?', importance: 'MUST', result: 'MET', asksExperience: false, minimumYears: 5 },
+        { text: '5+ years', importance: 'NICE', result: 'PARTLY', asksExperience: true, minimumYears: 5 },
+      ]),
+    ).toEqual([
+      { text: '3+ years', importance: 'MUST', result: 'MET', asksExperience: true, minimumYears: 3 },
+      { text: '2+ years', importance: 'MUST', result: 'MET' },
+      { text: 'years?', importance: 'MUST', result: 'MET' },
+      { text: 'years?', importance: 'MUST', result: 'MET' },
+      { text: 'years?', importance: 'MUST', result: 'MET' },
+      { text: '5+ years', importance: 'NICE', result: 'PARTLY', asksExperience: true, minimumYears: 5 },
+    ]);
   });
 });
 

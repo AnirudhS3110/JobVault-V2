@@ -1,10 +1,5 @@
 import type { JobType } from '../job-preferences/job-preferences.model.js';
-import {
-  jobContentHash,
-  preferencesContentHash,
-  type JobContent,
-  type PreferencesContent,
-} from './matching.content.js';
+import type { PreferencesContent } from './matching.content.js';
 
 export const MATCHING_SHORTLIST_SIZE = 20;
 
@@ -101,8 +96,136 @@ export interface RelevanceBreakdown {
   total: number;
 }
 
-function matchesJobType(employmentType: string, wanted: JobType): boolean {
-  return JOB_TYPE_PATTERNS[wanted].test(employmentType);
+interface CompiledRole {
+  whole: RegExp;
+  words: RegExp[];
+}
+
+interface CompiledDescriptionSkill {
+  index: number;
+  regex: RegExp;
+}
+
+/**
+ * Compiles every wanted term once for a run. Scoring thousands of jobs then only tests the
+ * already-built patterns, and all wanted skills are looked up in a description in one pass.
+ */
+export function createRelevanceScorer(
+  preferences: PreferencesContent,
+): (job: RelevanceJob) => RelevanceBreakdown | null {
+  const roles: CompiledRole[] = preferences.roles
+    .map((rawRole) => rawRole.trim())
+    .filter((role) => role.length > 0)
+    .map((role) => {
+      const seen = new Set<string>();
+      const words: RegExp[] = [];
+      for (const word of roleWords(role)) {
+        if (seen.has(word)) {
+          continue;
+        }
+        seen.add(word);
+        words.push(buildTermRegExp(word));
+      }
+      return { whole: buildTermRegExp(role), words };
+    });
+
+  const skillTerms = preferences.skills
+    .map((rawSkill) => rawSkill.trim())
+    .filter((skill) => skill.length > 0);
+  const skillPatterns = skillTerms.map((skill) => buildTermRegExp(skill));
+
+  // Longer terms first, so "Machine Learning" is preferred over a shorter overlapping term.
+  const descriptionSkills: CompiledDescriptionSkill[] = skillPatterns
+    .map((regex, index) => ({ index, regex }))
+    .sort((a, b) => b.regex.source.length - a.regex.source.length);
+  const descriptionRegex =
+    descriptionSkills.length > 0
+      ? new RegExp(descriptionSkills.map((entry) => `(${entry.regex.source})`).join('|'), 'gi')
+      : null;
+
+  const locationPatterns = preferences.locations
+    .map((rawLocation) => rawLocation.trim())
+    .filter((location) => location.length > 0)
+    .map((location) => buildTermRegExp(location));
+
+  const typePatterns = preferences.jobTypes
+    .map((wanted) => JOB_TYPE_PATTERNS[wanted])
+    .filter((pattern): pattern is RegExp => pattern !== undefined);
+
+  return (job: RelevanceJob): RelevanceBreakdown | null => {
+    let role = 0;
+    for (const wantedRole of roles) {
+      if (wantedRole.whole.test(job.title)) {
+        role += 6;
+        continue;
+      }
+      for (const word of wantedRole.words) {
+        if (word.test(job.title)) {
+          role += 2;
+        }
+      }
+    }
+
+    const descriptionSkillsWanted = new Set<number>();
+    let skill = 0;
+    for (let index = 0; index < skillPatterns.length; index += 1) {
+      const pattern = skillPatterns[index];
+      if (!pattern) {
+        continue;
+      }
+      if (job.skills.some((jobSkill) => pattern.test(jobSkill))) {
+        skill += 3;
+      } else if (pattern.test(job.title)) {
+        skill += 3;
+      } else {
+        descriptionSkillsWanted.add(index);
+      }
+    }
+
+    if (
+      descriptionRegex &&
+      descriptionSkillsWanted.size > 0 &&
+      job.description !== null &&
+      job.description.length > 0
+    ) {
+      const found = new Set<number>();
+      descriptionRegex.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = descriptionRegex.exec(job.description)) !== null) {
+        for (let group = 0; group < descriptionSkills.length; group += 1) {
+          if (match[group + 1] !== undefined) {
+            const skillIndex = descriptionSkills[group]?.index;
+            if (skillIndex !== undefined && descriptionSkillsWanted.has(skillIndex)) {
+              found.add(skillIndex);
+            }
+            break;
+          }
+        }
+        if (found.size === descriptionSkillsWanted.size) {
+          break;
+        }
+      }
+      descriptionRegex.lastIndex = 0;
+      skill += found.size;
+    }
+
+    const location =
+      job.location !== null &&
+      locationPatterns.some((pattern) => pattern.test(job.location ?? ''))
+        ? 2
+        : 0;
+
+    const jobType =
+      job.employmentType !== null &&
+      typePatterns.some((pattern) => pattern.test(job.employmentType ?? ''))
+        ? 2
+        : 0;
+
+    if (role === 0 && skill === 0) {
+      return null;
+    }
+    return { role, skill, location, jobType, total: role + skill + location + jobType };
+  };
 }
 
 /**
@@ -117,154 +240,10 @@ export function relevanceBreakdown(
   preferences: PreferencesContent,
   job: RelevanceJob,
 ): RelevanceBreakdown | null {
-  let role = 0;
-  for (const rawRole of preferences.roles) {
-    const wantedRole = rawRole.trim();
-    if (wantedRole.length === 0) {
-      continue;
-    }
-    if (containsTerm(job.title, wantedRole)) {
-      role += 6;
-      continue;
-    }
-    const seen = new Set<string>();
-    for (const word of roleWords(wantedRole)) {
-      if (seen.has(word)) {
-        continue;
-      }
-      seen.add(word);
-      if (containsTerm(job.title, word)) {
-        role += 2;
-      }
-    }
-  }
-
-  let skill = 0;
-  for (const rawSkill of preferences.skills) {
-    const wantedSkill = rawSkill.trim();
-    if (wantedSkill.length === 0) {
-      continue;
-    }
-    const inJobSkills = job.skills.some((jobSkill) => containsTerm(jobSkill, wantedSkill));
-    if (inJobSkills) {
-      skill += 3;
-    } else if (containsTerm(job.title, wantedSkill)) {
-      skill += 3;
-    } else if (containsTerm(job.description, wantedSkill)) {
-      skill += 1;
-    }
-  }
-
-  const location =
-    job.location !== null &&
-    preferences.locations.some((wanted) => containsTerm(job.location, wanted))
-      ? 2
-      : 0;
-
-  const jobType =
-    job.employmentType !== null &&
-    preferences.jobTypes.some((wanted) => matchesJobType(job.employmentType ?? '', wanted))
-      ? 2
-      : 0;
-
-  if (role === 0 && skill === 0) {
-    return null;
-  }
-  return { role, skill, location, jobType, total: role + skill + location + jobType };
+  return createRelevanceScorer(preferences)(job);
 }
 
 /** The relevance score of one job, or null when the job is left out. */
 export function relevanceScore(preferences: PreferencesContent, job: RelevanceJob): number | null {
   return relevanceBreakdown(preferences, job)?.total ?? null;
-}
-
-/** Terms from preferences that make a job a candidate: wanted skills and wanted role words. */
-export function mentionTerms(preferences: PreferencesContent): string[] {
-  const terms = new Map<string, string>();
-  for (const rawSkill of preferences.skills) {
-    const skill = rawSkill.trim();
-    if (skill.length > 0 && !terms.has(skill.toLowerCase())) {
-      terms.set(skill.toLowerCase(), skill);
-    }
-  }
-  for (const role of preferences.roles) {
-    for (const word of roleWords(role)) {
-      if (!terms.has(word)) {
-        terms.set(word, word);
-      }
-    }
-  }
-  return [...terms.values()];
-}
-
-export interface ShortlistCandidate {
-  jobId: string;
-  createdAt: Date;
-  content: JobContent;
-}
-
-export interface CurrentMatchKey {
-  jobId: string;
-  preferencesHash: string;
-  contentHash: string;
-}
-
-export interface ShortlistEntry {
-  jobId: string;
-  createdAt: Date;
-  content: JobContent;
-  contentHash: string;
-  relevance: number;
-}
-
-/**
- * Pure shortlist: candidates with a role or skill point, not already matched under the same
- * preferences and job content, best relevance first and newest first on ties, at most `limit`.
- */
-export function shortlistJobs(
-  preferences: PreferencesContent,
-  candidates: readonly ShortlistCandidate[],
-  currentMatches: readonly CurrentMatchKey[] = [],
-  limit: number = MATCHING_SHORTLIST_SIZE,
-): ShortlistEntry[] {
-  const preferencesHash = preferencesContentHash(preferences);
-  const currentByJob = new Map(currentMatches.map((match) => [match.jobId, match]));
-
-  const ranked: ShortlistEntry[] = [];
-  for (const candidate of candidates) {
-    const contentHash = jobContentHash(candidate.content);
-    const current = currentByJob.get(candidate.jobId);
-    if (
-      current !== undefined &&
-      current.preferencesHash === preferencesHash &&
-      current.contentHash === contentHash
-    ) {
-      continue;
-    }
-    const relevance = relevanceScore(preferences, {
-      title: candidate.content.title,
-      description: candidate.content.description,
-      skills: candidate.content.skills,
-      location: candidate.content.location,
-      employmentType: candidate.content.employmentType,
-    });
-    if (relevance === null) {
-      continue;
-    }
-    ranked.push({
-      jobId: candidate.jobId,
-      createdAt: candidate.createdAt,
-      content: candidate.content,
-      contentHash,
-      relevance,
-    });
-  }
-
-  ranked.sort(
-    (a, b) =>
-      b.relevance - a.relevance ||
-      b.createdAt.getTime() - a.createdAt.getTime() ||
-      b.jobId.localeCompare(a.jobId),
-  );
-  return ranked.slice(0, limit);
 }
