@@ -34,9 +34,10 @@ describe('the profile page', () => {
 
     const heading = await profileHeading()
     const main = screen.getByRole('main')
+    const account = screen.getByRole('region', { name: 'Jane Doe' })
     expect(main).toContainElement(heading)
-    expect(within(main).queryByRole('button')).not.toBeInTheDocument()
-    expect(within(main).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(account).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(account).queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it('shows initials, and no picture request, for an account without a picture', async () => {
@@ -54,7 +55,7 @@ describe('the profile page', () => {
 
     await profileHeading()
     const main = screen.getByRole('main')
-    expect(within(main).getByRole('heading', { level: 2 })).toHaveTextContent('<img src=x onerror=alert(1)> <b>Bob</b>')
+    expect(within(main).getByRole('heading', { level: 2, name: /Bob/ })).toHaveTextContent('<img src=x onerror=alert(1)> <b>Bob</b>')
     expect(main).toHaveTextContent('"><script>alert(1)</script>@example.com')
     expect(main.querySelector('img, b, script')).toBeNull()
   })

@@ -19,7 +19,7 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | Stage | Content | Status |
 |---|---|---|
 | 0 | Branch and documents | Done |
-| 1 | Job preferences: collection, API, form in Profile | In progress |
+| 1 | Job preferences: collection, API, form in Profile | Done |
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
 | 3 | Resume upload, reading in the worker, review of the draft | In progress |
 | 4 | Matching: shortlist, worker queue, scoring | Not started |
