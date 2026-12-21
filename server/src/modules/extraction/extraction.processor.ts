@@ -14,7 +14,8 @@ import { checkUrl, type UrlCheck } from './url-guard.js';
 
 /*
  * BOUNDARY (docs/DECISIONS.md J3): this file runs in the worker process. It may touch MongoDB
- * only through ExtractionTask, and only the lifecycle fields in TaskUpdate below. It must never
+ * only through ExtractionTask, and only the lifecycle fields in TaskUpdate below (`aiFor` reads the
+ * owner's AiKey and may mark it rejected, see ai-keys/ai-key.resolver.ts). It must never
  * import or use Job or Application: a Job is created only when the user confirms a draft.
  * ESLint enforces the imports; extraction.processor.test.ts asserts that no Job appears.
  */
@@ -58,8 +59,11 @@ export interface ProcessorDeps {
    * and post pages, which only the fallback opens.
    */
   fallback?: { fetcher: PageFetcher; linkedIn: boolean } | null;
-  /** Null when AI is not configured. */
-  ai: GeminiExtractor | null;
+  /**
+   * The AI help the task's owner has unlocked with their own key, or null. Asked only when the page
+   * leaves a gap. Must not throw. Null here when AI is not configured at all.
+   */
+  aiFor: ((userId: string) => Promise<GeminiExtractor | null>) | null;
   extraRestrictedDomains: readonly string[];
   /** Widens the allowed ports. Tests only (a local fixture server); production leaves it unset. */
   allowedPorts?: ReadonlySet<string>;
@@ -170,6 +174,7 @@ export async function processExtractionTask(
   }
   await announce();
   const { sourceUrl } = task;
+  const ownerId = task.userId.toString();
 
   const fallback = deps.fallback ?? null;
   const checkTarget = (url: string, allowLinkedIn: boolean): UrlCheck =>
@@ -227,8 +232,9 @@ export async function processExtractionTask(
     await stage('NORMALIZING');
     let data: ExtractedJobData = extraction.data;
     const needsAi = AI_NEEDED_FIELDS.some((field) => data[field] === null);
-    if (deps.ai && needsAi && extraction.pageText !== '') {
-      const answer = await deps.ai.extract(extraction.pageText);
+    if (deps.aiFor && needsAi && extraction.pageText !== '') {
+      const ai = await deps.aiFor(ownerId);
+      const answer = await ai?.extract(extraction.pageText);
       if (answer) {
         data = mergeAiFields(data, answer.fields, answer.model);
       }

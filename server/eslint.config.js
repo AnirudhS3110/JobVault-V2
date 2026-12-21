@@ -31,6 +31,7 @@ export default defineConfig([
       'src/modules/extraction/extractors.ts',
       'src/modules/extraction/extraction.data.ts',
       'src/modules/extraction/gemini.*.ts',
+      'src/modules/ai-keys/ai-key.resolver.ts',
       'src/modules/extraction/page-fetcher*.ts',
       'src/modules/extraction/crawl4ai-fetcher.ts',
       'src/modules/extraction/linkedin-extractor.ts',

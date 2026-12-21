@@ -52,6 +52,7 @@ interface Rig {
   robotsCalls: string[];
   events: { stage: string; outcome?: string; host?: string }[];
   ai: { extract: ReturnType<typeof vi.fn> };
+  aiFor: ReturnType<typeof vi.fn>;
 }
 
 function rig(overrides: {
@@ -60,6 +61,8 @@ function rig(overrides: {
   robots?: (url: string) => RobotsDecision;
   aiResult?: { fields: AiOutput; model: string } | null;
   withAi?: boolean;
+  /** The owner has not saved a (working) key. */
+  withoutKey?: boolean;
   hops?: string[];
 } = {}): Rig {
   const fetched: string[] = [];
@@ -67,6 +70,7 @@ function rig(overrides: {
   const robotsCalls: string[] = [];
   const events: Rig['events'] = [];
   const ai = { extract: vi.fn(() => Promise.resolve(overrides.aiResult ?? null)) };
+  const aiFor = vi.fn(() => Promise.resolve(overrides.withoutKey ? null : ai));
 
   const fetcher: PageFetcher = {
     fetch: async (url, authorize) => {
@@ -93,11 +97,11 @@ function rig(overrides: {
         return Promise.resolve(overrides.robots ? overrides.robots(url) : { allowed: true });
       },
     },
-    ai: overrides.withAi === false ? null : (ai),
+    aiFor: overrides.withAi === false ? null : aiFor,
     extraRestrictedDomains: [],
     log: (event) => events.push(event),
   };
-  return { deps, fetched, authorized, robotsCalls, events, ai };
+  return { deps, fetched, authorized, robotsCalls, events, ai, aiFor };
 }
 
 async function newTask(sourceUrl: string = URL_OK): Promise<string> {
@@ -354,6 +358,27 @@ describe('optional language model', () => {
     await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Platform Engineer', company: null, usedAi: false } });
+  });
+
+  it("asks for the AI help of the task's owner, and only when the page leaves a gap", async () => {
+    const id = await newTask();
+    const gap = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } });
+    await processExtractionTask(id, gap.deps);
+    expect(gap.aiFor).toHaveBeenCalledExactlyOnceWith((await stored(id)).userId.toString());
+
+    const complete = rig();
+    await processExtractionTask(await newTask(), complete.deps);
+    expect(complete.aiFor).not.toHaveBeenCalled();
+  });
+
+  it('completes from page data when the owner has no working key', async () => {
+    const id = await newTask();
+    const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, withoutKey: true });
+
+    await processExtractionTask(id, r.deps);
+
+    expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Platform Engineer', company: null, usedAi: false } });
+    expect(r.ai.extract).not.toHaveBeenCalled();
   });
 
   it('works with no model configured', async () => {

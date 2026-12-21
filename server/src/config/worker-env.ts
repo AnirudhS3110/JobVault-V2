@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { loadGeminiConfig, type GeminiConfig } from '../modules/extraction/gemini.config.js';
-import { blockedDomainsField, switchField } from './env-fields.js';
+import { loadGeminiModels } from '../modules/extraction/gemini.config.js';
+import { aiKeySecretField, blockedDomainsField, switchField } from './env-fields.js';
 
 /**
  * Settings for the extraction worker process. It reads only what it needs: no Google sign-in,
@@ -12,6 +12,7 @@ const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   MONGODB_URI: z.string().min(1),
   REDIS_URL: z.url({ protocol: /^rediss?$/, error: 'must be a redis:// or rediss:// URL' }),
+  AI_KEY_ENCRYPTION_SECRET: aiKeySecretField,
   EXTRACTION_BLOCKED_DOMAINS: blockedDomainsField,
   EXTRACTION_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
   EXTRACTION_JOBS_PER_MINUTE: z.coerce.number().int().min(1).max(600).default(10),
@@ -46,6 +47,13 @@ export interface Crawl4aiConfig {
   linkedIn: boolean;
 }
 
+export interface AiConfig {
+  /** Decrypts the users' own Gemini keys; the same value as on the API. */
+  encryptionSecret: string;
+  /** Primary first, then the fallback if one is configured. */
+  models: string[];
+}
+
 export interface WorkerConfig {
   nodeEnv: 'development' | 'production' | 'test';
   mongoUri: string;
@@ -57,7 +65,7 @@ export interface WorkerConfig {
   navigationTimeoutMs: number;
   taskTimeoutMs: number;
   /** Null when AI help is not configured. */
-  gemini: GeminiConfig | null;
+  ai: AiConfig | null;
   /** Null when the fallback reader is off. */
   crawl4ai: Crawl4aiConfig | null;
 }
@@ -75,6 +83,10 @@ export function loadWorkerConfig(source: Record<string, string | undefined>): Wo
   }
 
   const env = result.data;
+  const models = loadGeminiModels(source);
+  if (env.AI_KEY_ENCRYPTION_SECRET && models.length === 0) {
+    throw new Error('Invalid worker configuration:\n  - GEMINI_MODEL_PRIMARY: required when AI_KEY_ENCRYPTION_SECRET is set');
+  }
   return {
     nodeEnv: env.NODE_ENV,
     mongoUri: env.MONGODB_URI,
@@ -84,7 +96,7 @@ export function loadWorkerConfig(source: Record<string, string | undefined>): Wo
     jobsPerMinute: env.EXTRACTION_JOBS_PER_MINUTE,
     navigationTimeoutMs: env.EXTRACTION_NAV_TIMEOUT_MS,
     taskTimeoutMs: env.EXTRACTION_TASK_TIMEOUT_MS,
-    gemini: loadGeminiConfig(source),
+    ai: env.AI_KEY_ENCRYPTION_SECRET ? { encryptionSecret: env.AI_KEY_ENCRYPTION_SECRET, models } : null,
     crawl4ai:
       env.CRAWL4AI_ENABLED && env.CRAWL4AI_API_TOKEN
         ? {

@@ -15,7 +15,7 @@ describe('loadWorkerConfig', () => {
       navigationTimeoutMs: 20_000,
       taskTimeoutMs: 60_000,
       extraRestrictedDomains: [],
-      gemini: null,
+      ai: null,
     });
   });
 
@@ -51,20 +51,30 @@ describe('loadWorkerConfig', () => {
     ]);
   });
 
-  it('loads the Gemini settings: key and models in order, never printed', () => {
+  it('loads the AI settings: secret and models in order', () => {
+    const secret = 'a1'.repeat(32);
     const config = loadWorkerConfig({
       ...base,
-      GEMINI_API_KEY: 'k-1234567890-real',
+      AI_KEY_ENCRYPTION_SECRET: secret,
       GEMINI_MODEL_PRIMARY: 'primary',
       GEMINI_MODEL_FALLBACK: 'fallback',
     });
 
-    expect(config.gemini).toEqual({ apiKey: 'k-1234567890-real', models: ['primary', 'fallback'] });
+    expect(config.ai).toEqual({ encryptionSecret: secret, models: ['primary', 'fallback'] });
   });
 
-  it('fails startup for a key without a primary model, or a placeholder key', () => {
-    expect(() => loadWorkerConfig({ ...base, GEMINI_API_KEY: 'k-1234567890-real' })).toThrow(/GEMINI_MODEL_PRIMARY/);
-    expect(() => loadWorkerConfig({ ...base, GEMINI_API_KEY: 'your-gemini-api-key', GEMINI_MODEL_PRIMARY: 'm' })).toThrow(/placeholder/);
+  it('ignores a GEMINI_API_KEY: only the users\' own keys are used', () => {
+    const config = loadWorkerConfig({ ...base, GEMINI_API_KEY: 'k-1234567890-real', GEMINI_MODEL_PRIMARY: 'm' });
+
+    expect(config.ai).toBeNull();
+    expect(JSON.stringify(config)).not.toContain('k-1234567890-real');
+  });
+
+  it('fails startup for a secret without a primary model, or a malformed secret, without echoing it', () => {
+    expect(() => loadWorkerConfig({ ...base, AI_KEY_ENCRYPTION_SECRET: 'a1'.repeat(32) })).toThrow(/GEMINI_MODEL_PRIMARY/);
+    const malformed = () => loadWorkerConfig({ ...base, AI_KEY_ENCRYPTION_SECRET: 'my-short-secret', GEMINI_MODEL_PRIMARY: 'm' });
+    expect(malformed).toThrow(/AI_KEY_ENCRYPTION_SECRET/);
+    expect(malformed).not.toThrow(/my-short-secret/);
   });
 });
 

@@ -1,20 +1,20 @@
 import 'dotenv/config';
 import { describe, expect, it } from 'vitest';
 import { aiOutputSchema, buildPrompt, GeminiApiError } from './gemini.client.js';
-import { loadGeminiConfig } from './gemini.config.js';
+import { loadGeminiModels } from './gemini.config.js';
 import { createGeminiTransport } from './gemini.transport.js';
 
 // Real Gemini API, only when GEMINI_API_KEY and GEMINI_MODEL_PRIMARY are configured. It sends one
 // tiny made-up sentence per model and reports pass/fail plus the HTTP status. It never prints the
 // key, the prompt or the response. A failure here can mean a wrong model name, a key problem or an
 // exhausted quota in your own Google AI Studio project: check the status code.
-const config = loadGeminiConfig(process.env);
+// GEMINI_API_KEY is only for this test: the application never reads it.
+const apiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
+const models = apiKey === '' ? [] : loadGeminiModels(process.env);
 
-describe.skipIf(config === null)('Gemini connectivity', () => {
-  const models = config?.models ?? [];
-
+describe.skipIf(models.length === 0)('Gemini connectivity', () => {
   it.each(models)('model %s answers with output that matches the schema', async (model) => {
-    const transport = createGeminiTransport(config?.apiKey ?? '');
+    const transport = createGeminiTransport(apiKey);
     const page = 'Backend Engineer at Acme Corp. Location: Chennai, India. Full-time.';
 
     const raw = await transport
@@ -29,6 +29,6 @@ describe.skipIf(config === null)('Gemini connectivity', () => {
   });
 });
 
-describe.skipIf(config !== null)('Gemini connectivity (skipped)', () => {
+describe.skipIf(models.length > 0)('Gemini connectivity (skipped)', () => {
   it.skip('GEMINI_API_KEY / GEMINI_MODEL_PRIMARY are not configured', () => undefined);
 });

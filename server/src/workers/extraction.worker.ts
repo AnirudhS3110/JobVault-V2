@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
-import { loadWorkerConfig, type WorkerConfig } from '../config/worker-env.js';
+import { loadWorkerConfig, type AiConfig, type WorkerConfig } from '../config/worker-env.js';
+import { createAiResolver } from '../modules/ai-keys/ai-key.resolver.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
 import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
@@ -17,12 +18,31 @@ import { startExtractionWorker } from './extraction.runtime.js';
  * `npm run dev:worker` (development) or `npm run start:worker` (after `npm run build`).
  */
 
-function describeGemini(config: WorkerConfig): string {
-  if (!config.gemini) {
-    return 'Gemini: disabled (no GEMINI_API_KEY); using page data only';
+function describeAi(config: WorkerConfig): string {
+  if (!config.ai) {
+    return 'Gemini: disabled (no AI_KEY_ENCRYPTION_SECRET); using page data only';
   }
-  const [primary, fallback] = config.gemini.models;
-  return `Gemini: enabled (primary=${primary ?? '?'}, fallback=${fallback ?? 'none'}), key present`;
+  const [primary, fallback] = config.ai.models;
+  return `Gemini: enabled for users with their own key (primary=${primary ?? '?'}, fallback=${fallback ?? 'none'})`;
+}
+
+/** AI help with the key of the task's owner. The key stays inside the transport's closure. */
+function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDeps['aiFor'] {
+  return createAiResolver({
+    encryptionSecret: ai.encryptionSecret,
+    createExtractor: (apiKey, onAuthFailed) =>
+      createGeminiExtractor({
+        transport: createGeminiTransport(apiKey),
+        models: ai.models,
+        onEvent: (event) => {
+          log(`gemini: ${event.type}`);
+          if (event.type === 'auth_failed') {
+            onAuthFailed();
+          }
+        },
+      }),
+    onEvent: (event) => log(`ai key: ${event}`),
+  });
 }
 
 function describeFallback(config: WorkerConfig): string {
@@ -34,13 +54,13 @@ function describeFallback(config: WorkerConfig): string {
 
 async function main(): Promise<void> {
   const config = loadWorkerConfig(process.env);
-  const secrets = [config.gemini?.apiKey, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
+  const secrets = [config.ai?.encryptionSecret, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
   await ExtractionTask.init();
   log('Connected to MongoDB');
-  log(describeGemini(config));
+  log(describeAi(config));
   log(describeFallback(config));
 
   const fetcher = createPlaywrightFetcher({
@@ -64,13 +84,7 @@ async function main(): Promise<void> {
         }
       : null,
     robots: createRobotsChecker({ url: { extraRestrictedDomains: config.extraRestrictedDomains } }),
-    ai: config.gemini
-      ? createGeminiExtractor({
-          transport: createGeminiTransport(config.gemini.apiKey),
-          models: config.gemini.models,
-          onEvent: (event) => log(`gemini: ${event.type}`),
-        })
-      : null,
+    aiFor: config.ai ? createAiFor(config.ai, log) : null,
     extraRestrictedDomains: config.extraRestrictedDomains,
     log: (event) =>
       log(
@@ -108,6 +122,6 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   // Config errors name variables, never values; redaction covers anything else.
   const message = error instanceof Error ? error.message : 'unknown error';
-  console.error('Extraction worker failed to start:', redactSecrets(message, [process.env.GEMINI_API_KEY]));
+  console.error('Extraction worker failed to start:', redactSecrets(message, [process.env.AI_KEY_ENCRYPTION_SECRET]));
   process.exit(1);
 });

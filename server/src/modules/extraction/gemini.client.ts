@@ -187,7 +187,8 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): GeminiEx
   const random = options.random ?? Math.random;
   const emit = options.onEvent ?? (() => undefined);
 
-  // Process-wide memory: stop hammering an account or model that just refused us.
+  // Memory of this extractor: stop hammering an account or model that just refused us. It belongs
+  // to one API key, so never share an extractor between users.
   let authBlockedUntil = 0;
   const modelCooldownUntil = new Map<string, number>();
 

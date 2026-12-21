@@ -93,7 +93,7 @@ describe.skipIf(!ready)('extraction end to end', () => {
       deps: {
         fetcher,
         robots: createRobotsChecker({ url: { allowedPorts: ports }, fetch: { dns } }),
-        ai: null,
+        aiFor: null,
         extraRestrictedDomains: [],
         allowedPorts: ports,
       },

@@ -1,30 +1,13 @@
-export interface GeminiConfig {
-  apiKey: string;
-  /** Primary first, then the fallback if one is configured. */
-  models: string[];
-}
-
-const PLACEHOLDER = /^(your[-_ ]|changeme|placeholder|example|xxx|todo)/i;
-
 /**
- * Reads the Gemini settings. Returns null when AI is not configured (the worker then uses page data only). A half-configured setup is an error, never silently ignored. Error messages name
- * the variable, never its value.
+ * The Gemini models to use, primary first, then the fallback if one is configured. Empty when no
+ * primary model is set. The API key is not a setting: each user brings their own
+ * (modules/ai-keys).
  */
-export function loadGeminiConfig(
-  source: Record<string, string | undefined>,
-): GeminiConfig | null {
-  const apiKey = source.GEMINI_API_KEY?.trim() ?? '';
+export function loadGeminiModels(source: Record<string, string | undefined>): string[] {
   const primary = source.GEMINI_MODEL_PRIMARY?.trim() ?? '';
   const fallback = source.GEMINI_MODEL_FALLBACK?.trim() ?? '';
-
-  if (apiKey === '') {
-    return null;
-  }
-  if (PLACEHOLDER.test(apiKey)) {
-    throw new Error('GEMINI_API_KEY still holds the placeholder from .env.example; set a real key or leave it empty');
-  }
   if (primary === '') {
-    throw new Error('GEMINI_MODEL_PRIMARY is required when GEMINI_API_KEY is set');
+    return [];
   }
-  return { apiKey, models: fallback !== '' && fallback !== primary ? [primary, fallback] : [primary] };
+  return fallback !== '' && fallback !== primary ? [primary, fallback] : [primary];
 }
