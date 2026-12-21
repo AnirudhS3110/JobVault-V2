@@ -11,6 +11,7 @@ import { ExtractionTask } from './modules/extraction/extraction.model.js';
 import { createExtractionSubscriber, type ExtractionSubscriber } from './modules/extraction/extraction.events.js';
 import { createExtractionProducer, type ExtractionProducer } from './modules/extraction/extraction.queue.js';
 import { createExtractionStreams, type ExtractionStreams } from './modules/extraction/extraction.stream.js';
+import { JobPreferences } from './modules/job-preferences/job-preferences.model.js';
 import { Job } from './modules/jobs/job.model.js';
 
 let server: Server | undefined;
@@ -34,6 +35,7 @@ async function start(): Promise<void> {
     Application.init(),
     ExtractionTask.init(),
     AiKey.init(),
+    JobPreferences.init(),
     Community.init(),
     CommunityMembership.init(),
   ]);

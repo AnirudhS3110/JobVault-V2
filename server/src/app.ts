@@ -21,6 +21,7 @@ import { communitiesRouter } from './modules/communities/communities.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { createExtractionRouter, type ExtractionRouterOptions } from './modules/extraction/extraction.routes.js';
+import { jobPreferencesRouter } from './modules/job-preferences/job-preferences.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
 
 export interface AppOptions {
@@ -69,6 +70,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/extractions', createExtractionRouter(options.extraction));
   app.use('/api/ai-key', createAiKeysRouter(options.aiKeys));
+  app.use('/api/job-preferences', jobPreferencesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
