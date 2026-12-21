@@ -4,6 +4,7 @@ import { loadWorkerConfig, type WorkerConfig } from '../config/worker-env.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
 import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
+import { createExtractionPublisher } from '../modules/extraction/extraction.events.js';
 import { createGeminiExtractor } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/extraction/gemini.transport.js';
 import { createPlaywrightFetcher } from '../modules/extraction/page-fetcher.js';
@@ -47,8 +48,10 @@ async function main(): Promise<void> {
     taskTimeoutMs: config.taskTimeoutMs,
     extraRestrictedDomains: config.extraRestrictedDomains,
   });
+  const publisher = createExtractionPublisher(config.redisUrl);
   const deps: ProcessorDeps = {
     fetcher,
+    notify: (taskId) => publisher.publish(taskId),
     fallback: config.crawl4ai
       ? {
           fetcher: createCrawl4aiFetcher({
@@ -93,6 +96,7 @@ async function main(): Promise<void> {
     log(`${signal} received, shutting down...`);
     setTimeout(() => process.exit(1), 30_000).unref();
     await handle.close(); // lets running tasks finish
+    publisher.close();
     await fetcher.close();
     await disconnectDatabase();
     process.exit(0);

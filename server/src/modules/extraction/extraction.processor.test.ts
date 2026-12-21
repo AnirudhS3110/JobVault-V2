@@ -624,3 +624,64 @@ describe('Crawl4AI fallback', () => {
     expect((await stored(id)).status).toBe('COMPLETED');
   });
 });
+
+describe('announcing changes', () => {
+  it('announces every change after it is stored, ending with the finished task', async () => {
+    const id = await newTask();
+    const r = rig();
+    const seen: string[] = [];
+    r.deps.notify = async (taskId) => {
+      expect(taskId).toBe(id);
+      const task = await stored(taskId);
+      seen.push(`${task.status} ${task.stage}`);
+    };
+
+    await processExtractionTask(id, r.deps);
+
+    expect(seen).toEqual([
+      'PROCESSING QUEUED',
+      'PROCESSING URL_VALIDATED',
+      'PROCESSING OPENING_PAGE',
+      'PROCESSING EXTRACTING_METADATA',
+      'PROCESSING NORMALIZING',
+      'COMPLETED COMPLETED',
+    ]);
+  });
+
+  it('announces a failed task', async () => {
+    const id = await newTask();
+    const r = rig({ fetchError: new PageFetchError('PAGE_TIMEOUT') });
+    const notify = vi.fn(() => Promise.resolve());
+    r.deps.notify = notify;
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).status).toBe('FAILED');
+    // Claim, URL_VALIDATED, OPENING_PAGE, FAILED.
+    expect(notify).toHaveBeenCalledTimes(4);
+  });
+
+  it('says nothing for a task that was already finished', async () => {
+    const id = await newTask();
+    await ExtractionTask.updateOne({ _id: id }, { $set: { status: 'COMPLETED', stage: 'COMPLETED' } });
+    const r = rig();
+    const notify = vi.fn(() => Promise.resolve());
+    r.deps.notify = notify;
+
+    await processExtractionTask(id, r.deps);
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('completes the task even when announcing fails', async () => {
+    const id = await newTask();
+    const r = rig();
+    r.deps.notify = () => Promise.reject(new Error('redis://secret down'));
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).status).toBe('COMPLETED');
+    expect(r.events).toContainEqual({ taskId: id, stage: 'NOTIFY', outcome: 'failed' });
+    expect(JSON.stringify(r.events)).not.toContain('secret');
+  });
+});

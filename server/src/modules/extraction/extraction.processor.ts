@@ -64,6 +64,8 @@ export interface ProcessorDeps {
   /** Widens the allowed ports. Tests only (a local fixture server); production leaves it unset. */
   allowedPorts?: ReadonlySet<string>;
   now?: () => Date;
+  /** Announces that a stored task changed. Best effort: a failure never affects the task. */
+  notify?: (taskId: string) => Promise<void>;
   /** Receives task id, stage and host only: never URLs with queries, page text or secrets. */
   log?: (event: { taskId: string; stage: string; host?: string; outcome?: string; fetcher?: FetcherName }) => void;
 }
@@ -124,10 +126,23 @@ export async function processExtractionTask(
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? (() => undefined);
 
+  async function announce(): Promise<void> {
+    try {
+      await deps.notify?.(taskId);
+    } catch {
+      // The error can contain connection details, so only the fact is logged. The client still polls.
+      log({ taskId, stage: 'NOTIFY', outcome: 'failed' });
+    }
+  }
+
   /** Writes only while the task is still PROCESSING, so a finished task is never overwritten. */
   async function update(fields: TaskUpdate): Promise<boolean> {
     const result = await ExtractionTask.updateOne({ _id: taskId, status: 'PROCESSING' }, { $set: fields });
-    return result.modifiedCount > 0;
+    const changed = result.modifiedCount > 0;
+    if (changed) {
+      await announce();
+    }
+    return changed;
   }
   const stage = (next: ExtractionStage, host?: string, fetcher?: FetcherName): Promise<boolean> => {
     log({ taskId, stage: next, host, fetcher });
@@ -153,6 +168,7 @@ export async function processExtractionTask(
   if (!task) {
     return;
   }
+  await announce();
   const { sourceUrl } = task;
 
   const fallback = deps.fallback ?? null;
