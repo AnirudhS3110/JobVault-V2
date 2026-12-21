@@ -142,7 +142,7 @@ Report-only (do not implement without approval): **proposal** to read labelled l
 | 6.1 | `npm run build` then `npm run start` in `server/` with `NODE_ENV=production` over plain HTTP | starts; session cookie is `Secure`, so sign-in does not stick over http (documented, not a bug) |
 | 6.2 | Start the server with an unreachable `MONGODB_URI` (temporary env override, never edit `.env`) | logs `Failed to start server:` and exits with code 1 within ~10 s |
 | 6.3 | Start the server with `REDIS_URL` empty | API starts; only extraction endpoints are unavailable |
-| 6.4 | Start the worker with the placeholder `GEMINI_API_KEY` | refuses to start with a message naming the variable, not its value |
+| 6.4 | Start the worker with a malformed `AI_KEY_ENCRYPTION_SECRET` | refuses to start with a message naming the variable, not its value |
 | 6.5 | Stop Redis while the API runs, then submit a URL | clear error, no crash; recovers when Redis returns |
 | 6.6 | Ctrl+C the API and the worker | clean exit; note what Windows actually does (KNOWN_ISSUES 1.4) |
 | 6.7 | Submit 5 URLs at once | all reach COMPLETED or a documented error; none stuck in PROCESSING |
