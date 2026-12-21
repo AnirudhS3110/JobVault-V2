@@ -19,7 +19,13 @@ export function emptyJobFormValues(): JobFormValues {
     skills: [],
     description: '',
     visibility: '',
+    communityIds: [],
   }
+}
+
+/** The values for a job being added from a community's page: that community, already chosen. */
+export function sharedInCommunity(values: JobFormValues, communityId: string | null): JobFormValues {
+  return communityId === null ? values : { ...values, visibility: 'COMMUNITY', communityIds: [communityId] }
 }
 
 /** The form's starting values for a job the server returned (with its description). */
@@ -38,6 +44,7 @@ export function toFormValues(job: Job): JobFormValues {
     skills: [...job.skills],
     description: job.description ?? '',
     visibility: job.visibility,
+    communityIds: job.communities.map((community) => community.id),
   }
 }
 
@@ -56,6 +63,8 @@ export interface JobChanges {
   skills?: string[]
   description?: string | null
   visibility?: Visibility
+  /** Sent together with `visibility: COMMUNITY`, always the whole list. */
+  communityIds?: string[]
 }
 
 function trimmedText(values: JobFormValues): JobFormValues {
@@ -119,7 +128,14 @@ export function changedFields(values: JobFormValues, job: Job): JobChanges {
   }
   const skills = dedupeSkills(values.skills)
   if (!sameList(skills, saved.skills)) changes.skills = skills
-  if (values.visibility !== '' && values.visibility !== saved.visibility) changes.visibility = values.visibility
+  if (values.visibility === 'COMMUNITY') {
+    if (saved.visibility !== 'COMMUNITY' || !sameList([...values.communityIds].sort(), [...saved.communityIds].sort())) {
+      changes.visibility = 'COMMUNITY'
+      changes.communityIds = values.communityIds
+    }
+  } else if (values.visibility !== '' && values.visibility !== saved.visibility) {
+    changes.visibility = values.visibility
+  }
   return changes
 }
 

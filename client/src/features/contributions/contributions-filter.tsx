@@ -8,8 +8,8 @@ interface ContributionsFilterProps {
 }
 
 /**
- * All, Public or Private as one group of radio buttons drawn as a segmented control: arrow keys move between the
- * options, and the choice is exactly one of three, so a radio group says it better than three toggle buttons.
+ * All, or one visibility, as one group of radio buttons drawn as a segmented control: arrow keys move between the
+ * options, and the choice is exactly one, so a radio group says it better than toggle buttons.
  */
 export function ContributionsFilter({ value, onChange }: ContributionsFilterProps) {
   const name = useId()

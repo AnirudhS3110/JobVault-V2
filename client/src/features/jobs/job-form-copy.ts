@@ -36,7 +36,16 @@ export const SECTION_ABOUT = 'About the job'
 export const VISIBILITY_PUBLIC_LABEL = 'Public'
 export const VISIBILITY_PUBLIC_HELP = 'Everyone signed in can find it in Explore and save it.'
 export const VISIBILITY_PRIVATE_LABEL = 'Private'
-export const VISIBILITY_PRIVATE_HELP = 'Only you can see it. People who already track it will see that you hid it.'
+export const VISIBILITY_PRIVATE_HELP = 'Only you can see it. People who already track it will see that it is no longer shared with them.'
+export const VISIBILITY_COMMUNITY_LABEL = 'Community'
+export const VISIBILITY_COMMUNITY_HELP = 'Only members of the communities you choose can see it. It is not in Explore.'
+export const COMMUNITIES_LEGEND = 'Share in'
+export const COMMUNITIES_REQUIRED = 'Choose at least one community.'
+export const COMMUNITIES_TOO_MANY = `Choose at most ${JOB_LIMITS.communities} communities.`
+export const COMMUNITIES_LOADING = 'Loading your communities'
+export const COMMUNITIES_LOAD_ERROR = "Couldn't load your communities"
+export const COMMUNITIES_NONE = 'There is no community you can share in yet.'
+export const COMMUNITIES_NONE_LINK = 'Go to Communities'
 
 export const requiredMessage = (label: string) => `${label} is required`
 export const tooLongMessage = (label: string, max: number) => `${label} must be at most ${max} characters`

@@ -5,6 +5,7 @@ import { TagInput } from '@/components/shared/tag-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { CommunityPicker } from '@/features/jobs/community-picker'
 import { JobFormField } from '@/features/jobs/job-form-field'
 import {
   characterCounter,
@@ -18,6 +19,8 @@ import {
   SKILL_DUPLICATE,
   skillTooLong,
   tooManySkills,
+  VISIBILITY_COMMUNITY_HELP,
+  VISIBILITY_COMMUNITY_LABEL,
   VISIBILITY_PRIVATE_HELP,
   VISIBILITY_PRIVATE_LABEL,
   VISIBILITY_PUBLIC_HELP,
@@ -26,6 +29,9 @@ import {
 import { mapServerErrors } from '@/features/jobs/job-form-errors'
 import { jobFormSchema, type JobFormInput, type JobFormValues } from '@/features/jobs/job-form-schema'
 import { JOB_LIMITS } from '@/features/jobs/job-limits'
+import type { Job } from '@/features/jobs/job-schemas'
+
+const NOT_SHARED: Job['communities'] = []
 
 interface JobFormProps {
   initialValues: JobFormValues
@@ -42,6 +48,8 @@ interface JobFormProps {
   onDirtyChange?: (dirty: boolean) => void
   /** Editing: the save button stays disabled until something changes. */
   requireChanges?: boolean
+  /** Editing: the communities the job is in now. */
+  sharedIn?: Job['communities']
   /** Buttons next to the save button, for example a link back to the list. */
   actions?: ReactNode
 }
@@ -61,7 +69,7 @@ function skillsMessage(errors: FieldErrors<JobFormInput>): string | undefined {
   return undefined
 }
 
-type TextField = Exclude<keyof JobFormInput, 'skills' | 'visibility'>
+type TextField = Exclude<keyof JobFormInput, 'skills' | 'visibility' | 'communityIds'>
 
 /**
  * The form for a job: every field of docs/API.md "Jobs", with the server's limits. Used to edit a job (Stage 7) and to
@@ -75,6 +83,7 @@ export function JobForm({
   confirmBeforeSubmit,
   onDirtyChange,
   requireChanges = false,
+  sharedIn = NOT_SHARED,
   actions,
 }: JobFormProps) {
   const form = useForm<JobFormInput, unknown, JobFormValues>({
@@ -95,6 +104,7 @@ export function JobForm({
   const description = useWatch({ control, name: 'description' }) ?? ''
   const closingDate = useWatch({ control, name: 'closingDate' }) ?? ''
   const skills = useWatch({ control, name: 'skills' }) ?? []
+  const visibility = useWatch({ control, name: 'visibility' })
 
   const submit = handleSubmit(async (values) => {
     if (confirmBeforeSubmit && !(await confirmBeforeSubmit(values))) return
@@ -219,6 +229,7 @@ export function JobForm({
           [
             { value: 'PUBLIC', label: VISIBILITY_PUBLIC_LABEL, help: VISIBILITY_PUBLIC_HELP },
             { value: 'PRIVATE', label: VISIBILITY_PRIVATE_LABEL, help: VISIBILITY_PRIVATE_HELP },
+            { value: 'COMMUNITY', label: VISIBILITY_COMMUNITY_LABEL, help: VISIBILITY_COMMUNITY_HELP },
           ] as const
         ).map((option) => (
           <label
@@ -236,6 +247,15 @@ export function JobForm({
           <p id="job-visibility-error" className="text-sm text-destructive">
             {errors.visibility.message}
           </p>
+        )}
+        {visibility === 'COMMUNITY' && (
+          <Controller
+            control={control}
+            name="communityIds"
+            render={({ field }) => (
+              <CommunityPicker value={field.value} onChange={field.onChange} sharedIn={sharedIn} error={errors.communityIds?.message} />
+            )}
+          />
         )}
       </fieldset>
 

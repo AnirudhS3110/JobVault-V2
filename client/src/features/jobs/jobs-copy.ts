@@ -36,10 +36,12 @@ export const UNSAVE_CONFIRM_ACTION = 'Remove from tracker'
 export const BACK_TO_EXPLORE = 'Back to Explore'
 export const BACK_TO_TRACKER = 'Back to Tracker'
 export const BACK_TO_CONTRIBUTIONS = 'Back to My contributions'
+export const BACK_TO_COMMUNITY = 'Back to the community'
+export const sharedInLabel = (communities: readonly { name: string }[]) => `Shared in ${communities.map(({ name }) => name).join(', ')}`
 export const LOADING_JOB_LABEL = 'Loading the job'
 export const LOAD_JOB_ERROR_TITLE = "Couldn't load this job"
 export const NOT_AVAILABLE_TITLE = "This job isn't available"
-export const NOT_AVAILABLE_DESCRIPTION = 'It may have been removed, made private by the person who shared it, or never existed.'
+export const NOT_AVAILABLE_DESCRIPTION = 'It may have been removed, made private by the person who shared it, shared in a community you are not in, or never existed.'
 export const NO_DESCRIPTION = 'No description was provided.'
 
 export const resultsSummary = (total: number, query: string) => {

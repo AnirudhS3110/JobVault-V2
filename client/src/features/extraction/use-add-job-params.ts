@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { isPlainHttpUrl } from '@/features/jobs/job-form-schema'
+import { isJobId } from '@/features/jobs/jobs-api'
 
 /** What the Add job page shows, as the address says (docs/DECISIONS.md T). */
 export type AddJobView =
@@ -28,24 +29,35 @@ function noticeFrom(state: unknown): string | null {
   return typeof state.notice === 'string' && state.notice !== '' ? state.notice : null
 }
 
+/** `&community=<id>`: the community whose "Share a job" button led here, kept through every step until the job is added. */
+export function communityFromParams(params: URLSearchParams): string | null {
+  const id = params.get('community')
+  return id !== null && isJobId(id) ? id.toLowerCase() : null
+}
+
 /** The view of the Add job page lives in the address, so a reload and the back button keep it. */
 export function useAddJobParams() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { state } = useLocation() as { state: unknown }
   const view = parseAddJobParams(searchParams)
 
-  const openLink = useCallback(() => setSearchParams({}), [setSearchParams])
-  const openTask = useCallback((id: string) => setSearchParams({ task: id }), [setSearchParams])
+  const community = communityFromParams(searchParams)
+  const withCommunity = useCallback(
+    (next: Record<string, string>) => new URLSearchParams({ ...next, ...(community !== null && { community }) }),
+    [community],
+  )
+
+  const openLink = useCallback(() => setSearchParams(withCommunity({})), [setSearchParams, withCommunity])
+  const openTask = useCallback((id: string) => setSearchParams(withCommunity({ task: id })), [setSearchParams, withCommunity])
   const openManual = useCallback(
     (url: string, notice?: string) => {
-      const next = new URLSearchParams({ mode: 'manual' })
-      if (url) next.set('url', url)
+      const next = withCommunity({ mode: 'manual', ...(url && { url }) })
       // The sentence rides in the router state, not the address: a shared or bookmarked link never carries it (the
       // browser keeps the state of a history entry, so a reload in the same tab still shows it).
       setSearchParams(next, { state: notice ? { notice } : undefined })
     },
-    [setSearchParams],
+    [setSearchParams, withCommunity],
   )
 
-  return { view, notice: view.kind === 'manual' ? noticeFrom(state) : null, openLink, openTask, openManual }
+  return { view, community, notice: view.kind === 'manual' ? noticeFrom(state) : null, openLink, openTask, openManual }
 }

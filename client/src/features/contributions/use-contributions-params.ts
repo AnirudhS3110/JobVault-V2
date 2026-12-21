@@ -4,7 +4,7 @@ import type { ContributionParams, VisibilityFilter } from '@/features/contributi
 import { normalizeQuery, parsePage } from '@/features/jobs/use-explore-params'
 
 function parseFilter(raw: string | null): VisibilityFilter {
-  return raw === 'public' || raw === 'private' ? raw : 'all'
+  return raw === 'public' || raw === 'community' || raw === 'private' ? raw : 'all'
 }
 
 function buildSearch(params: ContributionParams): URLSearchParams {
@@ -17,7 +17,7 @@ function buildSearch(params: ContributionParams): URLSearchParams {
 
 /**
  * The search text, the visibility filter and the page of My Contributions live in the URL
- * (`?q=&visibility=public|private&page=`), like Explore's: a reload, the back button and a shared link all keep
+ * (`?q=&visibility=public|community|private&page=`), like Explore's: a reload, the back button and a shared link all keep
  * them. Changing the search or the filter returns to page 1 and replaces the history entry; a page change adds one.
  * Values that make no sense fall back to the defaults instead of reaching the server.
  */

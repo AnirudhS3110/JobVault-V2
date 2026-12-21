@@ -56,7 +56,7 @@ describe('making a job private or public', () => {
     await user.click(row.getByRole('button', { name: 'Make private: Job 1' }))
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Make “Job 1” private?' })
-    expect(dialog).toHaveTextContent('Job posting hidden by the poster')
+    expect(dialog).toHaveTextContent('This job is no longer shared with you')
     expect(dialog).toHaveTextContent('leaves Explore')
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 
@@ -192,12 +192,12 @@ describe('deleting a job', () => {
 
     await user.click(within(dialog).getByRole('radio', { name: /Make private instead/ }))
     expect(dialog).toHaveTextContent('If anyone tracks this job, they will see:')
-    expect(dialog).toHaveTextContent('Job posting hidden by the poster')
+    expect(dialog).toHaveTextContent('This job is no longer shared with you')
     expect(within(dialog).getByRole('button', { name: 'Make private' })).toBeEnabled()
 
     await user.click(within(dialog).getByRole('radio', { name: /Remove it/ }))
     expect(dialog).toHaveTextContent('Removed by the poster')
-    expect(dialog).not.toHaveTextContent('hidden by the poster')
+    expect(dialog).not.toHaveTextContent('no longer shared with you')
 
     await user.click(within(dialog).getByRole('radio', { name: /fake or misleading/ }))
     expect(dialog).toHaveTextContent('The poster marked this posting as fake or misleading')

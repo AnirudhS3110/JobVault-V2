@@ -38,6 +38,7 @@ export const ALL_COMMUNITIES = 'All communities'
 export const TABS_LABEL = 'Community sections'
 export const TAB_LABELS = { jobs: 'Jobs', members: 'Members', settings: 'Settings' } as const
 
+export const SHARE_A_JOB = 'Share a job'
 export const NO_JOBS_TITLE = 'No jobs shared here yet'
 export const NO_JOBS_DESCRIPTION = 'Jobs that members share with this community will appear here.'
 export const REMOVE_JOB = 'Remove'

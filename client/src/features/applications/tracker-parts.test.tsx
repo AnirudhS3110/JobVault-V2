@@ -200,7 +200,7 @@ describe('TrackerTable', () => {
     renderTable([application('a', {}, null)])
 
     const row = screen.getAllByRole('row')[1]!
-    expect(within(row).getByText('Job posting hidden by the poster')).toBeInTheDocument()
+    expect(within(row).getByText('This job is no longer shared with you')).toBeInTheDocument()
     expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(4)
   })
 

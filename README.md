@@ -7,7 +7,7 @@ Two things in one place:
 - **An organized way to track applications**: which jobs I saved, which I applied to, and what stage each one is at.
 - **An organized way to share opportunities**: instead of pasting links into a whatsapp chat, save the job once, with its details, and let others find it.
 
-Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone or keep it private, then follow your own application for it from Saved to Offer.
+Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone, share it in a community or keep it private, then follow your own application for it from Saved to Offer.
 
 > **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (1,070 server tests, 792 client tests) and a written test plan.
 
@@ -36,7 +36,7 @@ I wanted two things in one place:
 - **An organized way to track applications**: which jobs I saved, which I applied to, and what stage each one is at.
 - **An organized way to share opportunities**: instead of pasting links into a whatsapp chat, save the job once, with its details, and let others find it.
 
-The idea for sharing was a community-based app: people create communities, share job links inside them, and the community admin and moderators manage who joins. JobVault Version 1 keeps the part that is useful on its own, which is **job collection, public discovery and application tracking**. Communities are planned for Version 2 (see [Future Roadmap for V2](#future-roadmap-for-v2)).
+The idea for sharing was a community-based app: people create communities, share job links inside them, and the community admin and moderators manage who joins. JobVault Version 1 kept the part that is useful on its own, which is **job collection, public discovery and application tracking**. Version 2 adds the **communities**.
 
 ## Architecture at a glance
 
@@ -53,7 +53,8 @@ The numbered steps are explained under [Application architecture](#application-a
 | **Sign in with Google** | No passwords are stored. Sessions use secure, HTTP-only cookies. |
 | **Add a job from a link** | Paste a URL. A background worker opens the public page, extracts the title, company, location, skills and other details, and shows them to you for review. Nothing is saved until you confirm. Missing information is left empty, never guessed. |
 | **Add a job by hand** | If extraction fails or the site is restricted, you can always type the job in yourself. |
-| **Public or private** | Publish a job so every signed-in user can see it, or keep it visible only to you. |
+| **Public, community or private** | Publish a job so every signed-in user can see it, share it only in communities you choose, or keep it visible only to you. |
+| **Communities** | Create a community and send its invite link. People ask to join, and the admin or a moderator approves them. Members see, search and save the jobs shared inside. The admin decides whether everyone or only moderators can share. |
 | **Explore** | Browse public jobs, newest first, and search them by keyword. |
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **My contributions** | See, edit and delete the jobs you added. |
@@ -89,7 +90,7 @@ A shared job and a person's application to it are stored separately, so one user
 9. **Fill the gaps (optional).** Only if needed and only if the user has saved their own Gemini key, Gemini structures the text. The output is checked with Zod, and anything missing stays empty.
 10. **Save the draft.** The worker saves the draft and the current stage in MongoDB, then publishes the task id on Redis.
 11. **Push.** The API reads the changed task and pushes it to the client over `GET /api/extractions/:id/events` (Server-Sent Events) until it is `COMPLETED` or `FAILED`. If the stream is unavailable, the client polls `GET /api/extractions/:id`.
-12. **Review and confirm.** The user edits the draft and chooses public or private. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.
+12. **Review and confirm.** The user edits the draft and chooses who can see the job. `POST /api/extractions/:id/confirm` then creates the Job. The worker never creates or reads Jobs; the API and the worker talk only through Redis.
 
 **Design decisions**
 
@@ -242,7 +243,7 @@ The extracted details appear in an editable form. When an AI service filled in s
 
 ![The review form with title, company, links, place, kind of work, salary and duration, and the AI notice](docs/screenshots/06-review-extracted-details.png)
 
-Further down, the user edits the skills and the description, then chooses who can see the job: **Public** (everyone signed in can find it in Explore) or **Private** (only the user).
+Further down, the user edits the skills and the description, then chooses who can see the job: **Public** (everyone signed in can find it in Explore), **Private** (only the user) or **Community** (members of the communities the user ticks; the screenshot is from before this option).
 
 ![The review form with skills, description and the Public or Private choice](docs/screenshots/07-review-skills-description-visibility.png)
 
@@ -293,14 +294,16 @@ Version 1 has these limits on purpose.
 - **LinkedIn needs the optional Crawl4AI fallback.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, the fallback ignores `robots.txt` on every site, and LinkedIn refused 3 of 10 job pages in a test and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
 - **Extraction depends on the site.** Pages behind a login or CAPTCHA, or with little structured data, may produce partial results. The user always reviews them first.
 - **One open connection per running extraction.** Over HTTP/1.1 a browser allows about six connections per host, so production should use HTTP/2. If the connection fails, the client polls instead.
-- **No communities yet.** A job is either public or private. Community sharing is planned for Version 2.
+- **Only the person who added a job can share it in a community.** A public job from Explore has to be added again to share it in one.
+- **Join requests show a name and a picture.** Whoever approves them does not see the person's email address, so approve only people you recognise.
+- **No notifications.** Nobody is told about a new job, a request to join or an approval; they see it when they open the page.
 - **One parent domain in production.** The session cookie is `SameSite=Lax`, so the frontend and the API must be on one parent domain over https (for example `app.example.com` and `api.example.com`).
 
 ## Future Roadmap for V2
 
 **Version 2**
 
-- **Communities.** Create a community, become its admin, appoint moderators, and invite people or accept join requests. Add community-only job visibility so a group of friends can share jobs privately.
+- **Communities (built).** See [Features](#features).
 - **LinkedIn within its rules.** Replace the Crawl4AI route with one that respects each site's terms, for example AI-assisted extraction from content the user provides.
 - **Also planned:** notifications, expired-job detection, resume parsing, **AI powered job recommendations in Explore page** and a browser extension.
 

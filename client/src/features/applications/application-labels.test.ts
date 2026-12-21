@@ -13,8 +13,8 @@ describe('unavailableNotice', () => {
     expect(unavailableNotice(withState('AVAILABLE'))).toBeNull()
   })
 
-  it('says a hidden job was hidden by the poster', () => {
-    expect(unavailableNotice(withState('HIDDEN_BY_POSTER'))).toMatchObject({ kind: 'hidden', title: 'Job posting hidden by the poster' })
+  it('says a hidden job is no longer shared, without claiming why', () => {
+    expect(unavailableNotice(withState('HIDDEN_BY_POSTER'))).toMatchObject({ kind: 'hidden', title: 'This job is no longer shared with you' })
   })
 
   it('says a removed job was removed, and warns when the poster called it fake', () => {
@@ -36,7 +36,7 @@ describe('applicationName', () => {
     expect(applicationName({ ...base, availability: { state: 'AVAILABLE', reason: null }, job: { title: 'Backend Engineer' } } as TrackedApplication)).toBe(
       'Backend Engineer',
     )
-    expect(applicationName(withState('HIDDEN_BY_POSTER'))).toBe('Job posting hidden by the poster')
+    expect(applicationName(withState('HIDDEN_BY_POSTER'))).toBe('This job is no longer shared with you')
   })
 })
 

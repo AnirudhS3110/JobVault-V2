@@ -16,7 +16,7 @@ const MAX = {
   internshipDuration: 100,
 } as const
 const TEXT_FIELDS = ['description', 'location', 'experience', 'salary', 'employmentType', 'internshipDuration'] as const
-const ALLOWED = new Set(['title', 'company', 'sourceUrl', 'applicationUrl', 'skills', 'closingDate', 'visibility', ...TEXT_FIELDS])
+const ALLOWED = new Set(['title', 'company', 'sourceUrl', 'applicationUrl', 'skills', 'closingDate', 'visibility', 'communityIds', ...TEXT_FIELDS])
 
 function validation(...details: { path: string; message: string }[]) {
   return HttpResponse.json(
@@ -69,7 +69,7 @@ export function fakeContributionsServer(owned: readonly Job[], others: readonly 
       const url = new URL(request.url)
       mineRequests.push(url)
       const visibility = url.searchParams.get('visibility')
-      if (visibility !== null && visibility !== 'PUBLIC' && visibility !== 'PRIVATE') {
+      if (visibility !== null && visibility !== 'PUBLIC' && visibility !== 'PRIVATE' && visibility !== 'COMMUNITY') {
         return validation({ path: 'visibility', message: 'Invalid option' })
       }
       const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5)
@@ -165,9 +165,17 @@ export function fakeContributionsServer(owned: readonly Job[], others: readonly 
         } else problems.push({ path: 'closingDate', message: 'Invalid date' })
       }
       if ('visibility' in body) {
-        if (body.visibility === 'PUBLIC' || body.visibility === 'PRIVATE') next.visibility = body.visibility
+        const ids = Array.isArray(body.communityIds) ? (body.communityIds as string[]) : []
+        if (body.visibility === 'PUBLIC' || body.visibility === 'PRIVATE') {
+          next.visibility = body.visibility
+          next.communities = []
+        } else if (body.visibility === 'COMMUNITY' && ids.length > 0) {
+          next.visibility = 'COMMUNITY'
+          next.communities = ids.map((communityId) => ({ id: communityId, name: `Community ${communityId.slice(0, 2)}` }))
+        }
         else problems.push({ path: 'visibility', message: 'Invalid option' })
       }
+      if ('communityIds' in body && body.visibility !== 'COMMUNITY') problems.push({ path: 'communityIds', message: 'Send visibility' })
       if (problems.length > 0) return validation(...problems)
 
       next.updatedAt = tick()

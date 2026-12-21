@@ -136,7 +136,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 
 ## 4. V2 — Future Scope
 
-- Communities (section 4.1, in progress).
+- Communities (section 4.1, built).
 - Resume upload and parsing.
 - AI job recommendations.
 - Skill-gap analysis.

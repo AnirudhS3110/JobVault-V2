@@ -17,10 +17,13 @@ import type { ExtractionTask } from '@/features/extraction/extraction-schemas'
 import { InlineNotice } from '@/features/extraction/inline-notice'
 import { JobForm } from '@/features/jobs/job-form'
 import type { JobFormValues } from '@/features/jobs/job-form-schema'
+import { sharedInCommunity } from '@/features/jobs/job-form-values'
 import { parseWebUrl } from '@/lib/web-url'
 
 interface ReviewDraftProps {
   task: ExtractionTask
+  /** Already chosen in the form when the person came from a community. */
+  community: string | null
   /** Saves the checked values as a job. A `VALIDATION_ERROR` it throws is shown by the form next to the fields. */
   onSubmit: (values: JobFormValues) => Promise<unknown>
   onUseAnotherLink: () => void
@@ -31,10 +34,11 @@ interface ReviewDraftProps {
 
 /**
  * What the page said, in the shared job form, for the person to check. Fields the page did not state stay empty and
- * the visibility stays unchosen: the form refuses to save until Public or Private is picked (docs/DECISIONS.md J4).
+ * the visibility stays unchosen: the form refuses to save until one is picked (docs/DECISIONS.md J4). The exception is
+ * a person who came from a community to share a job there.
  */
-export function ReviewDraft({ task, onSubmit, onUseAnotherLink, onReadAgain, isStarting }: ReviewDraftProps) {
-  const initialValues = useMemo(() => draftToFormValues(task), [task])
+export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink, onReadAgain, isStarting }: ReviewDraftProps) {
+  const initialValues = useMemo(() => sharedInCommunity(draftToFormValues(task), community), [task, community])
   const missing = missingRequiredLabels(task)
   const host = parseWebUrl(task.sourceUrl)?.host ?? task.sourceUrl
 

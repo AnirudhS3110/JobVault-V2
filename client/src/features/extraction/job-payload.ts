@@ -16,6 +16,8 @@ export interface JobPayload {
   skills: string[]
   description: string | null
   visibility: Visibility
+  /** Only with `visibility: COMMUNITY`. */
+  communityIds?: string[]
 }
 
 /** `POST /api/jobs` also needs the address of the posting. Confirming a draft must NOT send it (the task owns it). */
@@ -47,6 +49,7 @@ export function toJobPayload(values: JobFormValues): JobPayload {
     skills: dedupeSkills(values.skills),
     description: values.description || null,
     visibility: requireVisibility(values.visibility),
+    ...(values.visibility === 'COMMUNITY' && { communityIds: values.communityIds }),
   }
 }
 

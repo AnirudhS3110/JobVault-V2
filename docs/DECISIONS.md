@@ -1127,3 +1127,11 @@ Extends A5, which reserved this for V2. Requirements: `docs/PRD.md` 4.1.
 ### AB8. An invite link survives sign-in
 - **Source:** Assistant (approved plan). A narrow exception to N3 (no "return to the page you wanted").
 - **Detail:** sign-in always ends at the home page (D7), so a signed-out visitor would lose the invite. The client keeps the code in `sessionStorage` (this tab only), opens the invite once from the home page after sign-in, and forgets it. Only a well-formed invite code is stored or read back, so it cannot be used to send anyone to another address.
+
+### AB9. One neutral notice for a tracked job that can no longer be seen
+- **Source:** Assistant (approved plan). Replaces the wording "Job posting hidden by the poster" (section R).
+- **Detail:** the tracker says "This job is no longer shared with you". The same state now also covers a job shared only in communities the person is not in, or taken out by a moderator, so blaming the poster could be untrue. The API state keeps its name, `HIDDEN_BY_POSTER`.
+
+### AB10. Adding a job from a community preselects it
+- **Source:** Assistant (approved plan). An exception to J4 (the visibility starts unchosen).
+- **Detail:** "Share a job" opens `/jobs/new?community=<id>`, and the id stays in the address through every step. The person asked for that community, so it is not a silent default. A community they may not share in is dropped; the server checks again.

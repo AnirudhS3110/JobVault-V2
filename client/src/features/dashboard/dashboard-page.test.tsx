@@ -68,7 +68,7 @@ describe('dashboard page', () => {
       saved: 'Jobs in your tracker with the status Saved.',
       applications: 'Everything in your tracker except Saved.',
       interviews: 'Applications in Interview right now.',
-      jobsContributed: "Jobs you added and haven't deleted, public and private.",
+      jobsContributed: "Jobs you added and haven't deleted, whoever can see them.",
     })
     for (const caption of Object.values(STAT_CAPTIONS)) expect(screen.getByText(caption)).toBeVisible()
   })

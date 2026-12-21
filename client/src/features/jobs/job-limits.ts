@@ -13,5 +13,6 @@ export const JOB_LIMITS = {
   employmentType: 100,
   internshipDuration: 100,
   skills: 30,
+  communities: 10,
   skill: 50,
 } as const

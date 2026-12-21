@@ -24,8 +24,8 @@ export const STATUS_MENU_TITLE = 'Move to'
 export const NO_TITLE_NAME = 'this job'
 
 // The poster's side of a job (docs/API.md "Applications")
-export const HIDDEN_NOTICE_TITLE = 'Job posting hidden by the poster'
-export const HIDDEN_NOTICE_DESCRIPTION = 'The person who shared it took it out of public view. It comes back here if they share it again. Your notes, dates and status are kept.'
+export const HIDDEN_NOTICE_TITLE = 'This job is no longer shared with you'
+export const HIDDEN_NOTICE_DESCRIPTION = 'The person who posted it hid it, or it is shared in a community you are not in. It comes back here if you can see it again. Your notes, dates and status are kept.'
 export const REMOVED_NOTICE_TITLE = 'Removed by the poster'
 export const REMOVED_NOTICE_DESCRIPTION = 'The posting was taken down. Your notes, dates and status are kept.'
 export const FAKE_NOTICE_TITLE = 'The poster marked this posting as fake or misleading'

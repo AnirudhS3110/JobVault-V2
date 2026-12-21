@@ -137,7 +137,7 @@ describe('Tracker', () => {
       fake.unavailable.set(b!.id, { state: 'REMOVED', reason: 'FAKE_OR_MISLEADING' })
       fake.unavailable.set(c!.id, { state: 'REMOVED', reason: 'REMOVED_BY_CREATOR' })
     })
-    await screen.findByText('Job posting hidden by the poster', {}, LOAD_WAIT)
+    await screen.findByText('This job is no longer shared with you', {}, LOAD_WAIT)
 
     await expectNoAxeViolations()
   }, SLOW)
@@ -148,7 +148,7 @@ describe('Tracker', () => {
       fake.unavailable.set(a!.id, { state: 'HIDDEN_BY_POSTER', reason: null })
     }, `/tracker?application=${appId(1)}`)
     const sheet = await screen.findByRole('dialog', {}, LOAD_WAIT)
-    await within(sheet).findAllByText('Job posting hidden by the poster', {}, LOAD_WAIT)
+    await within(sheet).findAllByText('This job is no longer shared with you', {}, LOAD_WAIT)
 
     await expectNoAxeViolations()
   }, SLOW)

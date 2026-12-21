@@ -15,7 +15,7 @@ export const STAT_CAPTIONS = {
   saved: 'Jobs in your tracker with the status Saved.',
   applications: 'Everything in your tracker except Saved.',
   interviews: 'Applications in Interview right now.',
-  jobsContributed: "Jobs you added and haven't deleted, public and private.",
+  jobsContributed: "Jobs you added and haven't deleted, whoever can see them.",
 } as const
 
 export const NOTES_TITLE = 'How these numbers are counted'

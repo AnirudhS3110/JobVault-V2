@@ -48,7 +48,8 @@ export function EditJobForm({ job }: { job: Job }) {
 
   const confirmVisibility = (values: JobFormValues) => {
     const { visibility } = changedFields(values, job)
-    return visibility ? visibilityQuestion.ask(visibility) : Promise.resolve(true)
+    // Choosing other communities for a job that is in some already is not a change of who can see jobs in general.
+    return visibility && visibility !== job.visibility ? visibilityQuestion.ask(visibility) : Promise.resolve(true)
   }
 
   return (
@@ -61,6 +62,7 @@ export function EditJobForm({ job }: { job: Job }) {
         confirmBeforeSubmit={confirmVisibility}
         onDirtyChange={setDirty}
         requireChanges
+        sharedIn={job.communities}
         actions={
           <Button asChild variant="outline">
             <Link to={`/jobs/${job.id}`}>{VIEW_JOB}</Link>

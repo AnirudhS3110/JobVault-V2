@@ -63,7 +63,7 @@ export function DeleteJobDialog({ job, open, onOpenChange, onDeleted, returnFocu
   const isPending = update.isPending || remove.isPending
 
   const options: { value: Choice; label: string; help: string }[] = [
-    ...(job.visibility === 'PUBLIC' ? [{ value: 'PRIVATE' as const, label: DELETE_OPTION_PRIVATE, help: DELETE_OPTION_PRIVATE_HELP }] : []),
+    ...(job.visibility !== 'PRIVATE' ? [{ value: 'PRIVATE' as const, label: DELETE_OPTION_PRIVATE, help: DELETE_OPTION_PRIVATE_HELP }] : []),
     { value: 'REMOVED_BY_CREATOR', label: DELETE_OPTION_REMOVE, help: DELETE_OPTION_REMOVE_HELP },
     { value: 'FAKE_OR_MISLEADING', label: DELETE_OPTION_FAKE, help: DELETE_OPTION_FAKE_HELP },
   ]

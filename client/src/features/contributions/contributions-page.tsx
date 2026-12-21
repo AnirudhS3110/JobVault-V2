@@ -19,10 +19,7 @@ import {
   LOADING_CONTRIBUTIONS_LABEL,
   ADD_JOB_ACTION,
   NONE_DESCRIPTION,
-  NONE_PRIVATE_DESCRIPTION,
-  NONE_PRIVATE_TITLE,
-  NONE_PUBLIC_DESCRIPTION,
-  NONE_PUBLIC_TITLE,
+  NONE_FILTERED,
   NONE_TITLE,
   NO_MATCH_DESCRIPTION,
   NO_MATCH_TITLE,
@@ -37,7 +34,7 @@ import { SearchBar } from '@/features/jobs/search-bar'
 import { cn } from '@/lib/utils'
 
 /**
- * The person's own jobs, public and private, newest first, with a search box, a visibility filter and pages that all
+ * The person's own jobs, whoever can see them, newest first, with a search box, a visibility filter and pages that all
  * live in the URL (`?q=&visibility=&page=`). Each row has its own actions.
  */
 export function ContributionsPage() {
@@ -86,12 +83,11 @@ export function ContributionsPage() {
       )
     }
     if (rows.length === 0 && visibility !== 'all') {
-      const isPublic = visibility === 'public'
       return (
         <EmptyState
           icon={FolderOpen}
-          title={isPublic ? NONE_PUBLIC_TITLE : NONE_PRIVATE_TITLE}
-          description={isPublic ? NONE_PUBLIC_DESCRIPTION : NONE_PRIVATE_DESCRIPTION}
+          title={NONE_FILTERED[visibility].title}
+          description={NONE_FILTERED[visibility].description}
           action={<Button variant="outline" onClick={() => setVisibility('all')}>{SHOW_ALL}</Button>}
         />
       )

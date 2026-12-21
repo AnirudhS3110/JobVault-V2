@@ -83,7 +83,7 @@ describe('the record sheet', () => {
 
 describe('the record sheet for a job the poster hid or removed', () => {
   it.each([
-    ['HIDDEN_BY_POSTER', null, 'Job posting hidden by the poster'],
+    ['HIDDEN_BY_POSTER', null, 'This job is no longer shared with you'],
     ['REMOVED', 'REMOVED_BY_CREATOR', 'Removed by the poster'],
     ['REMOVED', 'FAKE_OR_MISLEADING', 'The poster marked this posting as fake or misleading'],
   ] as const)('shows %s (%s) as "%s" with no job content, and keeps the notes editable', async (state, reason, title) => {

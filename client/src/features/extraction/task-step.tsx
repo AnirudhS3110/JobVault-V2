@@ -16,6 +16,8 @@ import { isApiError } from '@/services/api-error'
 
 interface TaskStepProps {
   id: string
+  /** The community to share the job in, when the person came from one. */
+  community: string | null
   /** Starts reading a link (used by "Try again" and "Read again with AI"). */
   begin: (url: string) => void
   isStarting: boolean
@@ -26,7 +28,7 @@ interface TaskStepProps {
 }
 
 /** One task, in whatever state it is: loading, running, failed, finished (review) or already saved. */
-export function TaskStep({ id, begin, isStarting, startFailure, onStartAgain, onEnterByHand }: TaskStepProps) {
+export function TaskStep({ id, community, begin, isStarting, startFailure, onStartAgain, onEnterByHand }: TaskStepProps) {
   const navigate = useNavigate()
   const task = useExtractionTask(id)
   const confirm = useConfirmExtraction(id)
@@ -71,7 +73,7 @@ export function TaskStep({ id, begin, isStarting, startFailure, onStartAgain, on
         {startFailure && startFailure.kind !== 'field' && startFailure.kind !== 'restricted' && (
           <StartProblem problem={startFailure} onRetry={() => begin(data.sourceUrl)} isRetrying={isStarting} onEnterByHand={() => onEnterByHand(data.sourceUrl)} withManualAction={false} />
         )}
-        <ReviewDraft task={data} onSubmit={addDraft} onUseAnotherLink={onStartAgain} onReadAgain={() => begin(data.sourceUrl)} isStarting={isStarting} />
+        <ReviewDraft task={data} community={community} onSubmit={addDraft} onUseAnotherLink={onStartAgain} onReadAgain={() => begin(data.sourceUrl)} isStarting={isStarting} />
       </div>
     )
   }

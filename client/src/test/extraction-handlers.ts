@@ -147,7 +147,8 @@ export function fakeExtractionServer({ outcome = { kind: 'completed', data: make
       if ('sourceUrl' in body) {
         return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path: '', message: 'Unrecognized key: "sourceUrl"' }])
       }
-      if (body.visibility !== 'PUBLIC' && body.visibility !== 'PRIVATE') {
+      const shared = body.visibility === 'COMMUNITY' && Array.isArray(body.communityIds) && body.communityIds.length > 0
+      if (body.visibility !== 'PUBLIC' && body.visibility !== 'PRIVATE' && !shared) {
         return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path: 'visibility', message: 'Invalid option' }])
       }
       const repeat = task.jobId !== null && task.jobId !== undefined

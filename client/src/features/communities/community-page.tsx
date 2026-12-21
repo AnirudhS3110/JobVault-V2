@@ -1,4 +1,4 @@
-import { ArrowLeft, SearchX } from 'lucide-react'
+import { ArrowLeft, Plus, SearchX } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
@@ -13,6 +13,7 @@ import {
   NOT_AVAILABLE_DESCRIPTION,
   NOT_AVAILABLE_TITLE,
   ROLE_LABELS,
+  SHARE_A_JOB,
   TAB_LABELS,
   TABS_LABEL,
 } from '@/features/communities/communities-copy'
@@ -118,6 +119,16 @@ export function CommunityPage() {
               {memberCountLabel(community.memberCount)} · {ROLE_LABELS[community.role]}
             </span>
           </>
+        }
+        actions={
+          community.canShare && (
+            <Button asChild>
+              <Link to={`/jobs/new?community=${community.id}`}>
+                <Plus aria-hidden="true" data-icon="inline-start" />
+                {SHARE_A_JOB}
+              </Link>
+            </Button>
+          )
         }
       />
       <Tabs community={community} current={tab} />

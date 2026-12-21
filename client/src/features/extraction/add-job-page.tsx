@@ -17,7 +17,7 @@ import type { JobFormValues } from '@/features/jobs/job-form-schema'
  * is on screen lives in the address (`?task=`, `?mode=manual&url=`), so a reload and the back button keep it.
  */
 export function AddJobPage() {
-  const { view, notice, openLink, openTask, openManual } = useAddJobParams()
+  const { view, community, notice, openLink, openTask, openManual } = useAddJobParams()
   const start = useStartExtraction()
   const createJob = useCreateJob()
   const navigate = useNavigate()
@@ -73,6 +73,7 @@ export function AddJobPage() {
       {view.kind === 'task' && (
         <TaskStep
           id={view.id}
+          community={community}
           begin={begin}
           isStarting={start.isPending}
           startFailure={startFailure}
@@ -80,7 +81,7 @@ export function AddJobPage() {
           onEnterByHand={goManual}
         />
       )}
-      {view.kind === 'manual' && <ManualEntry url={view.url} notice={notice} onSubmit={addByHand} onPasteLink={goLink} />}
+      {view.kind === 'manual' && <ManualEntry url={view.url} community={community} notice={notice} onSubmit={addByHand} onPasteLink={goLink} />}
     </>
   )
 }

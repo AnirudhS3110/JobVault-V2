@@ -4,7 +4,7 @@ import { apiDelete, apiGet, apiPatch } from '@/services/api-client'
 import { parseResponse } from '@/services/parse-response'
 
 /** Which of the person's own jobs to list: everything, or one visibility. Kept in the URL as `?visibility=`. */
-export type VisibilityFilter = 'all' | 'public' | 'private'
+export type VisibilityFilter = 'all' | 'public' | 'community' | 'private'
 
 export interface ContributionParams {
   /** Search text, already trimmed and at most 100 characters; empty means no search. */

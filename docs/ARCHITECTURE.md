@@ -201,6 +201,7 @@ client/src/
     dashboard/
     jobs/
     applications/
+    communities/
     extraction/
     profile/
   components/

@@ -15,6 +15,7 @@ const FIELDS: readonly JobFormField[] = [
   'skills',
   'description',
   'visibility',
+  'communityIds',
 ]
 
 export interface ServerFieldError {

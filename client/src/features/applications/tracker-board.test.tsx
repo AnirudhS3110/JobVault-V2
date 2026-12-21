@@ -104,7 +104,7 @@ describe('tracker table', () => {
     }, jobs)
 
     await waitFor(() => expect(screen.queryAllByRole('rowheader')).toHaveLength(3), LOAD_WAIT)
-    expect(screen.getByText('Job posting hidden by the poster')).toBeInTheDocument()
+    expect(screen.getByText('This job is no longer shared with you')).toBeInTheDocument()
     expect(screen.getByText('The poster marked this posting as fake or misleading')).toBeInTheDocument()
     expect(screen.getByText('Removed by the poster')).toBeInTheDocument()
     // Nothing about the job itself: not its title, not its company.

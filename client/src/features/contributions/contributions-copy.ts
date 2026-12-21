@@ -9,7 +9,7 @@ import type { VisibilityFilter } from '@/features/contributions/contributions-ap
 // The unit is "job". What people who track a job will see is worded once, in the tracker's own copy.
 
 export const CONTRIBUTIONS_TITLE = 'My contributions'
-export const CONTRIBUTIONS_DESCRIPTION = 'Jobs you added, public and private. Only you can edit or delete them.'
+export const CONTRIBUTIONS_DESCRIPTION = 'Jobs you added, whoever can see them. Only you can edit or delete them.'
 export const LOADING_CONTRIBUTIONS_LABEL = 'Loading your jobs'
 export const LOAD_CONTRIBUTIONS_ERROR_TITLE = "Couldn't load your jobs"
 export const CONTRIBUTIONS_LIST_LABEL = 'Your jobs'
@@ -18,16 +18,19 @@ export const FILTER_LABEL = 'Show'
 export const FILTER_OPTIONS: readonly { value: VisibilityFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'public', label: 'Public' },
+  { value: 'community', label: 'Community' },
   { value: 'private', label: 'Private' },
 ]
 
 export const NONE_TITLE = "You haven't added any jobs yet"
 export const NONE_DESCRIPTION = 'Jobs you add show up here, whether you share them or keep them to yourself.'
 export const ADD_JOB_ACTION = 'Add a job'
-export const NONE_PUBLIC_TITLE = 'No public jobs'
-export const NONE_PUBLIC_DESCRIPTION = 'None of your jobs are public right now. Make one public to share it in Explore.'
-export const NONE_PRIVATE_TITLE = 'No private jobs'
-export const NONE_PRIVATE_DESCRIPTION = 'All of your jobs are public right now.'
+/** The empty state of each filter. */
+export const NONE_FILTERED: Record<Exclude<VisibilityFilter, 'all'>, { title: string; description: string }> = {
+  public: { title: 'No public jobs', description: 'None of your jobs are public right now. Make one public to share it in Explore.' },
+  community: { title: 'No community jobs', description: 'None of your jobs are shared in a community right now. Edit a job to share it in one.' },
+  private: { title: 'No private jobs', description: 'None of your jobs are private right now.' },
+}
 export const NO_MATCH_TITLE = 'No jobs match your search'
 export const NO_MATCH_DESCRIPTION = 'Try fewer words, or check the spelling. Search looks at title, company, place, skills and description.'
 export const SHOW_ALL = 'Show all jobs'
@@ -60,16 +63,19 @@ export const VISIBILITY_FAILED = "Couldn't change who can see this job"
 export const JOB_GONE = 'This job is no longer available'
 
 export const makePrivateTitle = (title: string) => `Make “${title}” private?`
-export const MAKE_PRIVATE_DESCRIPTION = `It leaves Explore, and only you can see it. People who track it will see “${HIDDEN_NOTICE_TITLE}”; their own notes, dates and status are kept. If you make it public again, it comes back for them.`
+export const MAKE_PRIVATE_DESCRIPTION = `It leaves Explore and any community, and only you can see it. People who track it will see “${HIDDEN_NOTICE_TITLE}”; their own notes, dates and status are kept. If you make it public again, it comes back for them.`
 export const makePublicTitle = (title: string) => `Make “${title}” public?`
-export const MAKE_PUBLIC_DESCRIPTION = 'Everyone who is signed in can find it in Explore, read it and save it to their tracker. You can make it private again later.'
+export const MAKE_PUBLIC_DESCRIPTION = 'Everyone who is signed in can find it in Explore, read it and save it to their tracker. If it is shared in communities, it moves from their lists to Explore. You can make it private again later.'
+export const MAKE_COMMUNITY = 'Share in communities'
+export const makeCommunityTitle = (title: string) => `Share “${title}” only in communities?`
+export const MAKE_COMMUNITY_DESCRIPTION = `Members of the communities you chose can see it, and it is not in Explore. Anyone else who tracks it will see “${HIDDEN_NOTICE_TITLE}”; their own notes, dates and status are kept.`
 
 // Deleting a job.
 export const deleteTitle = (title: string) => `Delete “${title}”?`
-export const DELETE_DESCRIPTION = 'Choose what should happen. If you only want it off Explore, make it private instead.'
+export const DELETE_DESCRIPTION = 'Choose what should happen. If you only want to stop sharing it, make it private instead.'
 export const DELETE_CHOICES_LABEL = 'What should happen to this job'
 export const DELETE_OPTION_PRIVATE = 'Make private instead'
-export const DELETE_OPTION_PRIVATE_HELP = 'Nothing is deleted. Only you can see it, and you can make it public again.'
+export const DELETE_OPTION_PRIVATE_HELP = 'Nothing is deleted. Only you can see it, and you can share it again.'
 export const DELETE_OPTION_REMOVE = 'Remove it'
 export const DELETE_OPTION_REMOVE_HELP = "Deleted for good. It can't be restored."
 export const DELETE_OPTION_FAKE = 'It was fake or misleading'

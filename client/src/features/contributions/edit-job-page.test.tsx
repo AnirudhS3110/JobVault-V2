@@ -122,7 +122,7 @@ describe('Edit job page', () => {
       await user.click(save())
 
       const dialog = await screen.findByRole('alertdialog', { name: 'Make “Job 1” private?' })
-      expect(dialog).toHaveTextContent('Job posting hidden by the poster')
+      expect(dialog).toHaveTextContent('This job is no longer shared with you')
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
       expect(fake.patches).toEqual([])

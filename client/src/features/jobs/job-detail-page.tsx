@@ -15,6 +15,7 @@ import {
   NO_DESCRIPTION,
   NOT_AVAILABLE_DESCRIPTION,
   NOT_AVAILABLE_TITLE,
+  sharedInLabel,
 } from '@/features/jobs/jobs-copy'
 import { SaveButton } from '@/features/jobs/save-button'
 import { SkillList } from '@/features/jobs/skill-list'
@@ -88,7 +89,8 @@ export function JobDetailPage() {
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-foreground/80">{data.company}</span>
-            {data.isOwner && <VisibilityBadge visibility={data.visibility} />}
+            {(data.isOwner || data.visibility === 'COMMUNITY') && <VisibilityBadge visibility={data.visibility} />}
+            {data.communities.length > 0 && <span className="min-w-0 text-sm wrap-anywhere">{sharedInLabel(data.communities)}</span>}
           </span>
         }
         actions={

@@ -3,6 +3,7 @@ import { VisibilityBadge } from '@/components/shared/visibility-badge'
 import { JobOwnerActions } from '@/features/contributions/job-owner-actions'
 import { JobMeta } from '@/features/jobs/job-meta'
 import type { Job } from '@/features/jobs/job-schemas'
+import { sharedInLabel } from '@/features/jobs/jobs-copy'
 import { SkillList } from '@/features/jobs/skill-list'
 import { formatDate } from '@/lib/format-date'
 
@@ -35,6 +36,7 @@ export function ContributionRow({ job }: { job: Job }) {
         <SkillList skills={job.skills} max={SKILLS_IN_ROW} />
         <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <VisibilityBadge visibility={job.visibility} />
+          {job.communities.length > 0 && <span className="min-w-0 wrap-anywhere">{sharedInLabel(job.communities)}</span>}
           {posted && <time dateTime={job.createdAt}>Posted {posted}</time>}
         </p>
       </div>

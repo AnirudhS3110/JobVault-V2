@@ -108,6 +108,17 @@ Report-only (do not implement without approval): **proposal** to read labelled l
 | 4.8 | Dashboard counts after a sequence of the above | counts match the tracker exactly |
 | 4.9 | Validation: empty title, 201-char title, invalid dates, 31 skills, 20001-char description, non-http application URL, HTML/script in text fields | 400 with field errors; text stored as plain text |
 
+### Communities
+
+| ID | Test | Expected |
+|---|---|---|
+| 4.10 | Ask to join with an invite link, before and after approval, and after a reset of the link | no access until approved; the old link stops working |
+| 4.11 | Read, search, bookmark, edit and delete a community job as an outsider, a pending requester, a former member and a member of another community | 404 for all; the title appears nowhere |
+| 4.12 | The same as a member | reads and bookmarks it; 403 to edit or delete |
+| 4.13 | Share with each sharing rule, as a member, a moderator and the admin | members refused when only moderators may share |
+| 4.14 | Remove a job from its last community; delete a community | the job becomes private and stays with its poster; tracker records stay |
+| 4.15 | By hand, with two Google accounts: open an invite link signed out, sign in, ask, approve, share, save, then remove the member | the invite reopens after sign-in; the removed member's tracker says "This job is no longer shared with you" |
+
 ## Phase 5 — Frontend
 
 ### 5A. Automated (in `client/`)

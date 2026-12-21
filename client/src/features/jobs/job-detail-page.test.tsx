@@ -179,7 +179,7 @@ describe('job page when the job is not available', () => {
     renderApp(`/jobs/${JOB_ID}`)
 
     expect(await screen.findByRole('heading', { name: "This job isn't available" }, LOAD_WAIT)).toBeInTheDocument()
-    expect(screen.getByText(/removed, made private by the person who shared it, or never existed/)).toBeInTheDocument()
+    expect(screen.getByText(/removed, made private by the person who shared it, shared in a community you are not in, or never existed/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Back to Explore' }).length).toBeGreaterThan(0)
   })
