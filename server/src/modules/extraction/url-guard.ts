@@ -38,8 +38,13 @@ export interface UrlGuardOptions {
   extraRestrictedDomains?: readonly string[];
   /** Ports that may be contacted. Defaults to 80 and 443; tests that use a local server widen it. */
   allowedPorts?: ReadonlySet<string>;
-  /** Admit LinkedIn job and post pages, and lnkd.in links. Only the Crawl4AI fallback may open them. */
+  /** Admit LinkedIn job and post pages, and lnkd.in links. Only the Chrome reader may open them. */
   allowLinkedIn?: boolean;
+  /**
+   * Let linkedin.com and its subdomains through the built-in list, whatever the path. Used by the
+   * Chrome reader's proxy for a LinkedIn task. lnkd.in stays refused; extra domains still win.
+   */
+  allowLinkedInHosts?: boolean;
 }
 
 /** Lower-case host name without IPv6 brackets or a trailing dot. */
@@ -146,7 +151,9 @@ export function checkUrl(rawUrl: string, options: UrlGuardOptions = {}): UrlChec
       return { ok: true, url: shortLink, hostname, site: 'linkedin-short' };
     }
   }
-  if (isRestrictedDomain(hostname, options.extraRestrictedDomains)) {
+  const extraRestricted = isWithinDomain(hostname, options.extraRestrictedDomains ?? []);
+  const linkedInHostAllowed = options.allowLinkedInHosts === true && isWithinDomain(hostname, ['linkedin.com']);
+  if (extraRestricted || (isRestrictedDomain(hostname) && !linkedInHostAllowed)) {
     return { ok: false, reason: 'SITE_RESTRICTED' };
   }
 

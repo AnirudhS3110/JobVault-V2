@@ -97,8 +97,7 @@ describe.skipIf(!ready)('extraction end to end', () => {
       queueName,
       concurrency: 2,
       deps: {
-        fetcher,
-        crawl4ai: null,
+        reader: { fetcher, obeysRobots: true, linkedIn: false },
         robots: createRobotsChecker({ url: { allowedPorts: ports }, fetch: { dns } }),
         aiFor: createAiResolver({
           encryptionSecret: TEST_ENCRYPTION_SECRET,

@@ -1,9 +1,7 @@
-import type { Crawl4aiConfig } from '../config/worker-env.js';
-
-/** The start-up line that tells the operator which readers open pages. */
-export function describePageReader(crawl4ai: Pick<Crawl4aiConfig, 'linkedIn'> | null): string {
-  if (!crawl4ai) {
-    return 'Page reader: Playwright only';
+/** The start-up line that tells the operator which reader opens pages. */
+export function describePageReader(chromeReader: { linkedIn: boolean } | null): string {
+  if (!chromeReader) {
+    return 'Page reader: polite (JobVaultBot, obeys robots.txt)';
   }
-  return `Page reader: Crawl4AI first, Playwright as backup; LinkedIn ${crawl4ai.linkedIn ? 'enabled' : 'disabled'}`;
+  return `Page reader: Chrome; LinkedIn ${chromeReader.linkedIn ? 'enabled' : 'disabled'}`;
 }

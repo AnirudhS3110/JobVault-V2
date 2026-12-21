@@ -5,7 +5,8 @@ import { createAiResolver } from '../modules/ai-keys/ai-key.resolver.js';
 import { createUserKeyReader } from '../modules/ai-keys/user-key.reader.js';
 import { ExtractionTask } from '../modules/extraction/extraction.model.js';
 import type { ProcessorDeps } from '../modules/extraction/extraction.processor.js';
-import { createCrawl4aiFetcher } from '../modules/extraction/crawl4ai-fetcher.js';
+import { createBrowserHost } from '../modules/extraction/browser-host.js';
+import { createChromeReader } from '../modules/extraction/chrome-reader.js';
 import { createExtractionPublisher } from '../modules/extraction/extraction.events.js';
 import { createGeminiExtractor, describeGeminiEvent } from '../modules/extraction/gemini.client.js';
 import { createGeminiTransport } from '../modules/ai/gemini.transport.js';
@@ -58,7 +59,7 @@ function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDep
 
 async function main(): Promise<void> {
   const config = loadWorkerConfig(process.env);
-  const secrets = [config.ai?.encryptionSecret, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
+  const secrets = [config.ai?.encryptionSecret, config.mongoUri, config.redisUrl];
   const log = (message: string): void => console.log(redactSecrets(message, secrets));
 
   await connectDatabase(config.mongoUri);
@@ -72,30 +73,27 @@ async function main(): Promise<void> {
   ]);
   log('Connected to MongoDB');
   log(describeAi(config));
-  log(describePageReader(config.crawl4ai));
+  log(describePageReader(config.chromeReader));
 
-  const fetcher = createPlaywrightFetcher({
+  const host = createBrowserHost();
+  const readerOptions = {
+    host,
     navigationTimeoutMs: config.navigationTimeoutMs,
     taskTimeoutMs: config.taskTimeoutMs,
     extraRestrictedDomains: config.extraRestrictedDomains,
-  });
+  };
+  const reader: ProcessorDeps['reader'] = config.chromeReader
+    ? {
+        fetcher: createChromeReader({ ...readerOptions, linkedIn: config.chromeReader.linkedIn }),
+        obeysRobots: false,
+        linkedIn: config.chromeReader.linkedIn,
+      }
+    : { fetcher: createPlaywrightFetcher(readerOptions), obeysRobots: true, linkedIn: false };
   const publisher = createExtractionPublisher(config.redisUrl);
   const deps: ProcessorDeps = {
-    fetcher,
+    reader,
     notify: (taskId) => publisher.publish(taskId),
     resolveShortLink: createShortLinkResolver(),
-    crawl4ai: config.crawl4ai
-      ? {
-          fetcher: createCrawl4aiFetcher({
-            baseUrl: config.crawl4ai.url,
-            token: config.crawl4ai.token,
-            timeoutMs: config.crawl4ai.timeoutMs,
-            concurrency: config.concurrency,
-            onEvent: (event) => log(`crawl4ai: ${event}`),
-          }),
-          linkedIn: config.crawl4ai.linkedIn,
-        }
-      : null,
     robots: createRobotsChecker({ url: { extraRestrictedDomains: config.extraRestrictedDomains } }),
     aiFor: config.ai ? createAiFor(config.ai, log) : null,
     extraRestrictedDomains: config.extraRestrictedDomains,
@@ -178,7 +176,7 @@ async function main(): Promise<void> {
     await matchingHandle?.close();
     await embeddingHandle?.close();
     publisher.close();
-    await fetcher.close();
+    await host.close();
     await disconnectDatabase();
     process.exit(0);
   };

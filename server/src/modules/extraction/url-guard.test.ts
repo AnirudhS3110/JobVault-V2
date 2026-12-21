@@ -288,3 +288,58 @@ describe('checkUrl: LinkedIn pages when allowed', () => {
     expect(allow('https://www.linkedin.com/jobs/view/1', ['linkedin.com'])).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
   });
 });
+
+describe('checkUrl: LinkedIn hosts when allowed for a LinkedIn task', () => {
+  const allowHosts = (url: string, extraRestrictedDomains: readonly string[] = []) =>
+    checkUrl(url, { allowLinkedInHosts: true, extraRestrictedDomains });
+
+  it.each([
+    'https://www.linkedin.com/jobs/view/4500977840',
+    'https://linkedin.com/any/path?x=1',
+    'https://in.linkedin.com/authwall?sessionRedirect=x',
+    'https://a.b.linkedin.com/in/jane',
+    'https://www.linkedin.com:443/jobs',
+    'https://www.linkedin.com./jobs',
+  ])('admits %s whatever the path, without changing the URL', (url) => {
+    const result = allowHosts(url);
+
+    expect(result).toMatchObject({ ok: true });
+    if (result.ok) {
+      expect(result.site).toBeUndefined();
+      expect(result.url.href).toBe(new URL(url).href);
+    }
+  });
+
+  it.each([
+    ['a short link', 'https://lnkd.in/abc123'],
+    ['a www short link', 'https://www.lnkd.in/abc123'],
+  ])('still refuses %s', (_label, url) => {
+    expect(allowHosts(url)).toEqual({ ok: false, reason: 'SITE_RESTRICTED' });
+  });
+
+  it('does not treat a look-alike host as LinkedIn, and keeps the port rule', () => {
+    expect(allowHosts('https://www.linkedin.com.evil.example/jobs/view/1')).toMatchObject({ ok: true });
+    expect(allowHosts('https://www.linkedin.com:8080/jobs')).toEqual({ ok: false, reason: 'PORT_NOT_ALLOWED' });
+  });
+
+  it('gives way to a domain the operator blocked, including subdomains', () => {
+    expect(allowHosts('https://www.linkedin.com/jobs/view/1', ['linkedin.com'])).toEqual({
+      ok: false,
+      reason: 'SITE_RESTRICTED',
+    });
+    expect(allowHosts('https://in.linkedin.com/jobs/view/1', ['linkedin.com'])).toEqual({
+      ok: false,
+      reason: 'SITE_RESTRICTED',
+    });
+  });
+
+  it('leaves allowLinkedIn as it was: only job and post pages, canonicalized', () => {
+    const result = checkUrl('https://in.linkedin.com/jobs/view/software-intern-at-acme-4500977840', {
+      allowLinkedIn: true,
+      allowLinkedInHosts: true,
+    });
+
+    expect(result).toMatchObject({ ok: true, site: 'linkedin' });
+    expect(result.ok && result.url.href).toBe('https://www.linkedin.com/jobs/view/4500977840');
+  });
+});

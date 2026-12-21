@@ -48,17 +48,12 @@ export interface PageFetcher {
   fetch(url: string, authorize: (url: string) => Promise<ExtractionErrorCode | null>): Promise<FetchedPage>;
 }
 
-export type FetcherName = 'playwright' | 'crawl4ai';
+export type FetcherName = 'chrome' | 'polite';
 
 export interface ProcessorDeps {
   robots: { check(url: string): Promise<RobotsDecision> };
-  fetcher: PageFetcher;
-  /**
-   * Crawl4AI opens the page first (docs/DECISIONS.md Y). Playwright, `fetcher`, is the backup when
-   * the container itself could not deliver the page. Null or absent: Playwright alone.
-   * `linkedIn` admits LinkedIn job and post pages, which only Crawl4AI opens.
-   */
-  crawl4ai?: { fetcher: PageFetcher; linkedIn: boolean } | null;
+  /** Opens the page. There is one reader; a page that refuses is not opened with another one. */
+  reader: { fetcher: PageFetcher; obeysRobots: boolean; linkedIn: boolean };
   /** Finds where a lnkd.in link leads. Absent: those links stay restricted. */
   resolveShortLink?: ShortLinkResolver;
   /**
@@ -102,27 +97,6 @@ class TaskFailure extends Error {
 }
 
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
-/**
- * Crawl4AI failures after which Playwright tries as backup: the container could not deliver a page.
- * A bot wall, a blocked address, unsupported content, an error status, a page problem or an AI
- * problem are final.
- */
-const BACKUP_FOR_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
-  'NAVIGATION_FAILED',
-  'PAGE_TIMEOUT',
-  'WORKER_ERROR',
-]);
-/**
- * Playwright failures that mean it could not read the page either. The task then reports
- * Crawl4AI's failure. Any other failure (no job, a list, an AI or key problem) is the one reported.
- */
-const PAGE_UNREADABLE_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
-  'ACCESS_RESTRICTED',
-  'SITE_RESTRICTED',
-  'NAVIGATION_FAILED',
-  'PAGE_TIMEOUT',
-  'UNSUPPORTED_CONTENT',
-]);
 
 type Authorize = (url: string) => Promise<ExtractionErrorCode | null>;
 
@@ -200,7 +174,8 @@ export async function processExtractionTask(
   const { sourceUrl } = task;
   const ownerId = task.userId.toString();
 
-  const crawl4ai = deps.crawl4ai ?? null;
+  const reader = deps.reader;
+  const readerName: FetcherName = reader.obeysRobots ? 'polite' : 'chrome';
   const checkTarget = (url: string, allowLinkedIn: boolean): UrlCheck =>
     checkUrl(url, {
       extraRestrictedDomains: deps.extraRestrictedDomains,
@@ -210,7 +185,7 @@ export async function processExtractionTask(
 
   /** The page to read: the submitted URL, or for a lnkd.in link the place it leads to. */
   async function findTarget(): Promise<UrlCheck> {
-    const submitted = checkTarget(sourceUrl, crawl4ai?.linkedIn ?? false);
+    const submitted = checkTarget(sourceUrl, reader.linkedIn);
     if (!submitted.ok || submitted.site !== 'linkedin-short') {
       return submitted;
     }
@@ -238,19 +213,23 @@ export async function processExtractionTask(
   // Only a task whose target is LinkedIn may end up there; a redirect from elsewhere may not.
   const guard = (url: string): UrlCheck => checkTarget(url, isLinkedIn);
 
-  /** Playwright obeys robots.txt. Crawl4AI does not consult it (docs/DECISIONS.md Y2). */
-  const authorize: Authorize = async (url) => {
-    const refusal = guardFailureCode(guard(url));
-    if (refusal) {
-      return refusal;
-    }
-    return robotsFailureCode(await deps.robots.check(url));
-  };
-  const authorizeCrawl4ai: Authorize = (url) => {
-    const refusal = guardFailureCode(guard(url));
-    // LinkedIn answers with its sign-in page when it does not want to show the one asked for.
-    return Promise.resolve(isLinkedIn && refusal === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refusal);
-  };
+  /**
+   * The polite reader obeys robots.txt. The chrome reader does not consult it (docs/DECISIONS.md
+   * Y2); a LinkedIn task that ends on its sign-in page is ACCESS_RESTRICTED.
+   */
+  const authorize: Authorize = reader.obeysRobots
+    ? async (url) => {
+        const refusal = guardFailureCode(guard(url));
+        if (refusal) {
+          return refusal;
+        }
+        return robotsFailureCode(await deps.robots.check(url));
+      }
+    : (url) => {
+        const refusal = guardFailureCode(guard(url));
+        // LinkedIn answers with its sign-in page when it does not want to show the one asked for.
+        return Promise.resolve(isLinkedIn && refusal === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refusal);
+      };
 
   /** The owner's reader. Looked up again here: the key can be gone since the link was submitted. */
   async function findAi(): Promise<GeminiExtractor> {
@@ -291,22 +270,6 @@ export async function processExtractionTask(
     return { data: extractedJobDataSchema.parse(outcome.data), dropped: outcome.dropped, finalUrl: page.finalUrl };
   }
 
-  /** Playwright tries as backup after Crawl4AI could not deliver the page. */
-  async function readBackup(crawl4aiFailure: PageFetchError, ai: GeminiExtractor): Promise<Draft> {
-    try {
-      return await readPage('playwright', deps.fetcher, authorize, ai);
-    } catch (error) {
-      // A crashed browser keeps its retry from the queue.
-      if (error instanceof PageFetchError && error.transient && options.attempt < options.maxAttempts) {
-        throw error;
-      }
-      if ((error instanceof TaskFailure || error instanceof PageFetchError) && PAGE_UNREADABLE_CODES.has(error.code)) {
-        throw crawl4aiFailure;
-      }
-      throw error;
-    }
-  }
-
   try {
     const refusal = guardFailureCode(target);
     if (refusal) {
@@ -314,26 +277,15 @@ export async function processExtractionTask(
     }
     const ai = await findAi();
 
-    let draft: Draft;
-    if (!crawl4ai) {
+    // The polite reader checks robots.txt before the page is opened; chrome checks only the address.
+    if (reader.obeysRobots) {
       const disallowed = isLinkedIn ? null : await authorize(pageUrl);
       if (disallowed) {
         throw new TaskFailure(disallowed);
       }
-      await stage('URL_VALIDATED', new URL(pageUrl).hostname);
-      draft = await readPage('playwright', deps.fetcher, authorize, ai);
-    } else {
-      await stage('URL_VALIDATED', new URL(pageUrl).hostname);
-      try {
-        draft = await readPage('crawl4ai', crawl4ai.fetcher, authorizeCrawl4ai, ai);
-      } catch (error) {
-        // Never a backup for LinkedIn, or for anything but the container failing to deliver a page.
-        if (isLinkedIn || !(error instanceof PageFetchError) || !BACKUP_FOR_CODES.has(error.code)) {
-          throw error;
-        }
-        draft = await readBackup(error, ai);
-      }
     }
+    await stage('URL_VALIDATED', new URL(pageUrl).hostname);
+    const draft = await readPage(readerName, reader.fetcher, authorize, ai);
 
     log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page', dropped: draft.dropped });
     await update({

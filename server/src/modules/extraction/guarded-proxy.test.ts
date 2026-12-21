@@ -127,6 +127,33 @@ describe('refused traffic', () => {
   });
 });
 
+describe('LinkedIn hosts option', () => {
+  const linkedInDns = (): GuardedDnsDeps => ({
+    resolveHost: (hostname) => Promise.resolve(hostname.endsWith('linkedin.com') ? ['127.0.0.1'] : []),
+    isAddressAllowed: (address) => address === '127.0.0.1',
+  });
+
+  it('is off by default', async () => {
+    await start({ dns: linkedInDns() });
+
+    expect((await viaProxy(`http://www.linkedin.com:${fixture.port}/jobs/view/1`)).status).toBe(403);
+    expect(fixture.hits).toHaveLength(0);
+  });
+
+  it('admits a LinkedIn host when the task turns it on, and still refuses lnkd.in and blocked domains', async () => {
+    await start({ dns: linkedInDns(), allowLinkedInHosts: true });
+
+    expect((await viaProxy(`http://www.linkedin.com:${fixture.port}/jobs/view/1`)).status).toBe(200);
+    expect((await viaProxy(`http://in.linkedin.com:${fixture.port}/jobs/view/1`)).status).toBe(200);
+    expect((await viaProxy(`http://lnkd.in:${fixture.port}/abc`)).status).toBe(403);
+    expect(fixture.hits).toHaveLength(2);
+    await proxy.close();
+    await start({ dns: linkedInDns(), allowLinkedInHosts: true, extraRestrictedDomains: ['linkedin.com'] });
+    expect((await viaProxy(`http://www.linkedin.com:${fixture.port}/jobs/view/1`)).status).toBe(403);
+    expect(fixture.hits).toHaveLength(2);
+  });
+});
+
 describe('DNS rebinding', () => {
   it('refuses a host if any address it resolves to is not allowed, and never connects', async () => {
     await start({

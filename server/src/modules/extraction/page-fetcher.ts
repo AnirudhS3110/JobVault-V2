@@ -1,4 +1,5 @@
-import { chromium, errors, type Browser, type BrowserContext, type Route } from 'playwright';
+import { errors, type BrowserContext, type Route } from 'playwright';
+import { classifyBrowserError, createBrowserHost, type BrowserHost } from './browser-host.js';
 import type { ExtractionErrorCode } from './extraction.model.js';
 import { PageFetchError, type FetchedPage, type PageFetcher } from './extraction.processor.js';
 import { CRAWLER_USER_AGENT } from './guarded-http.js';
@@ -18,6 +19,8 @@ import { checkUrl } from './url-guard.js';
  */
 
 export interface PlaywrightFetcherOptions {
+  /** The shared browser. When absent, this fetcher starts and closes its own host. */
+  host?: BrowserHost;
   navigationTimeoutMs?: number;
   taskTimeoutMs?: number;
   /** Main-frame redirects allowed before the task fails. */
@@ -39,7 +42,6 @@ const SETTLE_TIMEOUT_MS = 4_000;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SKIPPED_RESOURCES = new Set(['image', 'media', 'font']);
 const HTML_CONTENT_TYPE = /^(text\/html|application\/xhtml\+xml)\b/i;
-const CRASH_MESSAGE = /(browser|page|context|target).*(closed|crashed)|crash/i;
 
 /** What a single fetch learned along the way. */
 interface TaskState {
@@ -49,44 +51,11 @@ interface TaskState {
   authorize: (url: string) => Promise<ExtractionErrorCode | null>;
 }
 
-function classifyBrowserError(error: unknown): PageFetchError | null {
-  if (error instanceof errors.TimeoutError) {
-    return new PageFetchError('PAGE_TIMEOUT');
-  }
-  const message = error instanceof Error ? error.message : '';
-  if (/download is starting/i.test(message)) {
-    return new PageFetchError('UNSUPPORTED_CONTENT');
-  }
-  if (/net::ERR_/.test(message)) {
-    return new PageFetchError('NAVIGATION_FAILED');
-  }
-  if (CRASH_MESSAGE.test(message)) {
-    return new PageFetchError('NAVIGATION_FAILED', true);
-  }
-  return null;
-}
-
 export function createPlaywrightFetcher(options: PlaywrightFetcherOptions = {}): ClosablePageFetcher {
   const navigationTimeout = options.navigationTimeoutMs ?? DEFAULT_NAVIGATION_TIMEOUT_MS;
   const taskTimeout = options.taskTimeoutMs ?? DEFAULT_TASK_TIMEOUT_MS;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  let browser: Browser | null = null;
-
-  async function getBrowser(): Promise<Browser> {
-    if (browser?.isConnected()) {
-      return browser;
-    }
-    // 'per-context' lets each task use its own proxy while the browser itself has none.
-    const launched = await chromium.launch({ proxy: { server: 'per-context' } });
-    launched.on('disconnected', () => {
-      if (browser === launched) {
-        browser = null;
-      }
-    });
-    browser = launched;
-    return launched;
-  }
-
+  const host = options.host ?? createBrowserHost();
 
   /**
    * Playwright does not route the redirect legs of a navigation, so redirects are followed here,
@@ -134,7 +103,7 @@ export function createPlaywrightFetcher(options: PlaywrightFetcherOptions = {}):
     proxyPort: number,
     state: TaskState,
   ): Promise<FetchedPage> {
-    const context = await (await getBrowser()).newContext({
+    const context = await host.newContext({
       proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: '<-loopback>' },
       userAgent: CRAWLER_USER_AGENT,
       acceptDownloads: false,
@@ -225,10 +194,6 @@ export function createPlaywrightFetcher(options: PlaywrightFetcherOptions = {}):
 
   return {
     fetch: fetchPage,
-    async close(): Promise<void> {
-      const current = browser;
-      browser = null;
-      await current?.close().catch(() => undefined);
-    },
+    close: () => host.close(),
   };
 }

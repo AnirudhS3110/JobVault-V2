@@ -20,6 +20,8 @@ export interface GuardedProxyOptions {
   dns?: GuardedDnsDeps;
   extraRestrictedDomains?: readonly string[];
   allowedPorts?: ReadonlySet<string>;
+  /** Let linkedin.com and its subdomains through for a LinkedIn task. Off by default. */
+  allowLinkedInHosts?: boolean;
   /** Total bytes (both directions) the task may transfer before connections are cut. */
   maxBytes?: number;
   idleTimeoutMs?: number;
@@ -52,6 +54,7 @@ export async function startGuardedProxy(options: GuardedProxyOptions = {}): Prom
     const check = checkUrl(url, {
       extraRestrictedDomains: options.extraRestrictedDomains,
       allowedPorts: options.allowedPorts,
+      allowLinkedInHosts: options.allowLinkedInHosts,
     });
     if (!check.ok) {
       blocked += 1;

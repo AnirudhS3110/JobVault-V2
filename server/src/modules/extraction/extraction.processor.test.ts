@@ -70,6 +70,8 @@ function rig(overrides: {
   /** The owner has not saved a (working) key. */
   withoutKey?: boolean;
   hops?: string[];
+  obeysRobots?: boolean;
+  linkedIn?: boolean;
 } = {}): Rig {
   const fetched: string[] = [];
   const authorized: string[] = [];
@@ -96,7 +98,11 @@ function rig(overrides: {
     },
   };
   const deps: ProcessorDeps = {
-    fetcher,
+    reader: {
+      fetcher,
+      obeysRobots: overrides.obeysRobots ?? true,
+      linkedIn: overrides.linkedIn ?? false,
+    },
     robots: {
       check: (url) => {
         robotsCalls.push(url);
@@ -110,28 +116,7 @@ function rig(overrides: {
   return { deps, fetched, authorized, robotsCalls, events, ai, aiFor };
 }
 
-type Crawl4aiOptions = {
-  crawl4ai?: Parameters<typeof rig>[0];
-  playwright?: Parameters<typeof rig>[0];
-  linkedIn?: boolean;
-  aiResult?: JobReadResult;
-  withoutKey?: boolean;
-};
-
-/** A rig with Crawl4AI first and Playwright as backup. aiResult and withoutKey belong to the shared owner. */
-function withCrawl4ai(options: Crawl4aiOptions = {}): { r: Rig; crawl4aiFetched: string[]; deps: ProcessorDeps } {
-  const r = rig({
-    ...(options.playwright ?? {}),
-    ...(options.withoutKey === undefined ? {} : { withoutKey: options.withoutKey }),
-    ...(options.aiResult === undefined ? {} : { aiResult: options.aiResult }),
-  });
-  const reader = rig(options.crawl4ai ?? {});
-  return {
-    r,
-    crawl4aiFetched: reader.fetched,
-    deps: { ...r.deps, crawl4ai: { fetcher: reader.deps.fetcher, linkedIn: options.linkedIn ?? true } },
-  };
-}
+type RigOptions = NonNullable<Parameters<typeof rig>[0]>;
 
 async function newTask(sourceUrl: string = URL_OK): Promise<string> {
   const task = await ExtractionTask.create({ userId: new mongoose.Types.ObjectId(), sourceUrl });
@@ -187,6 +172,7 @@ describe('a page with schema.org data', () => {
     ]);
     expect(JSON.stringify(r.events)).not.toContain('/jobs/42');
     expect(r.events[0]?.host).toBe('careers.example.com');
+    expect(r.events.find((event) => event.stage === 'OPENING_PAGE')?.fetcher).toBe('polite');
   });
 
   it('lets the model fill in what the site does not state, and keeps what it does', async () => {
@@ -222,7 +208,7 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'crawl4ai-fetcher.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'page-text.ts', 'job-data.ts', 'read-job-page.ts', 'gemini.client.ts', 'gemini.answer.ts', 'gemini.prompt.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
+    const files = ['extraction.processor.ts', 'browser-host.ts', 'chrome-reader.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'page-text.ts', 'job-data.ts', 'read-job-page.ts', 'gemini.client.ts', 'gemini.answer.ts', 'gemini.prompt.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
     for (const file of files) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
@@ -590,7 +576,7 @@ describe('retries and duplicate delivery', () => {
   });
 });
 
-describe('Crawl4AI first, Playwright as backup', () => {
+describe('the chrome reader path', () => {
   const LINKEDIN = 'https://www.linkedin.com/jobs/view/4500977840';
   const linkedInPage: FetchedPage = {
     html: html('<h1 class="topcard__title">Intern</h1><a class="topcard__org-name-link">Acme</a><form><input type="password"></form>'),
@@ -599,39 +585,33 @@ describe('Crawl4AI first, Playwright as backup', () => {
   };
   const emptyPage = html('<div id="root"></div>').replace('<title>Careers</title>', '');
   const deeplyNested = html(`${'<div>'.repeat(20_000)}We build tools${'</div>'.repeat(20_000)}`);
-  const bareCrawl4aiPage = { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } };
+  const barePage = { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } };
 
-  it('opens the page with Crawl4AI, without robots.txt or Playwright', async () => {
+  it('opens the page with the chrome reader, without robots.txt', async () => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai();
+    const r = rig({ obeysRobots: false });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'COMPLETED', errorCode: null, extractedData: { company: 'Acme Corp' } });
-    expect(crawl4aiFetched).toEqual([URL_OK]);
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([URL_OK]);
     expect(r.robotsCalls).toEqual([]);
     expect(r.events.filter((event) => event.stage === 'OPENING_PAGE')).toEqual([
-      expect.objectContaining({ fetcher: 'crawl4ai' }),
+      expect.objectContaining({ fetcher: 'chrome' }),
     ]);
   });
 
-  it.each(['NAVIGATION_FAILED', 'PAGE_TIMEOUT', 'WORKER_ERROR'] as const)(
-    'asks Playwright as backup when Crawl4AI fails with %s',
+  it.each<ExtractionErrorCode>(['NAVIGATION_FAILED', 'PAGE_TIMEOUT', 'WORKER_ERROR', 'ACCESS_RESTRICTED', 'UNSUPPORTED_CONTENT'])(
+    'reports %s from the one reader without opening the page again',
     async (code) => {
       const id = await newTask();
-      const { r, deps, crawl4aiFetched } = withCrawl4ai({ crawl4ai: { fetchError: new PageFetchError(code) } });
+      const r = rig({ obeysRobots: false, fetchError: new PageFetchError(code) });
 
-      await processExtractionTask(id, deps);
+      await processExtractionTask(id, r.deps);
 
-      expect(await stored(id)).toMatchObject({ status: 'COMPLETED', errorCode: null, extractedData: { company: 'Acme Corp' } });
-      expect(crawl4aiFetched).toEqual([URL_OK]);
+      expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
       expect(r.fetched).toEqual([URL_OK]);
-      expect(r.robotsCalls[0]).toBe(URL_OK);
-      expect(r.events.filter((event) => event.stage === 'OPENING_PAGE')).toEqual([
-        expect.objectContaining({ fetcher: 'crawl4ai' }),
-        expect.objectContaining({ fetcher: 'playwright' }),
-      ]);
+      expect(r.events.filter((event) => event.stage === 'OPENING_PAGE')).toHaveLength(1);
     },
   );
 
@@ -639,205 +619,152 @@ describe('Crawl4AI first, Playwright as backup', () => {
     ['a bot wall', { html: '', finalUrl: URL_OK, status: 403 }, 'ACCESS_RESTRICTED'],
     ['a CAPTCHA', { html: html('<div class="g-recaptcha"></div>'), finalUrl: URL_OK, status: 200 }, 'ACCESS_RESTRICTED'],
     ['an empty page', { html: emptyPage, finalUrl: URL_OK, status: 200 }, 'NOTHING_EXTRACTED'],
-  ])('does not use Playwright after %s from Crawl4AI', async (_name, page, code) => {
+  ])('reports %s as %s with the chrome reader', async (_name, page, code) => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({ crawl4ai: { page } });
+    const r = rig({ obeysRobots: false, page });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([URL_OK]);
+    expect(r.fetched).toEqual([URL_OK]);
   });
 
-  it('does not use Playwright when Crawl4AI returns a page with no job', async () => {
+  it('reports a page with no job as NOTHING_EXTRACTED without reading again', async () => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({
-      crawl4ai: bareCrawl4aiPage,
-      aiResult: answer({}, { pageKind: 'NO_JOB' }),
-    });
+    const r = rig({ obeysRobots: false, ...barePage, aiResult: answer({}, { pageKind: 'NO_JOB' }) });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'NOTHING_EXTRACTED' });
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([URL_OK]);
     expect(r.aiFor).toHaveBeenCalledOnce();
-    expect(crawl4aiFetched).toEqual([URL_OK]);
   });
 
   it('asks Gemini at most once per attempt', async () => {
     const id = await newTask();
-    const { r, deps } = withCrawl4ai({
-      crawl4ai: { fetchError: new PageFetchError('NAVIGATION_FAILED') },
-      playwright: { page: { html: jobPage, finalUrl: URL_OK, status: 200 } },
-    });
+    const r = rig({ obeysRobots: false });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect((await stored(id)).status).toBe('COMPLETED');
     expect(r.ai.extract).toHaveBeenCalledTimes(1);
   });
 
-  it.each<[string, Crawl4aiOptions]>([
-    ['JOB_LIST', { crawl4ai: bareCrawl4aiPage, aiResult: answer({}, { pageKind: 'JOB_LIST' }) }],
-    ['RATE_LIMITED', { crawl4ai: bareCrawl4aiPage, aiResult: { ok: false, reason: 'RATE_LIMIT' } }],
-    ['AI_UNAVAILABLE', { crawl4ai: bareCrawl4aiPage, aiResult: { ok: false, reason: 'FAILED' } }],
-    ['AI_KEY_REJECTED', { crawl4ai: bareCrawl4aiPage, aiResult: { ok: false, reason: 'AUTH' } }],
-    ['AI_KEY_MISSING', { withoutKey: true }],
-    ['UNSUPPORTED_CONTENT', { crawl4ai: { page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } } }],
-  ])('does not use Playwright for %s: the page itself was not the problem', async (code, options) => {
+  it.each<[string, RigOptions]>([
+    ['JOB_LIST', { obeysRobots: false, ...barePage, aiResult: answer({}, { pageKind: 'JOB_LIST' }) }],
+    ['RATE_LIMITED', { obeysRobots: false, ...barePage, aiResult: { ok: false, reason: 'RATE_LIMIT' } }],
+    ['AI_UNAVAILABLE', { obeysRobots: false, ...barePage, aiResult: { ok: false, reason: 'FAILED' } }],
+    ['AI_KEY_REJECTED', { obeysRobots: false, ...barePage, aiResult: { ok: false, reason: 'AUTH' } }],
+    ['AI_KEY_MISSING', { obeysRobots: false, ...barePage, withoutKey: true }],
+    ['UNSUPPORTED_CONTENT', { obeysRobots: false, page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } }],
+    ['URL_BLOCKED', { obeysRobots: false, hops: ['http://127.0.0.1/'] }],
+  ])('reports %s from the chrome reader without opening the page again', async (code, options) => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai(options);
+    const r = rig(options);
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual(options.withoutKey ? [] : [URL_OK]);
-  }, 20_000);
+    expect(r.fetched).toEqual(options.withoutKey ? [] : [URL_OK]);
+    expect(r.events.filter((event) => event.stage === 'OPENING_PAGE').length).toBeLessThanOrEqual(1);
+  }, 40_000);
 
   it('does not retry a page nested too deeply to read', async () => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({
-      crawl4ai: { page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } },
-    });
+    const r = rig({ obeysRobots: false, page: { html: deeplyNested, finalUrl: URL_OK, status: 200 } });
 
-    await expect(processExtractionTask(id, deps, { attempt: 1, maxAttempts: 2 })).resolves.toBeUndefined();
+    await expect(processExtractionTask(id, r.deps, { attempt: 1, maxAttempts: 2 })).resolves.toBeUndefined();
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'UNSUPPORTED_CONTENT' });
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([URL_OK]);
+    expect(r.fetched).toEqual([URL_OK]);
   }, 20_000);
 
-  it.each<[string, Parameters<typeof rig>[0]]>([
-    ['a bot wall', { page: { html: '', finalUrl: URL_OK, status: 403 } }],
-    ['a CAPTCHA', { page: { html: html('<div class="g-recaptcha"></div>'), finalUrl: URL_OK, status: 200 } }],
-    ['a robots.txt disallow', { robots: () => ({ allowed: false, reason: 'DISALLOWED_BY_ROBOTS' }) }],
-    ['a load error', { fetchError: new PageFetchError('NAVIGATION_FAILED') }],
-    ['a timeout', { fetchError: new PageFetchError('PAGE_TIMEOUT') }],
-    ['unsupported content', { fetchError: new PageFetchError('UNSUPPORTED_CONTENT') }],
-  ])('reports Crawl4AI failure when the backup also fails with %s', async (_name, playwright) => {
-    const id = await newTask();
-    const { deps } = withCrawl4ai({
-      crawl4ai: { fetchError: new PageFetchError('WORKER_ERROR') },
-      playwright,
-    });
-
-    await processExtractionTask(id, deps);
-
-    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'WORKER_ERROR' });
-  });
-
-  it.each<[string, Parameters<typeof rig>[0], JobReadResult, string]>([
-    ['NOTHING_EXTRACTED', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } }, answer({}, { pageKind: 'NO_JOB' }), 'NOTHING_EXTRACTED'],
-    ['JOB_LIST', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } }, answer({}, { pageKind: 'JOB_LIST' }), 'JOB_LIST'],
-    ['AI_KEY_REJECTED', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } }, { ok: false, reason: 'AUTH' }, 'AI_KEY_REJECTED'],
-    ['RATE_LIMITED', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } }, { ok: false, reason: 'RATE_LIMIT' }, 'RATE_LIMITED'],
-    ['AI_UNAVAILABLE', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } }, { ok: false, reason: 'FAILED' }, 'AI_UNAVAILABLE'],
-    ['URL_BLOCKED', { hops: ['http://127.0.0.1/'] }, answer(), 'URL_BLOCKED'],
-  ])('reports the backup failure %s when it is about the page content or the AI', async (_name, playwright, aiResult, code) => {
-    const id = await newTask();
-    const { deps } = withCrawl4ai({
-      crawl4ai: { fetchError: new PageFetchError('PAGE_TIMEOUT') },
-      playwright,
-      aiResult,
-    });
-
-    await processExtractionTask(id, deps);
-
-    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
-  });
-
   it.each(['DISALLOWED_BY_ROBOTS', 'UNVERIFIABLE'] as const)(
-    'never asks robots.txt when Crawl4AI is configured (would be %s)',
+    'never asks robots.txt with the chrome reader (would be %s)',
     async (reason) => {
       const id = await newTask();
-      const { r, deps, crawl4aiFetched } = withCrawl4ai({ playwright: { robots: () => ({ allowed: false, reason }) } });
+      const r = rig({ obeysRobots: false, robots: () => ({ allowed: false, reason }) });
 
-      await processExtractionTask(id, deps);
+      await processExtractionTask(id, r.deps);
 
       expect((await stored(id)).status).toBe('COMPLETED');
       expect(r.robotsCalls).toEqual([]);
-      expect(r.fetched).toEqual([]);
-      expect(crawl4aiFetched).toEqual([URL_OK]);
+      expect(r.fetched).toEqual([URL_OK]);
     },
   );
 
-  it('makes the Playwright backup obey robots.txt on a redirect hop and reports Crawl4AI failure', async () => {
+  it('makes the polite reader obey robots.txt on a redirect hop', async () => {
     const id = await newTask();
-    const { deps } = withCrawl4ai({
-      crawl4ai: { fetchError: new PageFetchError('PAGE_TIMEOUT') },
-      playwright: {
-        hops: ['https://other.example.org/x'],
-        robots: (url) => (url === URL_OK ? { allowed: true } : { allowed: false, reason: 'DISALLOWED_BY_ROBOTS' }),
-      },
+    const r = rig({
+      obeysRobots: true,
+      hops: ['https://other.example.org/x'],
+      robots: (url) => (url === URL_OK ? { allowed: true } : { allowed: false, reason: 'DISALLOWED_BY_ROBOTS' }),
     });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
-    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'PAGE_TIMEOUT' });
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'SITE_RESTRICTED' });
+    expect(r.fetched).toEqual([URL_OK]);
   });
 
-  it.each<[string, Crawl4aiOptions, ExtractionErrorCode]>([
-    ['a private address', { crawl4ai: { page: { html: jobPage, finalUrl: 'http://127.0.0.1/', status: 200 } } }, 'URL_BLOCKED'],
-    ['a redirect to a restricted site', { crawl4ai: { page: { html: jobPage, finalUrl: 'https://lnkd.in/abc', status: 200 } } }, 'SITE_RESTRICTED'],
-    ['a redirect to LinkedIn', { crawl4ai: { page: { html: jobPage, finalUrl: LINKEDIN, status: 200 } } }, 'SITE_RESTRICTED'],
-    ['a file that is not a page', { crawl4ai: { fetchError: new PageFetchError('UNSUPPORTED_CONTENT') } }, 'UNSUPPORTED_CONTENT'],
-    ['an error status on the page', { crawl4ai: { page: { html: '', finalUrl: URL_OK, status: 404 } } }, 'NAVIGATION_FAILED'],
-    ['a blocked address', { crawl4ai: { fetchError: new PageFetchError('URL_BLOCKED') } }, 'URL_BLOCKED'],
-  ])('does not use Playwright after Crawl4AI delivers %s', async (_name, options, code) => {
+  it.each<[string, RigOptions, ExtractionErrorCode]>([
+    ['a private address', { obeysRobots: false, page: { html: jobPage, finalUrl: 'http://127.0.0.1/', status: 200 } }, 'URL_BLOCKED'],
+    ['a redirect to a restricted site', { obeysRobots: false, page: { html: jobPage, finalUrl: 'https://lnkd.in/abc', status: 200 } }, 'SITE_RESTRICTED'],
+    ['a redirect to LinkedIn', { obeysRobots: false, page: { html: jobPage, finalUrl: LINKEDIN, status: 200 } }, 'SITE_RESTRICTED'],
+    ['a file that is not a page', { obeysRobots: false, fetchError: new PageFetchError('UNSUPPORTED_CONTENT') }, 'UNSUPPORTED_CONTENT'],
+    ['an error status on the page', { obeysRobots: false, page: { html: '', finalUrl: URL_OK, status: 404 } }, 'NAVIGATION_FAILED'],
+    ['a blocked address', { obeysRobots: false, fetchError: new PageFetchError('URL_BLOCKED') }, 'URL_BLOCKED'],
+  ])('reports %s from the chrome reader as %s', async (_name, options, code) => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai(options);
+    const r = rig(options);
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([URL_OK]);
+    expect(r.fetched).toEqual([URL_OK]);
   });
 
   it('is never used for a domain the operator blocked, LinkedIn included', async () => {
     const id = await newTask(LINKEDIN);
-    const { r, deps, crawl4aiFetched } = withCrawl4ai();
+    const r = rig({ obeysRobots: false, linkedIn: true });
 
-    await processExtractionTask(id, { ...deps, extraRestrictedDomains: ['linkedin.com'] });
+    await processExtractionTask(id, { ...r.deps, extraRestrictedDomains: ['linkedin.com'] });
 
     expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
     expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([]);
   });
 
-  it('rejects a page Crawl4AI was redirected to when that URL is not allowed', async () => {
+  it('rejects a page the chrome reader was redirected to when that URL is not allowed', async () => {
     const id = await newTask();
-    const { r, deps } = withCrawl4ai({
-      crawl4ai: { page: { html: jobPage, finalUrl: 'http://169.254.169.254/latest', status: 200 } },
-    });
+    const r = rig({ obeysRobots: false, page: { html: jobPage, finalUrl: 'http://169.254.169.254/latest', status: 200 } });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ errorCode: 'URL_BLOCKED', extractedData: null });
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([URL_OK]);
   });
 
-  it('reads LinkedIn directly, without robots.txt or Playwright', async () => {
+  it('reads LinkedIn directly, without robots.txt', async () => {
     const id = await newTask(LINKEDIN);
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({ crawl4ai: { page: linkedInPage } });
+    const r = rig({ obeysRobots: false, linkedIn: true, page: linkedInPage });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'COMPLETED', extractedData: { title: 'Intern', company: 'Acme' } });
     expect(r.robotsCalls).toEqual([]);
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([LINKEDIN]);
+    expect(r.fetched).toEqual([LINKEDIN]);
+    expect(r.events.filter((event) => event.stage === 'OPENING_PAGE')).toEqual([
+      expect.objectContaining({ fetcher: 'chrome' }),
+    ]);
   });
 
-  it('never asks Playwright as backup for LinkedIn', async () => {
+  it('reports a LinkedIn reader failure directly, without a second reader', async () => {
     const id = await newTask(LINKEDIN);
-    const { r, deps } = withCrawl4ai({ crawl4ai: { fetchError: new PageFetchError('NAVIGATION_FAILED') } });
+    const r = rig({ obeysRobots: false, linkedIn: true, fetchError: new PageFetchError('NAVIGATION_FAILED') });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'NAVIGATION_FAILED' });
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([LINKEDIN]);
   });
 
   it.each([
@@ -845,39 +772,34 @@ describe('Crawl4AI first, Playwright as backup', () => {
     ['a page with neither a job nor a post', { ...linkedInPage, html: html('<p>Sign in</p>') }],
   ])('reports %s on LinkedIn as ACCESS_RESTRICTED', async (_name, page) => {
     const id = await newTask(LINKEDIN);
-    const { r, deps } = withCrawl4ai({ crawl4ai: { page } });
+    const r = rig({ obeysRobots: false, linkedIn: true, page });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ errorCode: 'ACCESS_RESTRICTED', extractedData: null });
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([LINKEDIN]);
   });
 
-  it('keeps LinkedIn restricted when Crawl4AI is on but LinkedIn is not', async () => {
+  it('keeps LinkedIn restricted when the chrome reader is on but LinkedIn is not', async () => {
     const id = await newTask(LINKEDIN);
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({ linkedIn: false });
+    const r = rig({ obeysRobots: false, linkedIn: false });
 
-    await processExtractionTask(id, deps);
+    await processExtractionTask(id, r.deps);
 
     expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
     expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([]);
   });
 
-  it('lets a crashed backup browser use its retry, then reports Crawl4AI failure on the last attempt', async () => {
+  it('lets a crashed browser use its retry, then reports its code on the last attempt', async () => {
     const id = await newTask();
-    const { r, deps, crawl4aiFetched } = withCrawl4ai({
-      crawl4ai: { fetchError: new PageFetchError('PAGE_TIMEOUT') },
-      playwright: { fetchError: new PageFetchError('NAVIGATION_FAILED', true) },
-    });
+    const r = rig({ obeysRobots: false, fetchError: new PageFetchError('NAVIGATION_FAILED', true) });
 
-    await expect(processExtractionTask(id, deps, { attempt: 1, maxAttempts: 2 })).rejects.toThrow();
+    await expect(processExtractionTask(id, r.deps, { attempt: 1, maxAttempts: 2 })).rejects.toThrow();
     expect((await stored(id)).status).toBe('PROCESSING');
-    await processExtractionTask(id, deps, { attempt: 2, maxAttempts: 2 });
+    await processExtractionTask(id, r.deps, { attempt: 2, maxAttempts: 2 });
 
-    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'PAGE_TIMEOUT' });
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'NAVIGATION_FAILED' });
     expect(r.fetched).toEqual([URL_OK, URL_OK]);
-    expect(crawl4aiFetched).toEqual([URL_OK, URL_OK]);
   });
 });
 
@@ -951,16 +873,16 @@ describe('lnkd.in short links', () => {
     status: 200,
   };
 
-  function shortLinkRig(destination: string | null, options: Crawl4aiOptions = {}) {
-    const { r, deps: readerDeps, crawl4aiFetched } = withCrawl4ai(options);
+  function shortLinkRig(destination: string | null, options: RigOptions = {}) {
+    const r = rig({ obeysRobots: false, linkedIn: true, ...options });
     const resolveShortLink = vi.fn(() => Promise.resolve(destination));
-    const deps: ProcessorDeps = { ...readerDeps, resolveShortLink };
-    return { r, deps, resolveShortLink, crawl4aiFetched };
+    const deps: ProcessorDeps = { ...r.deps, resolveShortLink };
+    return { r, deps, resolveShortLink };
   }
 
   it('reads the LinkedIn post it leads to, without tracking parameters', async () => {
     const id = await newTask(SHORT);
-    const { r, deps, crawl4aiFetched } = shortLinkRig(`${POST}/?rcm=person`, { crawl4ai: { page: postPage } });
+    const { r, deps } = shortLinkRig(`${POST}/?rcm=person`, { page: postPage });
 
     await processExtractionTask(id, deps);
 
@@ -970,34 +892,29 @@ describe('lnkd.in short links', () => {
       finalUrl: POST,
       extractedData: { description: 'We are hiring a Backend Engineer.' },
     });
-    expect(crawl4aiFetched).toEqual([POST]);
-    expect(r.fetched).toEqual([]);
+    expect(r.fetched).toEqual([POST]);
+    expect(r.robotsCalls).toEqual([]);
   });
 
-  it('reads another site the normal way: Crawl4AI first, without robots.txt', async () => {
+  it('reads another site the normal way with the chrome reader, without robots.txt', async () => {
     const id = await newTask(SHORT);
-    const { r, deps, crawl4aiFetched } = shortLinkRig(URL_OK);
+    const { r, deps } = shortLinkRig(URL_OK);
 
     await processExtractionTask(id, deps);
 
     expect((await stored(id)).status).toBe('COMPLETED');
     expect(r.robotsCalls).toEqual([]);
-    expect(r.fetched).toEqual([]);
-    expect(crawl4aiFetched).toEqual([URL_OK]);
+    expect(r.fetched).toEqual([URL_OK]);
   });
 
-  it('uses Playwright with robots.txt as backup for another site', async () => {
+  it('reports a failed destination fetch with the one reader', async () => {
     const id = await newTask(SHORT);
-    const { r, deps, crawl4aiFetched } = shortLinkRig(URL_OK, {
-      crawl4ai: { fetchError: new PageFetchError('PAGE_TIMEOUT') },
-    });
+    const { r, deps } = shortLinkRig(URL_OK, { fetchError: new PageFetchError('PAGE_TIMEOUT') });
 
     await processExtractionTask(id, deps);
 
-    expect((await stored(id)).status).toBe('COMPLETED');
-    expect(r.robotsCalls[0]).toBe(URL_OK);
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'PAGE_TIMEOUT' });
     expect(r.fetched).toEqual([URL_OK]);
-    expect(crawl4aiFetched).toEqual([URL_OK]);
   });
 
   it.each([
@@ -1009,19 +926,19 @@ describe('lnkd.in short links', () => {
     ['nowhere', null, 'NAVIGATION_FAILED'],
   ])('opens nothing when it leads to %s', async (_name, destination, code) => {
     const id = await newTask(SHORT);
-    const { r, deps, crawl4aiFetched } = shortLinkRig(destination);
+    const { r, deps } = shortLinkRig(destination);
 
     await processExtractionTask(id, { ...deps, extraRestrictedDomains: ['blocked.example'] });
 
     expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: code });
-    expect([...r.fetched, ...crawl4aiFetched]).toEqual([]);
+    expect(r.fetched).toEqual([]);
   });
 
   it('stays restricted, and is not looked up, while LinkedIn is off', async () => {
     const id = await newTask(SHORT);
     const { deps, resolveShortLink } = shortLinkRig(POST);
 
-    await processExtractionTask(id, { ...deps, crawl4ai: null });
+    await processExtractionTask(id, { ...deps, reader: { ...deps.reader, linkedIn: false } });
 
     expect(await stored(id)).toMatchObject({ errorCode: 'SITE_RESTRICTED' });
     expect(resolveShortLink).not.toHaveBeenCalled();

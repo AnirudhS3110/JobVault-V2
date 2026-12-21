@@ -16,6 +16,7 @@ describe('loadWorkerConfig', () => {
       taskTimeoutMs: 60_000,
       extraRestrictedDomains: [],
       ai: null,
+      chromeReader: null,
     });
   });
 
@@ -84,35 +85,31 @@ describe('loadWorkerConfig', () => {
   });
 });
 
-describe('Crawl4AI fallback settings', () => {
-  const token = 'a'.repeat(32);
-
+describe('chrome reader settings', () => {
   it('is off by default', () => {
-    expect(loadWorkerConfig(base).crawl4ai).toBeNull();
-    expect(loadWorkerConfig({ ...base, CRAWL4AI_API_TOKEN: 'short' }).crawl4ai).toBeNull();
+    expect(loadWorkerConfig(base).chromeReader).toBeNull();
   });
 
-  it('uses the local container and leaves LinkedIn off unless told otherwise', () => {
-    const on = { ...base, CRAWL4AI_ENABLED: 'true', CRAWL4AI_API_TOKEN: token };
+  it('turns on with CHROME_READER_ENABLED and leaves LinkedIn off unless told otherwise', () => {
+    const on = { ...base, CHROME_READER_ENABLED: 'true' };
 
-    expect(loadWorkerConfig(on).crawl4ai).toEqual({ url: 'http://127.0.0.1:11235', token, timeoutMs: 45_000, linkedIn: false });
-    expect(loadWorkerConfig({ ...on, LINKEDIN_EXTRACTION_ENABLED: 'true' }).crawl4ai?.linkedIn).toBe(true);
+    expect(loadWorkerConfig(on).chromeReader).toEqual({ linkedIn: false });
+    expect(loadWorkerConfig({ ...on, LINKEDIN_EXTRACTION_ENABLED: 'true' }).chromeReader?.linkedIn).toBe(true);
   });
 
-  it.each([
-    ['a missing token', {}, /CRAWL4AI_API_TOKEN/],
-    ['a short token', { CRAWL4AI_API_TOKEN: 'my-short-token' }, /at least 32/],
-    ['the placeholder', { CRAWL4AI_API_TOKEN: 'replace-with-a-long-random-token-of-at-least-32-characters' }, /placeholder/],
-    ['a bad URL', { CRAWL4AI_API_TOKEN: token, CRAWL4AI_URL: 'ftp://x' }, /CRAWL4AI_URL/],
-  ])('fails startup for %s, without echoing the token', (_name, extra, message) => {
-    const load = () => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', ...extra });
-
-    expect(load).toThrow(message);
-    expect(load).not.toThrow(/my-short-token/);
+  it('refuses LinkedIn without the chrome reader, and a switch that is neither true nor false', () => {
+    expect(() => loadWorkerConfig({ ...base, LINKEDIN_EXTRACTION_ENABLED: 'true' })).toThrow(/needs CHROME_READER_ENABLED/);
+    expect(() => loadWorkerConfig({ ...base, CHROME_READER_ENABLED: 'yes' })).toThrow(/CHROME_READER_ENABLED/);
   });
 
-  it('refuses LinkedIn without the fallback, and a switch that is neither true nor false', () => {
-    expect(() => loadWorkerConfig({ ...base, LINKEDIN_EXTRACTION_ENABLED: 'true' })).toThrow(/needs CRAWL4AI_ENABLED/);
-    expect(() => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'yes' })).toThrow(/CRAWL4AI_ENABLED/);
+  it('fails startup with the replacement message when CRAWL4AI_ENABLED is still true and CHROME_READER_ENABLED is not set', () => {
+    const message = 'CRAWL4AI_ENABLED: was replaced by CHROME_READER_ENABLED (docs/DECISIONS.md Y9)';
+
+    expect(() => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true' })).toThrow(message);
+    expect(() => loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: '' })).toThrow(message);
+    expect(loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: 'false' }).chromeReader).toBeNull();
+    expect(loadWorkerConfig({ ...base, CRAWL4AI_ENABLED: 'true', CHROME_READER_ENABLED: 'true' }).chromeReader).toEqual({
+      linkedIn: false,
+    });
   });
 });
