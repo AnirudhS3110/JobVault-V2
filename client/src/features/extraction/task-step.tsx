@@ -16,7 +16,7 @@ import { isApiError } from '@/services/api-error'
 
 interface TaskStepProps {
   id: string
-  /** Starts reading a link (used by "Try again"). */
+  /** Starts reading a link (used by "Try again" and "Read again with AI"). */
   begin: (url: string) => void
   isStarting: boolean
   /** Why starting again failed, when it did. */
@@ -66,7 +66,14 @@ export function TaskStep({ id, begin, isStarting, startFailure, onStartAgain, on
   }
   if (data.status === 'COMPLETED') {
     if (data.jobId && !confirm.isSuccess) return <AlreadyAdded jobId={data.jobId} />
-    return <ReviewDraft task={data} onSubmit={addDraft} onUseAnotherLink={onStartAgain} />
+    return (
+      <div className="flex flex-col gap-4">
+        {startFailure && startFailure.kind !== 'field' && startFailure.kind !== 'restricted' && (
+          <StartProblem problem={startFailure} onRetry={() => begin(data.sourceUrl)} isRetrying={isStarting} onEnterByHand={() => onEnterByHand(data.sourceUrl)} withManualAction={false} />
+        )}
+        <ReviewDraft task={data} onSubmit={addDraft} onUseAnotherLink={onStartAgain} onReadAgain={() => begin(data.sourceUrl)} isStarting={isStarting} />
+      </div>
+    )
   }
   return <ExtractionProgress task={data} lostContact={task.isError ? LOST_CONTACT : undefined} onEnterByHand={() => onEnterByHand(data.sourceUrl)} />
 }

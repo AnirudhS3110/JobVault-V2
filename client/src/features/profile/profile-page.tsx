@@ -1,11 +1,12 @@
 import { PageHeader } from '@/components/shared/page-header'
 import { UserAvatar } from '@/components/shared/user-avatar'
+import { AiKeySection } from '@/features/ai-key/ai-key-section'
 import { useAuthenticatedUser } from '@/features/auth/use-auth'
 import { MEMBER_SINCE, PROFILE_DESCRIPTION, PROFILE_TITLE, SOURCE_NOTE } from '@/features/profile/profile-copy'
 import { formatDate } from '@/lib/format-date'
 
 /**
- * The signed-in person's account, read-only: the API has nothing to edit (docs/API.md "Authentication"). The data is
+ * The signed-in person's account, read-only (the API has nothing to edit), and their own Gemini key. The account is
  * the session query that the whole app already holds, so there is no second request and no loading state of its
  * own: the route guard shows the session splash or error screen before this page mounts. Every string is text.
  */
@@ -35,6 +36,7 @@ export function ProfilePage() {
           <p className="mt-6 max-w-prose border-t pt-4 text-sm text-muted-foreground">{SOURCE_NOTE}</p>
         </div>
       </section>
+      <AiKeySection />
     </>
   )
 }

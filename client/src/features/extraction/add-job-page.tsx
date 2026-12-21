@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/shared/page-header'
+import { AiKeyOffer } from '@/features/ai-key/ai-key-card'
 import { ADD_JOB_DESCRIPTION, ADD_JOB_TITLE, MANUAL_DESCRIPTION, RESTRICTED_FALLBACK } from '@/features/extraction/extraction-copy'
 import { describeStartError } from '@/features/extraction/extraction-failures'
 import { ManualEntry } from '@/features/extraction/manual-entry'
@@ -66,6 +67,7 @@ export function AddJobPage() {
             onEdit={() => start.reset()}
             onEnterByHand={goManual}
           />
+          <AiKeyOffer />
         </div>
       )}
       {view.kind === 'task' && (

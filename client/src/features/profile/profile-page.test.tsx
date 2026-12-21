@@ -28,7 +28,7 @@ describe('the profile page', () => {
     expect(document.title).toBe('Profile – JobVault')
   })
 
-  it('has nothing to edit', async () => {
+  it('has nothing to edit in the account itself', async () => {
     server.use(meSignedIn())
     renderApp('/profile')
 
