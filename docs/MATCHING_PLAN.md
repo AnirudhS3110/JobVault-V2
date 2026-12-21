@@ -117,11 +117,13 @@ every open job the person may see and does not track
 - A job is considered at all if it has a role or skill point, or its similarity reaches a floor. The floor is one constant per model, set from the evaluation below.
 - Experience: when the job's experience text clearly states a minimum more than 2 years above the person's years, the job goes behind all others. It is not dropped, because such text is easy to misread.
 - When the preferences have no vector yet, the start of a run waits up to 5 seconds for it, then ranks by keywords alone.
+- Only PUBLIC and COMMUNITY jobs have a vector; it is removed when a job becomes PRIVATE or is deleted.
+- Ranking uses the server's own processor, so starting a run has its own limit of 20 requests in 15 minutes per user, on top of the 5 runs in 24 hours.
 
 **Experience limit** (in `matching.score.ts`)
 
-- Gemini also marks which requirement is about years of experience and gives its stated minimum. Our code, not Gemini, decides that requirement: met when the person has the years, partly met when at most 1 year short, missing otherwise.
-- As a must-have it limits the score: missing, at most 59; partly met, at most 79. When the person has not entered their years, Gemini's reading is kept and nothing is limited.
+- Gemini also marks which requirements ask for years of experience and gives the stated minimum. Our code compares it with the person's years and can only lower the result: at most 1 year short is partly met, more is missing. When the person has the years, Gemini's reading stays, because it may be about years with a skill they do not have.
+- A must-have that is short this way limits the score: more than 1 year short, at most 59; up to 1 year short, at most 79. When the person has not entered their years, nothing is limited.
 - The match says when its score was limited, so the page can explain it.
 
 **Hardening of stage 4** (found in review)

@@ -44,6 +44,12 @@ describe('loadWorkerConfig', () => {
     expect(loadWorkerConfig({ ...base, EXTRACTION_JOBS_PER_MINUTE: '60' }).jobsPerMinute).toBe(60);
   });
 
+  it('defaults the embedding model directory and reads an override', () => {
+    expect(loadWorkerConfig(base).embeddingModelDir).toBe('./.models');
+    expect(loadWorkerConfig({ ...base, EMBEDDING_MODEL_DIR: '' }).embeddingModelDir).toBe('./.models');
+    expect(loadWorkerConfig({ ...base, EMBEDDING_MODEL_DIR: 'D:/models' }).embeddingModelDir).toBe('D:/models');
+  });
+
   it('adds the configured blocked domains', () => {
     expect(loadWorkerConfig({ ...base, EXTRACTION_BLOCKED_DOMAINS: 'a.example, B.example' }).extraRestrictedDomains).toEqual([
       'a.example',

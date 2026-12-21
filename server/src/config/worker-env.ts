@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { loadGeminiModels } from '../modules/ai/gemini.config.js';
+import { DEFAULT_EMBEDDING_MODEL_DIR } from '../modules/embeddings/embedding.config.js';
 import { aiKeySecretField, blockedDomainsField, switchField } from './env-fields.js';
 
 /**
@@ -23,6 +24,7 @@ const workerEnvSchema = z.object({
   CRAWL4AI_API_TOKEN: z.string().optional(),
   CRAWL4AI_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(60_000).default(45_000),
   LINKEDIN_EXTRACTION_ENABLED: switchField,
+  EMBEDDING_MODEL_DIR: z.string().min(1).default(DEFAULT_EMBEDDING_MODEL_DIR),
 }).superRefine((env, ctx) => {
   const reject = (name: string, message: string): void => ctx.addIssue({ code: 'custom', path: [name], message });
   if (env.LINKEDIN_EXTRACTION_ENABLED && !env.CRAWL4AI_ENABLED) {
@@ -68,6 +70,8 @@ export interface WorkerConfig {
   ai: AiConfig | null;
   /** Null when the fallback reader is off. */
   crawl4ai: Crawl4aiConfig | null;
+  /** Directory holding the pinned embedding model files. */
+  embeddingModelDir: string;
 }
 
 /** Throws one error naming every invalid variable (never its value). */
@@ -106,5 +110,6 @@ export function loadWorkerConfig(source: Record<string, string | undefined>): Wo
             linkedIn: env.LINKEDIN_EXTRACTION_ENABLED,
           }
         : null,
+    embeddingModelDir: env.EMBEDDING_MODEL_DIR,
   };
 }
