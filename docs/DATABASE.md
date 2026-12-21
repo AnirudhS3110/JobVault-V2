@@ -201,11 +201,12 @@ Fields:
 - contentHash: string
 - score: number | null (0 to 100)
 - requirements: { text, importance: MUST | NICE, result: MET | PARTLY | MISSING }[]
+- limitedByExperience: boolean
 - scoredAt: Date
 - createdAt
 - updatedAt
 
-Index: unique `(userId, jobId)`. Written only by the worker, which also deletes matches for older preferences after a complete run; the API deletes them with the job preferences. It never makes a job visible: the API checks visibility on every read.
+Indexes: unique `(userId, jobId)`, and a TTL of 90 days on `scoredAt`. Written only by the worker, which also deletes matches for older preferences after a complete run; the API deletes them with the job preferences. It never makes a job visible: the API checks visibility on every read.
 
 ### SearchVector
 

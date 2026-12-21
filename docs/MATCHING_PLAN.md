@@ -22,7 +22,7 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 1 | Job preferences: collection, API, form in Profile | Done |
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
 | 3 | Resume upload, reading in the worker, review of the draft | Done |
-| 4 | Matching: shortlist, worker queue, scoring | In progress |
+| 4 | Matching: shortlist, worker queue, scoring | Done |
 | 4b | Ranking every job by meaning and keywords; experience limit | In progress |
 | 5 | "For you" page | Done |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
@@ -123,6 +123,14 @@ every open job the person may see and does not track
 - Gemini also marks which requirement is about years of experience and gives its stated minimum. Our code, not Gemini, decides that requirement: met when the person has the years, partly met when at most 1 year short, missing otherwise.
 - As a must-have it limits the score: missing, at most 59; partly met, at most 79. When the person has not entered their years, Gemini's reading is kept and nothing is limited.
 - The match says when its score was limited, so the page can explain it.
+
+**Hardening of stage 4** (found in review)
+
+- **Many users at once.** Runs mostly wait for Gemini, each on its own key, so the worker handles 5 runs and 3 resumes at the same time instead of 1. A run times out after 10 minutes *without progress*, not 10 minutes after it was created, so waiting behind others does not fail it.
+- **Deleted preferences.** After creating a run the API checks once more that the preferences still exist, and cancels the run if not. Otherwise a deletion at the same moment could leave a run, and later matches, behind.
+- **Cheap polling.** `GET /api/matches` loads job descriptions only for jobs changed since shortly before they were scored; the rest cannot be out of date.
+- **Clean-up.** A match is removed 90 days after it was scored.
+- **Fairer judging.** The prompt says that well-known equivalents count as the same skill ("K8s" and "Kubernetes", "Express" for "Node.js web framework"), that a closely related but different skill is `PARTLY`, and that location, salary and job type are requirements only when the posting makes them a condition. The output limit is 16,384 tokens, because the model's own reasoning counts towards it.
 
 **Evaluation** (`server/evaluation/matching/`)
 

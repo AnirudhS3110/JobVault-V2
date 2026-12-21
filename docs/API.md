@@ -604,6 +604,7 @@ Jobs ranked by how well the caller's job preferences meet each job's stated requ
         { "text": "Node.js", "importance": "MUST", "result": "MET" },
         { "text": "Docker", "importance": "NICE", "result": "MISSING" }
       ],
+      "limitedByExperience": false,
       "outdated": false,
       "scoredAt": "2026-12-21T10:00:00.000Z"
     }
@@ -622,8 +623,9 @@ Jobs ranked by how well the caller's job preferences meet each job's stated requ
 
 - `available` is `false` when the server has no encryption secret or no queue: no run can be started. Existing matches are still returned.
 - `matches`: at most 200, highest `score` first, then newest job; those with `score` `null` last. `null` means the job states fewer than 3 requirements. Visibility is checked on every request: a job the caller can no longer see, a deleted job and a job whose closing day has passed are left out. A job the caller tracks stays in the list, with its `application`.
+- `limitedByExperience` is `true` when the job asks for more years of experience than the preferences state and the score was held down because of it (at most 79 when up to one year short, at most 59 otherwise).
 - `outdated` is `true` when the preferences or the job changed after scoring.
-- `run` is the latest run of the last 24 hours, or `null`. `status` is `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. Poll while it is one of the first two; finished batches appear in `matches` at once. `incomplete` is `true` for a `COMPLETED` run that could not score every job. A run not finished after 10 minutes is reported as ended with `TIMEOUT`.
+- `run` is the latest run of the last 24 hours, or `null`. `status` is `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. Poll while it is one of the first two; finished batches appear in `matches` at once. `incomplete` is `true` for a `COMPLETED` run that could not score every job. A run without progress for 10 minutes is reported as ended with `TIMEOUT`.
 - `error` is `{ "code", "message" }` for a `FAILED` or incomplete run, otherwise `null`. A run that scored nothing is `FAILED`; one that scored some jobs is `COMPLETED` and `incomplete`.
 
 | `error.code` | Meaning |
