@@ -5,11 +5,15 @@ import { deploymentWarnings } from './config/deployment-check.js';
 import { env } from './config/env.js';
 import { Application } from './modules/applications/application.model.js';
 import { ExtractionTask } from './modules/extraction/extraction.model.js';
+import { createExtractionSubscriber, type ExtractionSubscriber } from './modules/extraction/extraction.events.js';
 import { createExtractionProducer, type ExtractionProducer } from './modules/extraction/extraction.queue.js';
+import { createExtractionStreams, type ExtractionStreams } from './modules/extraction/extraction.stream.js';
 import { Job } from './modules/jobs/job.model.js';
 
 let server: Server | undefined;
 let extractionProducer: ExtractionProducer | undefined;
+let extractionSubscriber: ExtractionSubscriber | undefined;
+let extractionStreams: ExtractionStreams | undefined;
 
 async function start(): Promise<void> {
   if (env.NODE_ENV === 'production') {
@@ -26,6 +30,8 @@ async function start(): Promise<void> {
 
   // Without Redis the API still runs; only URL extraction answers 503.
   extractionProducer = env.REDIS_URL ? createExtractionProducer(env.REDIS_URL) : undefined;
+  extractionSubscriber = env.REDIS_URL ? createExtractionSubscriber(env.REDIS_URL) : undefined;
+  extractionStreams = extractionSubscriber && createExtractionStreams({ events: extractionSubscriber });
   if (!extractionProducer) {
     console.warn('REDIS_URL is not set: URL extraction is disabled');
   }
@@ -33,6 +39,7 @@ async function start(): Promise<void> {
   const app = createApp({
     extraction: {
       queue: extractionProducer ?? null,
+      streams: extractionStreams ?? null,
       limits: {
         maxActivePerUser: env.EXTRACTION_MAX_ACTIVE_PER_USER,
         maxTasksPerUserPerDay: env.EXTRACTION_MAX_TASKS_PER_USER_PER_DAY,
@@ -52,6 +59,9 @@ async function shutdown(signal: string): Promise<void> {
   setTimeout(() => process.exit(1), 10_000).unref();
 
   try {
+    // Before closing the server, which waits for open responses to end.
+    extractionStreams?.close();
+    extractionSubscriber?.close();
     if (server) {
       const httpServer = server;
       await new Promise<void>((resolve, reject) => {

@@ -8,10 +8,13 @@ import {
   type ExtractionLimits,
   type ExtractionQueue,
 } from './extraction.service.js';
+import type { ExtractionStreams } from './extraction.stream.js';
 
 export interface ExtractionRouterOptions {
   /** Absent or `null` means no Redis: submitting answers 503. */
   queue?: ExtractionQueue | null;
+  /** Absent or `null` means no Redis: the event stream answers 503 and clients poll. */
+  streams?: ExtractionStreams | null;
   limits?: ExtractionLimits;
   extraRestrictedDomains?: readonly string[];
   /** Tests only: see ExtractionServiceOptions. */
@@ -31,12 +34,13 @@ export function createExtractionRouter(options: ExtractionRouterOptions = {}): R
     staleAfterMs: DEFAULT_STALE_AFTER_MS,
     now: options.now ?? (() => new Date()),
   });
-  const handlers = createExtractionHandlers(service);
+  const handlers = createExtractionHandlers(service, options.streams ?? null);
 
   const router = Router();
   router.use(requireAuth);
   router.post('/', handlers.submit);
   router.get('/:id', handlers.get);
+  router.get('/:id/events', handlers.events);
   router.post('/:id/confirm', handlers.confirm);
   return router;
 }

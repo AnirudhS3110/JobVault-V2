@@ -1,6 +1,8 @@
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../../utils/app-error.js';
+import { EXTRACTION_ERROR_MESSAGES } from './extraction.messages.js';
 import type { ExtractionService } from './extraction.service.js';
+import type { ExtractionStreams } from './extraction.stream.js';
 import {
   confirmExtractionSchema,
   extractionIdParamsSchema,
@@ -15,9 +17,10 @@ function currentUserId(req: Request): string {
   return req.user.id;
 }
 
-export function createExtractionHandlers(service: ExtractionService): {
+export function createExtractionHandlers(service: ExtractionService, streams: ExtractionStreams | null): {
   submit: RequestHandler;
   get: RequestHandler;
+  events: RequestHandler;
   confirm: RequestHandler;
 } {
   return {
@@ -30,6 +33,16 @@ export function createExtractionHandlers(service: ExtractionService): {
       const { id } = extractionIdParamsSchema.parse(req.params);
       const task = await service.getExtraction(currentUserId(req), id);
       res.status(200).json({ success: true, data: { task } });
+    },
+    events: async (req, res) => {
+      const { id } = extractionIdParamsSchema.parse(req.params);
+      const userId = currentUserId(req);
+      // Ownership first, so a refusal is an ordinary JSON answer.
+      await service.getExtraction(userId, id);
+      if (!streams) {
+        throw new AppError(503, 'EXTRACTION_UNAVAILABLE', EXTRACTION_ERROR_MESSAGES.QUEUE_UNAVAILABLE);
+      }
+      streams.open({ userId, taskId: id, read: () => service.getExtraction(userId, id), res });
     },
     confirm: async (req, res) => {
       const { id } = extractionIdParamsSchema.parse(req.params);
