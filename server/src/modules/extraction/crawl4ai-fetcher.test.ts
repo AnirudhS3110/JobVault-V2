@@ -52,7 +52,7 @@ describe('a page the container can read', () => {
     await expect(fetcher.fetch(PAGE, allow)).resolves.toEqual({ html: '<h1>Job</h1>', finalUrl: `${PAGE}?ref=1`, status: 200 });
   });
 
-  it('sends the token, one URL, and no stealth, proxy, cookie or identity options', async () => {
+  it('sends the token, one URL and the tuned crawler settings', async () => {
     const { fetcher, crawls } = rig(() => json({ results: [goodResult] }));
 
     await fetcher.fetch(PAGE, allow);
@@ -63,8 +63,51 @@ describe('a page the container can read', () => {
     expect(JSON.parse(init?.body as string)).toEqual({
       urls: [PAGE],
       browser_config: { headless: true },
-      crawler_config: { cache_mode: 'bypass', page_timeout: 40_000, delay_before_return_html: 2 },
+      crawler_config: {
+        cache_mode: 'bypass',
+        page_timeout: 40_000,
+        delay_before_return_html: 3,
+        remove_consent_popups: true,
+        process_iframes: true,
+        flatten_shadow_dom: true,
+      },
     });
+  });
+
+  it('never sends stealth, identity, retry, proxy, cookie or header options', async () => {
+    const { fetcher, crawls } = rig(() => json({ results: [goodResult] }));
+
+    await fetcher.fetch(PAGE, allow);
+
+    const body: unknown = JSON.parse(crawls()[0]?.[1]?.body as string);
+    const keys: string[] = [];
+    const collect = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach(collect);
+      } else if (value !== null && typeof value === 'object') {
+        for (const [key, nested] of Object.entries(value)) {
+          keys.push(key);
+          collect(nested);
+        }
+      }
+    };
+    collect(body);
+    const forbidden = [
+      'enable_stealth',
+      'user_agent',
+      'user_agent_mode',
+      'magic',
+      'simulate_user',
+      'override_navigator',
+      'max_retries',
+      'proxy',
+      'proxies',
+      'cookies',
+      'headers',
+    ];
+    for (const key of forbidden) {
+      expect(keys, key).not.toContain(key);
+    }
   });
 
   it.each([403, 404, 999])('passes HTTP %i of the page through for the processor to judge', async (status) => {
@@ -72,6 +115,67 @@ describe('a page the container can read', () => {
     const { fetcher } = rig(() => json({ results: [result] }));
 
     await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ status });
+  });
+});
+
+describe('a page that needs a second look', () => {
+  const structural =
+    'Blocked by anti-bot protection: Structural: minimal_text, no_content_elements, script_heavy_shell (15610 bytes)';
+  const structuralAnswer = () => json({ results: [{ ...goodResult, success: false, error_message: structural }] });
+
+  it('asks once more after 8 seconds and reads the page', async () => {
+    let calls = 0;
+    const { fetcher, crawls } = rig(() => {
+      calls += 1;
+      return calls === 1 ? structuralAnswer() : json({ results: [goodResult] });
+    });
+
+    await expect(fetcher.fetch(PAGE, allow)).resolves.toMatchObject({ html: '<h1>Job</h1>' });
+    expect(crawls()).toHaveLength(2);
+    expect(JSON.parse(crawls()[0]?.[1]?.body as string)).toMatchObject({
+      crawler_config: { delay_before_return_html: 3 },
+    });
+    expect(JSON.parse(crawls()[1]?.[1]?.body as string)).toMatchObject({
+      crawler_config: { delay_before_return_html: 8 },
+    });
+  });
+
+  it('fails as ACCESS_RESTRICTED when the second answer is still Structural:', async () => {
+    const { fetcher, crawls } = rig(structuralAnswer);
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('ACCESS_RESTRICTED');
+    expect(crawls()).toHaveLength(2);
+  });
+
+  it('does not ask again after a real refusal', async () => {
+    const { fetcher, crawls } = rig(() =>
+      json({ results: [{ ...goodResult, success: false, error_message: 'Blocked by anti-bot protection: challenge' }] }),
+    );
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('ACCESS_RESTRICTED');
+    expect(crawls()).toHaveLength(1);
+  });
+
+  it('shares one time limit between both looks', async () => {
+    const signals: AbortSignal[] = [];
+    const request: typeof fetch = (url, init) => {
+      if ((url as string).endsWith('/health')) {
+        return Promise.resolve(json({ version: '0.9.6' }));
+      }
+      signals.push(init?.signal as AbortSignal);
+      if (signals.length === 1) {
+        return Promise.resolve(structuralAnswer());
+      }
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    };
+    const { fetcher } = rig(() => json({}), { request, timeoutMs: 30 });
+
+    expect((await failure(fetcher.fetch(PAGE, allow))).code).toBe('PAGE_TIMEOUT');
+    expect(signals).toHaveLength(2);
+    expect(signals[1]).toBe(signals[0]);
+    expect(signals[0]?.aborted).toBe(true);
   });
 });
 
@@ -156,7 +260,7 @@ describe('failures', () => {
   });
 });
 
-it('sends one page at a time, and a failure does not block the next', async () => {
+it('sends one page at a time by default, and a failure does not block the next', async () => {
   let running = 0;
   let most = 0;
   let count = 0;
@@ -174,4 +278,35 @@ it('sends one page at a time, and a failure does not block the next', async () =
 
   expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
   expect(most).toBe(1);
+});
+
+it('runs up to the configured concurrency, the rest waiting in order', async () => {
+  const urlOf = (input: string | URL | Request): string =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const started: string[] = [];
+  let running = 0;
+  let most = 0;
+  const request = vi.fn<typeof fetch>(async (input, init) => {
+    const url = urlOf(input);
+    if (url.endsWith('/health')) {
+      return json({ version: '0.9.6' });
+    }
+    const body = typeof init?.body === 'string' ? init.body : '{}';
+    const target = (JSON.parse(body) as { urls: string[] }).urls[0] ?? '';
+    started.push(target);
+    running += 1;
+    most = Math.max(most, running);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    running -= 1;
+    return json({ results: [{ ...goodResult, redirected_url: target }] });
+  });
+  const { fetcher } = rig(() => json({}), { request, concurrency: 2 });
+  const urls = [1, 2, 3, 4].map((n) => `${PAGE}?n=${n}`);
+
+  const pages = await Promise.all(urls.map((url) => fetcher.fetch(url, allow)));
+
+  expect(pages.map((page) => page.finalUrl)).toEqual(urls);
+  expect(started).toEqual(urls);
+  expect(most).toBe(2);
+  expect(request.mock.calls.filter(([url]) => urlOf(url).endsWith('/health'))).toHaveLength(1);
 });

@@ -3,8 +3,8 @@ import { PageFetchError, type FetchedPage, type PageFetcher } from './extraction
 import { resolvePublicAddresses, UnsafeAddressError, type GuardedDnsDeps } from './guarded-dns.js';
 
 /**
- * The fallback page reader (docs/DECISIONS.md Y): asks a self-hosted Crawl4AI container for the
- * HTML of a page Playwright could not read. It only fetches; parsing and validation are shared.
+ * The first page reader (docs/DECISIONS.md Y): asks a self-hosted Crawl4AI container for the HTML
+ * of a page. It only fetches; parsing and validation are shared.
  *
  * SSRF: the container does its own networking and refuses a proxy set per request, so our guarded
  * proxy cannot sit in front of it. Instead the host is resolved here and every address must be
@@ -22,6 +22,8 @@ export interface Crawl4aiFetcherOptions {
   token: string;
   timeoutMs?: number;
   maxResponseBytes?: number;
+  /** At most this many pages are requested at once; the rest wait in order. */
+  concurrency?: number;
   /** Operator-facing problems with the container itself. Never carries URLs or secrets. */
   onEvent?: (event: Crawl4aiEvent) => void;
   /** Replaced in tests. */
@@ -36,7 +38,11 @@ const MINIMUM_VERSION = [0, 9] as const;
 /** Time left for Crawl4AI to answer after its own page timeout. */
 const ANSWER_MARGIN_MS = 5_000;
 /** Lets script-rendered pages settle before their HTML is read. */
-const SETTLE_SECONDS = 2;
+const SETTLE_SECONDS = 3;
+/** A script-built page may still be empty after the first settle. Asked once more with this delay. */
+const SECOND_LOOK_SETTLE_SECONDS = 8;
+/** Crawl4AI's report for a page that is still an empty script shell, not a bot wall. */
+const STRUCTURAL_MARKER = 'Structural:';
 
 const healthSchema = z.object({ version: z.string() });
 const crawlSchema = z.object({
@@ -93,20 +99,45 @@ function parseJson(text: string): unknown {
   }
 }
 
+type CrawlResult = z.infer<typeof crawlSchema>['results'][number];
+
 export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetcher {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+  const concurrency = Math.max(1, Math.floor(options.concurrency ?? 1));
   const request = options.request ?? fetch;
   const report = options.onEvent ?? (() => undefined);
   let versionChecked = false;
-  let queue: Promise<unknown> = Promise.resolve();
+  let versionCheck: Promise<void> | null = null;
+  let active = 0;
+  const waiting: (() => void)[] = [];
 
-  /** One request at a time, to stay light on the sites and on the container. */
-  function inTurn<T>(work: () => Promise<T>): Promise<T> {
-    const turn = queue.then(work);
-    queue = turn.catch(() => undefined);
-    return turn;
+  /** At most `concurrency` pages at once, to stay light on the sites and on the container. */
+  function acquireSlot(): Promise<void> {
+    if (active < concurrency) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => waiting.push(resolve));
+  }
+
+  function releaseSlot(): void {
+    const next = waiting.shift();
+    if (next) {
+      next();
+    } else {
+      active -= 1;
+    }
+  }
+
+  async function withSlot<T>(work: () => Promise<T>): Promise<T> {
+    await acquireSlot();
+    try {
+      return await work();
+    } finally {
+      releaseSlot();
+    }
   }
 
   async function assertPublicHost(url: string): Promise<void> {
@@ -150,17 +181,33 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
     if (versionChecked) {
       return;
     }
-    const health = healthSchema.safeParse(await call('/health', { method: 'GET' }, signal));
-    if (!health.success || !isSupportedVersion(health.data.version)) {
-      report('unsupported_version');
-      throw new PageFetchError('WORKER_ERROR');
-    }
-    versionChecked = true;
+    versionCheck ??= call('/health', { method: 'GET' }, signal)
+      .then((body) => {
+        const health = healthSchema.safeParse(body);
+        if (!health.success || !isSupportedVersion(health.data.version)) {
+          report('unsupported_version');
+          throw new PageFetchError('WORKER_ERROR');
+        }
+        versionChecked = true;
+      })
+      .finally(() => {
+        versionCheck = null;
+      });
+    await versionCheck;
   }
 
-  async function crawl(url: string): Promise<FetchedPage> {
-    const signal = AbortSignal.timeout(timeoutMs);
-    await assertSupportedVersion(signal);
+  function crawlerConfig(delaySeconds: number) {
+    return {
+      cache_mode: 'bypass',
+      page_timeout: timeoutMs - ANSWER_MARGIN_MS,
+      delay_before_return_html: delaySeconds,
+      remove_consent_popups: true,
+      process_iframes: true,
+      flatten_shadow_dom: true,
+    };
+  }
+
+  async function ask(url: string, delaySeconds: number, signal: AbortSignal): Promise<CrawlResult> {
     const answer = crawlSchema.safeParse(
       await call(
         '/crawl',
@@ -170,11 +217,7 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
           body: JSON.stringify({
             urls: [url],
             browser_config: { headless: true },
-            crawler_config: {
-              cache_mode: 'bypass',
-              page_timeout: timeoutMs - ANSWER_MARGIN_MS,
-              delay_before_return_html: SETTLE_SECONDS,
-            },
+            crawler_config: crawlerConfig(delaySeconds),
           }),
         },
         signal,
@@ -185,7 +228,20 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
       report('bad_response');
       throw new PageFetchError('NAVIGATION_FAILED');
     }
+    return result;
+  }
 
+  function isSuccessfulStatus(result: CrawlResult): boolean {
+    const status = result.redirected_status_code ?? result.status_code ?? null;
+    return status === null || (status >= 200 && status < 300);
+  }
+
+  /** Crawl4AI's empty script shell report, which is worth one more look; not a real refusal. */
+  function isStructural(result: CrawlResult): boolean {
+    return !result.success && isSuccessfulStatus(result) && (result.error_message ?? '').includes(STRUCTURAL_MARKER);
+  }
+
+  function readResult(result: CrawlResult, url: string): FetchedPage {
     const status = result.redirected_status_code ?? result.status_code ?? null;
     const reason = result.error_message ?? '';
     if (!result.success && (status === null || (status >= 200 && status < 300))) {
@@ -201,13 +257,26 @@ export function createCrawl4aiFetcher(options: Crawl4aiFetcherOptions): PageFetc
     return { html: result.html ?? '', finalUrl: result.redirected_url ?? url, status };
   }
 
+  async function crawl(url: string): Promise<FetchedPage> {
+    const signal = AbortSignal.timeout(timeoutMs);
+    await assertSupportedVersion(signal);
+    let result = await ask(url, SETTLE_SECONDS, signal);
+    if (isStructural(result)) {
+      result = await ask(url, SECOND_LOOK_SETTLE_SECONDS, signal);
+      if (isStructural(result)) {
+        throw new PageFetchError('ACCESS_RESTRICTED');
+      }
+    }
+    return readResult(result, url);
+  }
+
   return {
     /**
      * `authorize` runs for the submitted URL only: the container follows redirects itself, so the
      * processor checks the final URL before it uses the page.
      */
     fetch: (url, authorize) =>
-      inTurn(async () => {
+      withSlot(async () => {
         const refusal = await authorize(url);
         if (refusal) {
           throw new PageFetchError(refusal);

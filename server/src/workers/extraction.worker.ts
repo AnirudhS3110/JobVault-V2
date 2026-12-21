@@ -21,6 +21,7 @@ import { redactSecrets } from '../utils/redact.js';
 import { startEmbeddingWorker, type EmbeddingWorkerHandle } from './embedding.runtime.js';
 import { startExtractionWorker } from './extraction.runtime.js';
 import { startMatchingWorker, type MatchingWorkerHandle } from './matching.runtime.js';
+import { describePageReader } from './page-reader.js';
 import { startResumeWorker, type ResumeWorkerHandle } from './resume.runtime.js';
 
 /**
@@ -55,13 +56,6 @@ function createAiFor(ai: AiConfig, log: (message: string) => void): ProcessorDep
   });
 }
 
-function describeFallback(config: WorkerConfig): string {
-  if (!config.crawl4ai) {
-    return 'Crawl4AI fallback: disabled';
-  }
-  return `Crawl4AI fallback: enabled, LinkedIn ${config.crawl4ai.linkedIn ? 'enabled' : 'disabled'}`;
-}
-
 async function main(): Promise<void> {
   const config = loadWorkerConfig(process.env);
   const secrets = [config.ai?.encryptionSecret, config.crawl4ai?.token, config.mongoUri, config.redisUrl];
@@ -78,7 +72,7 @@ async function main(): Promise<void> {
   ]);
   log('Connected to MongoDB');
   log(describeAi(config));
-  log(describeFallback(config));
+  log(describePageReader(config.crawl4ai));
 
   const fetcher = createPlaywrightFetcher({
     navigationTimeoutMs: config.navigationTimeoutMs,
@@ -90,12 +84,13 @@ async function main(): Promise<void> {
     fetcher,
     notify: (taskId) => publisher.publish(taskId),
     resolveShortLink: createShortLinkResolver(),
-    fallback: config.crawl4ai
+    crawl4ai: config.crawl4ai
       ? {
           fetcher: createCrawl4aiFetcher({
             baseUrl: config.crawl4ai.url,
             token: config.crawl4ai.token,
             timeoutMs: config.crawl4ai.timeoutMs,
+            concurrency: config.concurrency,
             onEvent: (event) => log(`crawl4ai: ${event}`),
           }),
           linkedIn: config.crawl4ai.linkedIn,
