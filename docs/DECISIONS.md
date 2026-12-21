@@ -1198,6 +1198,8 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 - **Reason:** keywords are exact for skill names but miss other wordings; embeddings catch those but are vague about exact skills. Fusing both and letting an LLM check only the top is the common design for matching people and jobs.
 - The 20 per run is only the number of jobs Gemini checks in detail, to protect the user's quota (AC8).
 
+- **Corrected on 2026-12-22 by AC14**, after measuring: keywords no longer take part in the order.
+
 ### AC11. No knowledge graph
 - **Source:** Assistant, on the User's question; approved.
 - **Reason:** someone has to build and maintain the links between skills. Published systems do use one next to keywords and embeddings, so it stays an option: add it only if the evaluation shows a gap the other two cannot close.
@@ -1209,3 +1211,9 @@ Requirements: `docs/PRD.md` 4.2. Plan: `docs/MATCHING_PLAN.md`.
 
 ### AC13. Missing experience limits the score
 - **Source:** Assistant, approved by the User. Without it, a job asking for 3 years and seven skills the person has would score 88% for someone with no experience, although the point of the feature is to find jobs likely to answer.
+
+### AC14. Meaning ranks, Gemini picks (corrects AC10)
+- **Source:** Assistant, from measurements on a blind test set; the User asked for the most optimal approach.
+- **Reason:** fusing keywords and meaning found 67% of the best jobs in the first 20, meaning alone 75%, and no model or wording got past 77%; but 99% were among the first 100. A quick read by Gemini chooses the 20 out of those 100.
+- **Cost:** two more, short Gemini requests per run on the user's key (6 instead of 4).
+- The model changed from bge-small to arctic-embed-s: same size and speed, slightly better on the test set, and the files come from its maker.

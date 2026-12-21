@@ -23,7 +23,8 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 2 | Shared Gemini code (`server/src/modules/ai/`), extraction behaviour unchanged | Done |
 | 3 | Resume upload, reading in the worker, review of the draft | Done |
 | 4 | Matching: shortlist, worker queue, scoring | Done |
-| 4b | Ranking every job by meaning and keywords; experience limit | In progress |
+| 4b | Ranking every job by meaning; experience limit; hardening | Done, ranking formula replaced by 4c |
+| 4c | Meaning first, then a quick read by Gemini | In progress |
 | 5 | "For you" page | Done |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
@@ -96,15 +97,15 @@ Stage 4 as first built only considers jobs that share a word with the preference
 
 ```
 every open job the person may see and does not track
-   -> two rankings: keywords (stage 4 points) and meaning (embeddings)
-   -> fused into one order; clearly too senior jobs go to the end
-   -> Gemini checks the best 20 without a current match, five at a time
+   -> ranked by meaning (embeddings); clearly too senior jobs go to the end
+   -> quick read: Gemini skims the first 100 and rates each job from 0 to 3
+   -> Gemini checks the best 20 of those in detail, five at a time
    -> our code computes the %, limited by missing experience
 ```
 
 **Embeddings** (`server/src/modules/embeddings/`)
 
-- A small open model runs inside the worker process: `Xenova/bge-small-en-v1.5`, 8-bit, 384 numbers per text, through `@huggingface/transformers`. No key, no cost per use, and no text leaves the server. Measured on the development laptop: about 1 s to load, 0.2 to 0.8 s per job, about 140 MB of memory, 34 MB on disk; comparing one person with 20,000 jobs takes about 20 ms.
+- A small open model runs inside the worker process: `Snowflake/snowflake-arctic-embed-s` (Apache 2.0, the maker's own ONNX files), 8-bit, 384 numbers per text, through `@huggingface/transformers`. No key, no cost per use, and no text leaves the server. Measured on the development laptop: about 1 s to load, about 0.1 s per job, about 140 MB of memory, 34 MB on disk; comparing one person with 20,000 jobs takes about 20 ms.
 - Model files are read from `EMBEDDING_MODEL_DIR` (default `./.models`, ignored by git), at a pinned revision. `npm run model:download` fetches them; a production image runs it at build time. The worker downloads them itself only outside production.
 - Each job is embedded once, when it is created or its text changes, and each set of preferences when saved. The API stores the text to embed in a `SearchVector` and queues its id; the worker embeds it, stores the vector and removes the text. So the worker still never reads Jobs (J3).
 - A missing vector repairs itself: the API queues the ones that are missing when it starts and when a run starts. A job without a vector is ranked by keywords alone meanwhile. If the model cannot be loaded, the worker's other work goes on.
@@ -113,12 +114,32 @@ every open job the person may see and does not track
 **Ranking** (`matching.ranking.ts`, a pure function)
 
 - Candidates are read with a cursor, one at a time, without a limit on their number.
-- Reciprocal rank fusion: `1 / (60 + keyword rank) + 1 / (60 + meaning rank)`. A job without a role or skill point has no keyword rank.
-- A job is considered at all if it has a role or skill point, or its similarity reaches a floor. The floor is one constant per model, set from the evaluation below.
+- The order is by similarity alone. Keyword points (stage 4) are used only for jobs that have no vector yet, and for all jobs when the preferences have none: those are ordered by their points, and a job without a vector is placed among the others at the position its points give it in the keyword order. Mixing keywords into the order of the others was measured and made it worse (see "What was measured").
+- A job whose similarity is below a floor (0.65) is left out. The floor only removes the clearly unrelated; the quick read decides the rest.
 - Experience: when the job's experience text clearly states a minimum more than 2 years above the person's years, the job goes behind all others. It is not dropped, because such text is easy to misread.
 - When the preferences have no vector yet, the start of a run waits up to 5 seconds for it, then ranks by keywords alone.
 - Only PUBLIC and COMMUNITY jobs have a vector; it is removed when a job becomes PRIVATE or is deleted.
 - Ranking uses the server's own processor, so starting a run has its own limit of 20 requests in 15 minutes per user, on top of the 5 runs in 24 hours.
+
+**Quick read** (worker, `matching.quick-read.ts`)
+
+- The API copies the first 100 jobs without a current match into the run. The worker asks Gemini about them in two requests of 50, before the detailed check, with the same limits per request as a batch. Each job is shown as a short card: label, title, company, location, job type, experience, at most 15 skills and the first 600 characters of the description.
+- Gemini gives each job one number: 3 the person should clearly apply, 2 a reasonable application, 1 related but a poor fit (wrong level or a neighbouring field), 0 not for them. The prompt says to judge by meaning and not by shared words, that a job about teaching, selling, documenting or recruiting for a skill is not a job using it, and that more than 2 years short of the required experience is at most 1.
+- The best 20 with at least 1 go on to the detailed check, higher rating first, then in the order of the ranking. The run then keeps only their text.
+- A job rated 0 is remembered as not suitable for these preferences and this job text, so the next run goes on to other jobs. It is never shown. A job rated 1 or more that was not among the 20 is considered again next time.
+- A job missing from the answer counts as unrated and comes after the rated ones, in the order of the ranking. When a request fails for another reason than a refused key or a used-up limit, its 50 jobs count as unrated, so a run never fails because of the quick read alone.
+- When no job is rated 1 or more, the run is complete with nothing to score.
+
+**What was measured** (made-up set, 310 jobs, 10 profiles, 121 best jobs; share of the best jobs among the first 20 / 50 / 100)
+
+| Order | 20 | 50 | 100 |
+|---|---|---|---|
+| Keywords alone | 58% | | |
+| Keywords and meaning fused equally | 67% | 84% | 98% |
+| Meaning alone | 75% | 97% | 99% |
+| Meaning, too senior jobs last | 77% | 97% | 99% |
+
+Five small models and other ways of writing the texts gave at most the same. So ranking by meaning loses almost nothing among the first 100 but cannot pick the best 20 itself; that needs reading, which is what the quick read is for.
 
 **Experience limit** (in `matching.score.ts`)
 
@@ -128,7 +149,7 @@ every open job the person may see and does not track
 
 **Hardening of stage 4** (found in review)
 
-- **Many users at once.** Runs mostly wait for Gemini, each on its own key, so the worker handles 5 runs and 3 resumes at the same time instead of 1. A run times out after 10 minutes *without progress*, not 10 minutes after it was created, so waiting behind others does not fail it.
+- **Many users at once.** Runs mostly wait for Gemini, each on its own key, so the worker handles 5 runs and 3 resumes at the same time instead of 1. A run being processed times out after 10 minutes *without progress*, not 10 minutes after it was created, so waiting behind others does not fail it. A run that is still waiting after 30 minutes times out too, because then no worker is running.
 - **Deleted preferences.** After creating a run the API checks once more that the preferences still exist, and cancels the run if not. Otherwise a deletion at the same moment could leave a run, and later matches, behind.
 - **Cheap polling.** `GET /api/matches` loads job descriptions only for jobs changed since shortly before they were scored; the rest cannot be out of date.
 - **Clean-up.** A match is removed 90 days after it was scored.
@@ -137,7 +158,8 @@ every open job the person may see and does not track
 **Evaluation** (`server/evaluation/matching/`)
 
 - A made-up set of job postings and profiles with a relevance grade for every pair, written without looking at the ranking code. It contains synonyms, skills named only in the description, look-alikes that do not fit, and too senior jobs.
-- `npm run evaluate:matching` reports, for keywords alone, meaning alone and both together, how many of the best jobs are in the first 20. **Target: at least 95% for both together.** It also compares models.
+- `npm run evaluate:matching` reports how many of the best jobs are among the first 20, 50 and 100 of the ranking, and, when `GEMINI_API_KEY` is set, among the 20 chosen by the quick read. **Target: at least 95% of the best jobs among the 20 chosen.**
+- `holdout/` is a second set by another author. It is never used to adjust anything, only to measure once at the end.
 - Stage 6 repeats this with real jobs and profiles.
 
 **Growth.** Vectors are compared in the API's memory. That is exact and fast to some tens of thousands of jobs. Beyond that, the vector lookup moves to MongoDB Atlas Vector Search behind the same function.

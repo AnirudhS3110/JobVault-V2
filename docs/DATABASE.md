@@ -179,7 +179,8 @@ Fields:
 - preferencesHash: string
 - preferences: object | null (a copy; removed when the run ends)
 - jobs: { jobId, contentHash, and the job's text }[] (a copy; emptied when the run ends)
-- totalJobs: number
+- consideredJobs: number
+- totalJobs: number (0 until the quick read has chosen the jobs)
 - scoredJobs: number
 - errorCode: string | null
 - createdAt (TTL: 24 hours)
@@ -187,7 +188,7 @@ Fields:
 
 Indexes: unique `(userId)` where `active` is true, so a user has at most one unfinished run; `(userId, createdAt)`.
 
-The API creates the run and may end it (queue failure, timeout, deleted preferences). The worker reads it and writes only `status`, `active`, `scoredJobs`, `errorCode` and the removal of the copies.
+The API creates the run and may end it (queue failure, timeout, deleted preferences). The worker reads it and writes only `status`, `active`, `totalJobs`, `scoredJobs`, `errorCode`, the reduction of `jobs` to the chosen ones and the removal of the copies.
 
 ### JobMatch
 
@@ -202,6 +203,7 @@ Fields:
 - score: number | null (0 to 100)
 - requirements: { text, importance: MUST | NICE, result: MET | PARTLY | MISSING }[]
 - limitedByExperience: boolean
+- notSuitable: boolean (the quick read rated the job 0: no score, never returned by the API, only remembered so that it is not read again)
 - scoredAt: Date
 - createdAt
 - updatedAt

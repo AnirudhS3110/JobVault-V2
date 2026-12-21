@@ -612,6 +612,7 @@ Jobs ranked by how well the caller's job preferences meet each job's stated requ
   "run": {
     "id": "...",
     "status": "COMPLETED",
+    "consideredJobs": 100,
     "totalJobs": 20,
     "scoredJobs": 20,
     "incomplete": false,
@@ -625,8 +626,8 @@ Jobs ranked by how well the caller's job preferences meet each job's stated requ
 - `matches`: at most 200, highest `score` first, then newest job; those with `score` `null` last. `null` means the job states fewer than 3 requirements. Visibility is checked on every request: a job the caller can no longer see, a deleted job and a job whose closing day has passed are left out. A job the caller tracks stays in the list, with its `application`.
 - `limitedByExperience` is `true` when the job asks for more years of experience than the preferences state and the score was held down because of it (at most 79 when up to one year short, at most 59 otherwise).
 - `outdated` is `true` when the preferences or the job changed after scoring.
-- `run` is the latest run of the last 24 hours, or `null`. `status` is `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. Poll while it is one of the first two; finished batches appear in `matches` at once. `incomplete` is `true` for a `COMPLETED` run that could not score every job. A run without progress for 10 minutes is reported as ended with `TIMEOUT`.
-- `error` is `{ "code", "message" }` for a `FAILED` or incomplete run, otherwise `null`. A run that scored nothing is `FAILED`; one that scored some jobs is `COMPLETED` and `incomplete`.
+- `run` is the latest run of the last 24 hours, or `null`. `status` is `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. Poll while it is one of the first two; finished batches appear in `matches` at once. `consideredJobs` is how many jobs the quick read looks at. `totalJobs` is how many of them are checked in detail; it is `0` until they are chosen, and stays `0` in a `COMPLETED` run that found no suitable job. `incomplete` is `true` for a `COMPLETED` run that could not score every chosen job. A run without progress for 10 minutes, or still waiting after 30, is reported as ended with `TIMEOUT`.
+- `error` is `{ "code", "message" }` for a `FAILED` or incomplete run, otherwise `null`. A run that chose jobs but scored none is `FAILED`; one that scored some is `COMPLETED` and `incomplete`.
 
 | `error.code` | Meaning |
 |---|---|
@@ -640,7 +641,7 @@ Jobs ranked by how well the caller's job preferences meet each job's stated requ
 
 #### `POST /api/matches/runs`
 
-No body. Chooses up to 20 jobs that have no current match and queues them for scoring.
+No body. Ranks the jobs the caller can see, takes up to 100 that have no current match, and queues them; the worker picks the best 20 and scores them.
 
 - `202`: a run was started.
 - `200` with the run that is already active, when there is one.
