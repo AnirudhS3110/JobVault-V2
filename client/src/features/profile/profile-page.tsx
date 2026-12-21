@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import { PageHeader } from '@/components/shared/page-header'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { AiKeySection } from '@/features/ai-key/ai-key-section'
@@ -7,6 +9,48 @@ import { MEMBER_SINCE, PROFILE_DESCRIPTION, PROFILE_TITLE, SOURCE_NOTE } from '@
 import { formatDate } from '@/lib/format-date'
 
 /**
+ * Links such as `/profile#ai-key-title` bring the person to a section. Ordinary navigation still focuses the page
+ * heading (use-focus-on-navigation); once that effect has run, focus moves to the section heading, waiting for it
+ * when the section loads a little later.
+ */
+function useFocusOnHashHeading(): void {
+  const { hash, pathname } = useLocation()
+  useEffect(() => {
+    if (pathname !== '/profile') return
+    const id = hash.startsWith('#') ? hash.slice(1) : hash
+    if (!id) return
+    let cancelled = false
+    let timer: number | undefined
+    const tryFocus = (): boolean => {
+      const target = document.getElementById(id)
+      if (!target) return false
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+      target.focus()
+      return true
+    }
+    const scheduleFocus = () => {
+      if (cancelled) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (cancelled) return
+        if (tryFocus()) observer.disconnect()
+      }, 0)
+    }
+    const observer = new MutationObserver(scheduleFocus)
+    if (tryFocus()) {
+      scheduleFocus()
+    } else {
+      observer.observe(document.body, { childList: true, subtree: true })
+    }
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [hash, pathname])
+}
+
+/**
  * The signed-in person's account, read-only (the API has nothing to edit), their job preferences and their own Gemini
  * key. The account is the session query that the whole app already holds, so there is no second request and no
  * loading state of its own: the route guard shows the session splash or error screen before this page mounts. Every
@@ -14,6 +58,7 @@ import { formatDate } from '@/lib/format-date'
  */
 export function ProfilePage() {
   const user = useAuthenticatedUser()
+  useFocusOnHashHeading()
   const memberSince = formatDate(user.createdAt)
 
   return (

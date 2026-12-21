@@ -4,7 +4,8 @@ import { JOB_PREFERENCES_LIMITS } from '@/features/job-preferences/job-preferenc
 // The words of the "job preferences" feature, in one place.
 
 export const SECTION_TITLE = 'Job preferences'
-export const INTRO = 'Say what kind of work you want. Only you can see these preferences.'
+export const INTRO =
+  'Say what kind of work you want. Only you can see these preferences. They are used on For you to find and rank jobs by how well they meet what each posting asks for.'
 export const LOADING = 'Loading your job preferences'
 export const LOAD_FAILED = "Couldn't load your job preferences"
 export const TRY_AGAIN = 'Try again'
@@ -43,7 +44,7 @@ export const CANCEL = 'Cancel'
 export const EDIT = 'Edit preferences'
 export const REMOVE = 'Remove preferences'
 export const REMOVE_TITLE = 'Remove your job preferences?'
-export const REMOVE_BODY = 'Your roles, skills, experience, locations and job types will be deleted. You can add them again at any time.'
+export const REMOVE_BODY = 'Your roles, skills, experience, locations, job types and your matches will be deleted. You can add them again at any time.'
 export const SAVED = 'Job preferences saved'
 export const REMOVED = 'Job preferences removed'
 export const REMOVE_FAILED = "Couldn't remove your job preferences"

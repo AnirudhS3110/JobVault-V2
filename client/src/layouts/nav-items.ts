@@ -1,4 +1,4 @@
-import { Compass, FolderOpen, LayoutDashboard, Plus, SquareKanban, Users, type LucideIcon } from 'lucide-react'
+import { Compass, FolderOpen, LayoutDashboard, Plus, Sparkles, SquareKanban, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -15,6 +15,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true },
   { label: 'Explore', to: '/explore', icon: Compass },
+  { label: 'For you', to: '/for-you', icon: Sparkles },
   { label: 'Communities', to: '/communities', icon: Users },
   { label: 'Tracker', to: '/tracker', icon: SquareKanban },
   { label: 'My contributions', to: '/contributions', icon: FolderOpen },

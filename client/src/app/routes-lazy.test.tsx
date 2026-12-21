@@ -34,6 +34,7 @@ describe('the route table', () => {
       'login',
       'index',
       'explore',
+      'for-you',
       'jobs/new',
       'jobs/:id',
       'tracker',

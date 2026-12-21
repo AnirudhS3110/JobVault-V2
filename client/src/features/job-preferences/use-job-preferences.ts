@@ -9,6 +9,7 @@ import {
   type JobPreferencesState,
 } from '@/features/job-preferences/job-preferences-api'
 import { REMOVED, REMOVE_FAILED, SAVED } from '@/features/job-preferences/job-preferences-copy'
+import { matchesKeys, type MatchesState } from '@/features/matches/matches-api'
 import { describeError } from '@/lib/describe-error'
 
 /** The signed-in person's job preferences. */
@@ -23,8 +24,12 @@ export function useSaveJobPreferences() {
     mutationFn: (preferences: JobPreferencesInput) => saveJobPreferences(preferences),
     onSuccess: async (state) => {
       // An answer to an earlier question must not overwrite the new state.
-      await queryClient.cancelQueries({ queryKey: jobPreferencesKeys.all })
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: jobPreferencesKeys.all }),
+        queryClient.cancelQueries({ queryKey: matchesKeys.all }),
+      ])
       queryClient.setQueryData<JobPreferencesState>(jobPreferencesKeys.all, state)
+      void queryClient.invalidateQueries({ queryKey: matchesKeys.all })
       toast.success(SAVED)
     },
   })
@@ -35,10 +40,17 @@ export function useDeleteJobPreferences() {
   return useMutation({
     mutationFn: deleteJobPreferences,
     onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: jobPreferencesKeys.all })
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: jobPreferencesKeys.all }),
+        queryClient.cancelQueries({ queryKey: matchesKeys.all }),
+      ])
       queryClient.setQueryData<JobPreferencesState>(jobPreferencesKeys.all, (state) =>
         state ? { ...state, preferences: null } : { preferences: null },
       )
+      queryClient.setQueryData<MatchesState>(matchesKeys.all, (state) =>
+        state ? { ...state, matches: [], run: null } : state,
+      )
+      void queryClient.invalidateQueries({ queryKey: matchesKeys.all })
       toast.success(REMOVED)
     },
     onError: (error) => {

@@ -16,16 +16,19 @@ function focusPage(): void {
 
 /**
  * Moves focus to the new page when the path changes (docs/DECISIONS.md O14). Not on first load, where the browser
- * starts at the top and the skip link is the first stop, and not when only the query string or hash changes:
- * searching, paging and opening the tracker sheet stay on the same page.
+ * starts at the top and the skip link is the first stop, not when only the query string or hash changes:
+ * searching, paging and opening the tracker sheet stay on the same page, and not for a link to a section hash,
+ * whose page moves focus to that section.
  */
 export function useFocusOnNavigation(): void {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const previous = useRef(pathname)
 
   useEffect(() => {
     if (previous.current === pathname) return
     previous.current = pathname
+    // A link with a section hash (for example /profile#ai-key-title) leaves focus to that page's section.
+    if (hash) return
     focusPage()
-  }, [pathname])
+  }, [pathname, hash])
 }

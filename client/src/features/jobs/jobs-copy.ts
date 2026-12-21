@@ -34,6 +34,7 @@ export const unsaveConfirmDescription = (statusLabel: string) =>
 export const UNSAVE_CONFIRM_ACTION = 'Remove from tracker'
 
 export const BACK_TO_EXPLORE = 'Back to Explore'
+export const BACK_TO_FOR_YOU = 'Back to For you'
 export const BACK_TO_TRACKER = 'Back to Tracker'
 export const BACK_TO_CONTRIBUTIONS = 'Back to My contributions'
 export const BACK_TO_COMMUNITY = 'Back to the community'

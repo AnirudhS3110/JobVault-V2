@@ -24,7 +24,7 @@ A person says what work they want, by form or resume, and sees the jobs they can
 | 3 | Resume upload, reading in the worker, review of the draft | Done |
 | 4 | Matching: shortlist, worker queue, scoring | In progress |
 | 4b | Ranking every job by meaning and keywords; experience limit | In progress |
-| 5 | "For you" page | In progress |
+| 5 | "For you" page | Done |
 | 6 | Tune the bands on real resumes and jobs; full checks | Not started |
 
 Stage 6 starts only with the user's approval.

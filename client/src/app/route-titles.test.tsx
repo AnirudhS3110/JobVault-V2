@@ -22,6 +22,7 @@ describe('the title of every route', () => {
   it.each([
     ['/', 'Dashboard – JobVault'],
     ['/explore', 'Explore jobs – JobVault'],
+    ['/for-you', 'For you – JobVault'],
     ['/jobs/new', 'Add job – JobVault'],
     ['/jobs/665f1c2e9b1e8a0012345678', 'Job – JobVault'],
     ['/tracker', 'Tracker – JobVault'],

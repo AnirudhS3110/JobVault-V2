@@ -2,11 +2,14 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, it } from 'vitest'
 import { openAddJob } from '@/test/add-job-helpers'
+import { fakeAiKeyServer, makeAiKey } from '@/test/ai-key-handlers'
 import { meSignedIn } from '@/test/auth-handlers'
 import { fakeContributionsServer, makeOwnedJobs } from '@/test/contributions-handlers'
 import { expectNoAxeViolations } from '@/test/axe'
 import { failureMessages, makeDraft, makeTask, TASK_ID } from '@/test/extraction-handlers'
+import { fakeJobPreferencesServer, makeJobPreferences } from '@/test/job-preferences-handlers'
 import { exploreFails, fakeJobsServer, jobDetailNotFound, makeJob, makeJobs } from '@/test/jobs-handlers'
+import { fakeMatchesServer, makeMatch, makeMatchRun, makeRequirement } from '@/test/matches-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 import { appId, track } from '@/test/tracker-fixtures'
@@ -252,6 +255,87 @@ describe('Add job', () => {
   it('finds nothing in the manual form opened because a site is restricted', async () => {
     openAddJob('/jobs/new?mode=manual&url=https%3A%2F%2Frestricted.example%2Fjobs%2Fview%2F1')
     await screen.findByRole('heading', { name: 'Enter a job by hand' }, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+})
+
+describe('For you', () => {
+  function useForYou({
+    preferences = makeJobPreferences(),
+    available = true,
+    matches = [makeMatch({ score: 90 })],
+    run = null,
+  }: {
+    preferences?: ReturnType<typeof makeJobPreferences> | null
+    available?: boolean
+    matches?: ReturnType<typeof makeMatch>[]
+    run?: ReturnType<typeof makeMatchRun> | null
+  } = {}) {
+    const prefs = fakeJobPreferencesServer(preferences)
+    const keys = fakeAiKeyServer(makeAiKey())
+    const matchesServer = fakeMatchesServer({ available, matches, run })
+    server.use(...prefs.handlers, ...keys.handlers, ...matchesServer.handlers)
+  }
+
+  it('finds nothing in the list, with requirements and an open weaker group', async () => {
+    useForYou({
+      matches: [
+        makeMatch({
+          score: 92,
+          requirements: [
+            makeRequirement({ text: 'Node.js', importance: 'MUST', result: 'MET' }),
+            makeRequirement({ text: 'Docker', importance: 'NICE', result: 'PARTLY' }),
+            makeRequirement({ text: 'AWS', importance: 'MUST', result: 'MISSING' }),
+          ],
+        }),
+        makeMatch({ score: 74, job: { title: 'Good role' } }),
+        makeMatch({ score: 40, job: { title: 'Weaker role' } }),
+        makeMatch({ score: null, job: { title: 'Unscored role' }, requirements: [] }),
+      ],
+    })
+    renderApp('/for-you')
+    await screen.findByRole('heading', { level: 1, name: 'For you' }, LOAD_WAIT)
+    const showWeaker = await screen.findByRole('button', { name: 'Show weaker matches' }, LOAD_WAIT)
+    await userEvent.click(showWeaker)
+    await screen.findByRole('link', { name: 'Weaker role' }, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing with no preferences', async () => {
+    useForYou({ preferences: null, matches: [] })
+    renderApp('/for-you')
+    await screen.findByRole('heading', { name: 'Save your job preferences first' }, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing while a run is going', async () => {
+    useForYou({ run: makeMatchRun({ status: 'PROCESSING', totalJobs: 4, scoredJobs: 2 }) })
+    renderApp('/for-you')
+    await screen.findByText('Scored 2 of 4 jobs', {}, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing when matching is unavailable but matches exist', async () => {
+    useForYou({ available: false })
+    renderApp('/for-you')
+    await screen.findByText('Matching is not available right now', {}, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
+  it('finds nothing when a run failed', async () => {
+    useForYou({
+      run: makeMatchRun({
+        status: 'FAILED',
+        error: { code: 'TIMEOUT', message: 'Scoring did not finish in time.' },
+      }),
+    })
+    renderApp('/for-you')
+    await screen.findByText('Scoring did not finish in time.', {}, LOAD_WAIT)
 
     await expectNoAxeViolations()
   }, SLOW)

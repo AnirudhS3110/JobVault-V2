@@ -4,24 +4,35 @@ import { applicationKeys, createApplication, deleteApplication } from '@/feature
 import { PENDING_APPLICATION_ID, withApplication } from '@/features/jobs/job-cache'
 import type { JobApplication } from '@/features/jobs/job-schemas'
 import { jobKeys } from '@/features/jobs/jobs-api'
+import { matchesKeys } from '@/features/matches/matches-api'
 import { dashboardKeys } from '@/features/dashboard/dashboard-api'
 import { describeError } from '@/lib/describe-error'
 import { isApiError } from '@/services/api-error'
 
 function setApplication(queryClient: QueryClient, jobId: string, application: JobApplication | null) {
   queryClient.setQueriesData({ queryKey: jobKeys.all }, (data: unknown) => withApplication(data, jobId, application))
+  queryClient.setQueriesData({ queryKey: matchesKeys.all }, (data: unknown) =>
+    withApplication(data, jobId, application),
+  )
 }
 
-/** A save or un-save changes the job's badge, the tracker and the dashboard counts (docs/FRONTEND_ROADMAP.md section 3). */
+/**
+ * A save or un-save changes the job's badge, the matches list, the tracker and the dashboard counts
+ * (docs/FRONTEND_ROADMAP.md section 3).
+ */
 function invalidateAfterChange(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: jobKeys.all })
+  void queryClient.invalidateQueries({ queryKey: matchesKeys.all })
   void queryClient.invalidateQueries({ queryKey: applicationKeys.all })
   void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
 }
 
 async function showOptimistically(queryClient: QueryClient, jobId: string, application: JobApplication | null) {
   // A refetch that finishes after the change would put the old state back.
-  await queryClient.cancelQueries({ queryKey: jobKeys.all })
+  await Promise.all([
+    queryClient.cancelQueries({ queryKey: jobKeys.all }),
+    queryClient.cancelQueries({ queryKey: matchesKeys.all }),
+  ])
   setApplication(queryClient, jobId, application)
 }
 
