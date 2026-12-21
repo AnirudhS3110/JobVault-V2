@@ -48,17 +48,12 @@ export interface PageFetcher {
   fetch(url: string, authorize: (url: string) => Promise<ExtractionErrorCode | null>): Promise<FetchedPage>;
 }
 
-export type FetcherName = 'chrome' | 'polite' | 'crawl4ai';
+export type FetcherName = 'chrome' | 'polite';
 
 export interface ProcessorDeps {
   robots: { check(url: string): Promise<RobotsDecision> };
-  /** Opens the page. */
+  /** Opens the page. There is one reader; a page that refuses is not opened with another one. */
   reader: { fetcher: PageFetcher; obeysRobots: boolean; linkedIn: boolean };
-  /**
-   * Crawl4AI, tried once when the chrome reader could not read the page (docs/DECISIONS.md Y10).
-   * Null or absent: there is no second try. Never set together with the polite reader.
-   */
-  backup?: PageFetcher | null;
   /** Finds where a lnkd.in link leads. Absent: those links stay restricted. */
   resolveShortLink?: ShortLinkResolver;
   /**
@@ -96,11 +91,7 @@ type TaskUpdate = Partial<
 >;
 
 class TaskFailure extends Error {
-  constructor(
-    public readonly code: ExtractionErrorCode,
-    /** The site itself said so: another reader would get the same answer. */
-    public readonly isFinal = false,
-  ) {
+  constructor(public readonly code: ExtractionErrorCode) {
     super(code);
   }
 }
@@ -109,34 +100,9 @@ const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
 /** The site says that there is no such page, for example because the job was taken down. */
 const GONE_STATUSES = new Set([404, 410]);
 
-/** Failures of the page itself. Anything else, such as a list of jobs or a Gemini problem, says more. */
-const PAGE_UNREADABLE_CODES: ReadonlySet<ExtractionErrorCode> = new Set([
-  'ACCESS_RESTRICTED',
-  'NAVIGATION_FAILED',
-  'PAGE_TIMEOUT',
-  'UNSUPPORTED_CONTENT',
-  'WORKER_ERROR',
-]);
-
-/**
- * Whether another reader may do better: the page refused, did not open, was empty, or the browser
- * itself failed. Not for a refused address, an error answer such as 404, a list of jobs, or a
- * problem with Gemini or the key: those would be the same again.
- */
-function isWorthBackup(error: unknown): boolean {
-  if (error instanceof PageFetchError) {
-    return error.code !== 'UNSUPPORTED_CONTENT' && PAGE_UNREADABLE_CODES.has(error.code);
-  }
-  if (error instanceof TaskFailure) {
-    return !error.isFinal && (error.code === 'ACCESS_RESTRICTED' || error.code === 'NOTHING_EXTRACTED');
-  }
-  return true;
-}
-
 type Authorize = (url: string) => Promise<ExtractionErrorCode | null>;
 
 interface Draft {
-  fetcher: FetcherName;
   data: ExtractedJobData;
   dropped: readonly string[];
   finalUrl: string;
@@ -293,7 +259,7 @@ export async function processExtractionTask(
       log({ taskId, stage: 'PAGE_REFUSED', outcome: `HTTP ${page.status}`, fetcher: name });
     }
     if (GONE_STATUSES.has(page.status)) {
-      throw new TaskFailure('NOTHING_EXTRACTED', true);
+      throw new TaskFailure('NOTHING_EXTRACTED');
     }
     if (ACCESS_DENIED_STATUSES.has(page.status)) {
       throw new TaskFailure('ACCESS_RESTRICTED');
@@ -309,22 +275,7 @@ export async function processExtractionTask(
     }
 
     await stage('NORMALIZING');
-    return {
-      fetcher: name,
-      data: extractedJobDataSchema.parse(outcome.data),
-      dropped: outcome.dropped,
-      finalUrl: page.finalUrl,
-    };
-  }
-
-  /** The backup's draft. When it cannot open the page either, the first failure is the one that counts. */
-  async function readWithBackup(backup: PageFetcher, firstFailure: unknown, ai: GeminiExtractor): Promise<Draft> {
-    try {
-      return await readPage('crawl4ai', backup, authorize, ai);
-    } catch (error) {
-      const saysMore = error instanceof TaskFailure && !PAGE_UNREADABLE_CODES.has(error.code);
-      throw saysMore ? error : firstFailure;
-    }
+    return { data: extractedJobDataSchema.parse(outcome.data), dropped: outcome.dropped, finalUrl: page.finalUrl };
   }
 
   try {
@@ -342,23 +293,9 @@ export async function processExtractionTask(
       }
     }
     await stage('URL_VALIDATED', new URL(pageUrl).hostname);
-    let draft: Draft;
-    try {
-      draft = await readPage(readerName, reader.fetcher, authorize, ai);
-    } catch (error) {
-      if (!deps.backup || !isWorthBackup(error)) {
-        throw error;
-      }
-      draft = await readWithBackup(deps.backup, error, ai);
-    }
+    const draft = await readPage(readerName, reader.fetcher, authorize, ai);
 
-    log({
-      taskId,
-      stage: 'COMPLETED',
-      outcome: draft.data.usedAi ? 'ai' : 'page',
-      fetcher: draft.fetcher,
-      dropped: draft.dropped,
-    });
+    log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page', dropped: draft.dropped });
     await update({
       status: 'COMPLETED',
       stage: 'COMPLETED',

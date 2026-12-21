@@ -133,7 +133,7 @@ Manual job creation (`POST /api/jobs`) does not go through any of this, so it ke
 
 ### Page readers
 
-The worker opens a page with one of two readers, chosen by `CHROME_READER_ENABLED`. Both use one shared Chromium inside the worker. There is no second try with the other one, but Crawl4AI can be kept as a backup (see below). Decided by the user on 2026-12-18 and 2026-12-22 (`docs/DECISIONS.md` section Y, mainly Y9, for the reasons and the accepted risks).
+The worker opens a page with one of two readers, chosen by `CHROME_READER_ENABLED`. Both use one shared Chromium inside the worker. There is no second try with the other one. Decided by the user on 2026-12-18 and 2026-12-22 (`docs/DECISIONS.md` section Y, mainly Y9, for the reasons and the accepted risks).
 
 ```
                        ExtractionTask (URL)
@@ -157,7 +157,6 @@ The worker opens a page with one of two readers, chosen by `CHROME_READER_ENABLE
 - **The browser.** `browser-host.ts`: full Chromium, started with the first page, shared, closed after 5 minutes without work. Every page gets a fresh context and its own guarded proxy. Images are off. Install it with `npx playwright install --no-shell chromium`.
 - **Chrome reader.** `chrome-reader.ts`: the browser requests the page and follows redirects itself. It waits until the page shows at least 500 characters that have not changed for a second, at the latest 11 seconds after loading. When the page itself shows less, the text of its frames is added. HTTP 429 gets one more try, after `Retry-After` up to 10 seconds, otherwise after 6; no other refusal is asked twice.
 - **Polite reader.** `page-fetcher.ts`: robots.txt, the honest name, and every redirect followed and checked by our code.
-- **Crawl4AI as backup** (`CRAWL4AI_ENABLED`, off by default, for testing; `docs/DECISIONS.md` Y10). `crawl4ai-fetcher.ts` asks a self-hosted container once when the Chrome reader could not read the page. It does its own networking, so our proxy does not see that traffic.
 - **When neither is used.** For a refused URL (`URL_BLOCKED`: private address, bad scheme or port) or a domain in `EXTRACTION_BLOCKED_DOMAINS`, including after a redirect.
 - **LinkedIn.** Only job pages (`/jobs/view/...`, or a job list with `?currentJobId=`), `/posts/...` and `/feed/update/urn:li:activity:<digits>`, over https on `linkedin.com`, `www` or a two-letter country host, reduced to one canonical URL. `lnkd.in` short links are looked up by the worker (`linkedin-short-link.ts`: one request, not followed) and the place they lead to is then checked and read like a submitted URL. Every other LinkedIn page stays restricted. These pages have their own small reader (`linkedin-extractor.ts`) instead of the general parser, because they always embed a sign-in form and comments; a page showing neither a job nor a post is `ACCESS_RESTRICTED`.
 - **SSRF.** Every connection of both readers goes through the guarded proxy: public addresses only, checked at the moment of connecting, the denylist, ports 80 and 443, 15 MB for one task. WebRTC may not go around it. For a LinkedIn task of the Chrome reader the proxy admits `linkedin.com`, and for no other task.

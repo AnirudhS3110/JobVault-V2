@@ -375,7 +375,6 @@ Added by the extraction milestone (all in `server/.env.example` with placeholder
 | `EXTRACTION_JOBS_PER_MINUTE` | worker | no | 10 (1-600) |
 | `EXTRACTION_NAV_TIMEOUT_MS` / `EXTRACTION_TASK_TIMEOUT_MS` | worker | no | 20000 / 60000 |
 | `CHROME_READER_ENABLED` | worker | no | `false`; open pages as ordinary Chrome instead of as `JobVaultBot/1.0` |
-| `CRAWL4AI_ENABLED`, `CRAWL4AI_URL`, `CRAWL4AI_API_TOKEN`, `CRAWL4AI_TIMEOUT_MS` | worker (token: container too) | no | `false`; the optional backup of the Chrome reader |
 | `LINKEDIN_EXTRACTION_ENABLED` | API, worker | no | `false`; the worker also needs `CHROME_READER_ENABLED=true` |
 
 `npm run dev` and `npm run dev:worker` do not watch `.env`: restart both after changing it.

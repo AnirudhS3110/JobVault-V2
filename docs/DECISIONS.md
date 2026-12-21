@@ -1079,11 +1079,8 @@ Design: `docs/ARCHITECTURE.md` section 5. Both switches are off by default, and 
 - **Known gap:** text inside shadow DOM is not read. No tested page needed it.
 - **Never tested: a cloud host.** Sites may treat its address more strictly.
 
-### Y10. Crawl4AI is kept as an optional backup, for testing (2026-12-22)
-- **Source:** User ("keep it as fallback if the current set up fails for now"). Amends Y9, which had removed it.
-- **Detail:** off unless `CRAWL4AI_ENABLED=true`, and only next to the Chrome reader. Tried once when Chrome was refused, could not open the page, was too slow, found an empty page or no job, or could not start. Not for a refused address, a 404, a list of jobs, or a problem with Gemini or the key. If it cannot open the page either, Chrome's failure is reported.
-- The worker's log says who read a page: `fetcher=chrome` or `fetcher=crawl4ai` on the `COMPLETED` line. If Crawl4AI never saves a page, it can go for good.
-- **Cost:** the 8 GB container, the weaker address checks of Y5 for the pages it opens, and a second Gemini call when Chrome found no job.
+### Y10. The version with Crawl4AI as a backup is on its own branch (2026-12-22)
+- **Source:** User. `feat/crawl4ai-backup` has the same code plus Crawl4AI, tried once when Chrome cannot read a page. Here Chrome works alone (Y9).
 
 ## Z. Pushed extraction progress (2026-12-21)
 
