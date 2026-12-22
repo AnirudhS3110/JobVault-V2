@@ -74,6 +74,32 @@ describe('Edit job page', () => {
     expect(fake.patches[0]?.body).toEqual({ location: null, salary: null })
   })
 
+  it('sends a new department on the edit page, and null when it is cleared', async () => {
+    const user = userEvent.setup()
+    const { fake } = open(`/contributions/${ID}/edit`, [{ ...makeOwnedJobs(1)[0]!, department: 'DESIGN' }])
+    await title()
+    const department = screen.getByLabelText('Department')
+    expect(department).toHaveValue('DESIGN')
+
+    await user.selectOptions(department, 'DATA_AI')
+    await user.click(save())
+
+    await saidSuccess('Job updated')
+    expect(fake.patches[0]?.body).toEqual({ department: 'DATA_AI' })
+  })
+
+  it('clears the department to null on the edit page', async () => {
+    const user = userEvent.setup()
+    const { fake } = open(`/contributions/${ID}/edit`, [{ ...makeOwnedJobs(1)[0]!, department: 'DESIGN' }])
+    await title()
+
+    await user.selectOptions(screen.getByLabelText('Department'), '')
+    await user.click(save())
+
+    await saidSuccess('Job updated')
+    expect(fake.patches[0]?.body).toEqual({ department: null })
+  })
+
   it('sends the whole skills list when one is added, and a new closing date as YYYY-MM-DD', async () => {
     const user = userEvent.setup()
     const { fake } = open()

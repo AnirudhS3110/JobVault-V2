@@ -7,9 +7,14 @@ const job = makeJob({ visibility: 'PUBLIC', closingDate: '2099-01-31T00:00:00.00
 describe('toFormValues', () => {
   it('fills the form from a job, with empty text for what the job lacks', () => {
     const values = toFormValues(job)
-    expect(values).toMatchObject({ title: 'Backend Engineer', company: 'Acme', visibility: 'PUBLIC', internshipDuration: '' })
+    expect(values).toMatchObject({ title: 'Backend Engineer', company: 'Acme', visibility: 'PUBLIC', internshipDuration: '', department: '' })
     expect(values.closingDate).toBe('2099-01-31')
     expect(values.skills).toEqual(['Node.js', 'MongoDB'])
+  })
+
+  it('fills the department from the job, and leaves it empty when the job has none', () => {
+    expect(toFormValues(makeJob({ department: 'DATA_AI' })).department).toBe('DATA_AI')
+    expect(toFormValues(makeJob({ department: null })).department).toBe('')
   })
 
   it('does not share the skills array with the job', () => {
@@ -61,6 +66,15 @@ describe('changedFields', () => {
     const padded = makeJob({ title: 'Backend Engineer ', description: 'Build APIs\n ', salary: ' $100k' })
     expect(changedFields(trimmed(toFormValues(padded)), padded)).toEqual({})
     expect(changedFields({ ...trimmed(toFormValues(padded)), title: 'Other' }, padded)).toEqual({ title: 'Other' })
+  })
+
+  it('sends a new department and null when it is cleared', () => {
+    const without = makeJob({ department: null })
+    expect(changedFields({ ...toFormValues(without), department: 'DESIGN' }, without)).toEqual({ department: 'DESIGN' })
+    const withDepartment = makeJob({ department: 'DESIGN' })
+    expect(changedFields({ ...toFormValues(withDepartment), department: '' }, withDepartment)).toEqual({ department: null })
+    expect(changedFields({ ...toFormValues(withDepartment), department: 'SALES' }, withDepartment)).toEqual({ department: 'SALES' })
+    expect(changedFields(toFormValues(withDepartment), withDepartment)).toEqual({})
   })
 
   it('sends visibility only when it changed', () => {

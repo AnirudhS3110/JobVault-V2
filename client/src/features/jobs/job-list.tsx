@@ -11,16 +11,13 @@ interface JobListProps {
   renderActions?: (job: Job) => ReactNode
 }
 
-/** The rows of one page. While the next page loads the old one stays, dimmed and marked busy. */
+/** The cards of one page. While the next page loads the old one stays, dimmed and marked busy. */
 export function JobList({ jobs, isRefreshing, renderActions }: JobListProps) {
   return (
     <ul
       aria-label={RESULTS_LABEL}
       aria-busy={isRefreshing}
-      className={cn(
-        'divide-y divide-border overflow-hidden rounded-lg border border-border bg-card transition-opacity',
-        isRefreshing && 'opacity-60',
-      )}
+      className={cn('flex flex-col gap-3 transition-opacity', isRefreshing && 'opacity-60')}
     >
       {jobs.map((job) => (
         <JobRow key={job.id} job={job} actions={renderActions?.(job)} />

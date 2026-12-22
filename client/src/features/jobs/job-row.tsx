@@ -5,23 +5,25 @@ import type { Job } from '@/features/jobs/job-schemas'
 import { JobMeta } from '@/features/jobs/job-meta'
 import { SaveButton } from '@/features/jobs/save-button'
 import { SkillList } from '@/features/jobs/skill-list'
-import { formatDate } from '@/lib/format-date'
+import { formatDate, formatRelativeDate } from '@/lib/format-date'
 
 const SKILLS_IN_ROW = 4
 
 /**
- * One job in the Explore list, a ruled row like a catalogue entry. The title is the link (stretched over the row
- * so the whole row opens the job); the save button sits above it. Every string is plain text.
+ * One job as a separate rounded card: the title is the stretched link so the whole card opens the job, the company
+ * tile is decorative, and Save and the page's own actions sit at the lower right above the link. Every string is plain text.
  */
 export function JobRow({ job, actions }: { job: Job; actions?: ReactNode }) {
-  const posted = formatDate(job.createdAt)
+  const fullDate = formatDate(job.createdAt)
+  const posted = formatRelativeDate(job.createdAt)
   const location = useLocation()
+  const initial = job.company.trim().charAt(0).toUpperCase()
 
   return (
-    <li className="relative flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:px-5">
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-balance">
+    <li className="relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h2 className="min-w-0 text-base font-semibold break-words text-balance">
             <Link
               to={`/jobs/${job.id}`}
               state={{ from: `${location.pathname}${location.search}` }}
@@ -30,18 +32,32 @@ export function JobRow({ job, actions }: { job: Job; actions?: ReactNode }) {
               {job.title}
             </Link>
           </h2>
-          <p className="text-sm text-foreground/80">{job.company}</p>
+          <p className="min-w-0 text-sm break-words text-foreground/80">{job.company}</p>
+          <JobMeta job={job} />
         </div>
-        <JobMeta job={job} />
-        <SkillList skills={job.skills} max={SKILLS_IN_ROW} />
-        <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <CreatorBadge creator={job.createdBy} />
-          {posted && <time dateTime={job.createdAt}>Posted {posted}</time>}
-        </p>
+        {initial && (
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted font-heading text-base font-semibold text-muted-foreground"
+          >
+            {initial}
+          </span>
+        )}
       </div>
-      <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2">
-        {actions}
-        <SaveButton job={job} />
+      <SkillList skills={job.skills} max={SKILLS_IN_ROW} variant="dots" />
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-3 pt-1">
+        <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+          {posted && (
+            <time dateTime={job.createdAt} title={fullDate || undefined}>
+              {posted}
+            </time>
+          )}
+          <CreatorBadge creator={job.createdBy} />
+        </div>
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {actions}
+          <SaveButton job={job} />
+        </div>
       </div>
     </li>
   )

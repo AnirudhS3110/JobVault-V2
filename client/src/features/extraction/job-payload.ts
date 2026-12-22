@@ -1,4 +1,5 @@
 import type { JobFormValues } from '@/features/jobs/job-form-schema'
+import type { Department } from '@/features/jobs/job-departments'
 import { dedupeSkills } from '@/features/jobs/job-form-values'
 import type { Visibility } from '@/types/visibility'
 
@@ -6,6 +7,7 @@ import type { Visibility } from '@/types/visibility'
 export interface JobPayload {
   title: string
   company: string
+  department: Department | null
   applicationUrl: string | null
   location: string | null
   employmentType: string | null
@@ -39,6 +41,7 @@ export function toJobPayload(values: JobFormValues): JobPayload {
   return {
     title: values.title,
     company: values.company,
+    department: values.department || null,
     applicationUrl: values.applicationUrl || null,
     location: values.location || null,
     employmentType: values.employmentType || null,

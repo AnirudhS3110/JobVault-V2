@@ -5,6 +5,7 @@ import { JOB_LIMITS } from '@/features/jobs/job-limits'
 export const FIELD_LABELS = {
   title: 'Job title',
   company: 'Company',
+  department: 'Department',
   sourceUrl: 'Original posting',
   applicationUrl: 'Apply link',
   location: 'Place',
@@ -29,6 +30,7 @@ export const FIELD_HELP = {
 } as const
 
 export const SKILLS_LIST_LABEL = 'Added skills'
+export const DEPARTMENT_NOT_STATED = 'Not stated'
 export const SECTION_BASICS = 'The posting'
 export const SECTION_DETAILS = 'Details'
 export const SECTION_ABOUT = 'About the job'

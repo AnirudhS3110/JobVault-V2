@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CrashScreen } from '@/components/shared/crash-screen'
+import { SIDEBAR_STORAGE_KEY } from '@/lib/sidebar'
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
 import { expectNoAxeViolations } from '@/test/axe'
 import { setViewport } from '@/test/browser-stubs'
@@ -70,6 +71,16 @@ describe('automated accessibility checks (structure, names, roles, ARIA; not col
 
     // The menu is portalled to the end of the body, outside the landmarks, by design.
     await expectNoAxeViolations(document.body, { allowOutsideLandmarks: true })
+  }, SLOW)
+
+  it('finds nothing in the folded sidebar', async () => {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, 'collapsed')
+    setViewport(1440)
+    server.use(meSignedIn())
+    renderApp('/profile')
+    await screen.findByRole('heading', { level: 1, name: 'Profile' })
+
+    await expectNoAxeViolations()
   }, SLOW)
 
   it('finds nothing in the open navigation drawer on a phone', async () => {

@@ -3,6 +3,7 @@ import { CreatorBadge } from '@/components/shared/creator-badge'
 import { ExternalLink } from '@/components/shared/external-link'
 import { closingInfo } from '@/features/jobs/job-dates'
 import type { Job } from '@/features/jobs/job-schemas'
+import { JOB_DEPARTMENT_LABELS } from '@/features/jobs/jobs-copy'
 import { formatDate } from '@/lib/format-date'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -23,6 +24,7 @@ export function JobFacts({ job }: { job: Job }) {
     <dl className="divide-y divide-border rounded-lg border border-border bg-card px-4 text-sm">
       {job.location && <Fact label="Location">{job.location}</Fact>}
       {job.employmentType && <Fact label="Employment type">{job.employmentType}</Fact>}
+      {job.department && <Fact label="Department">{JOB_DEPARTMENT_LABELS[job.department]}</Fact>}
       {job.internshipDuration && <Fact label="Internship duration">{job.internshipDuration}</Fact>}
       {job.experience && <Fact label="Experience">{job.experience}</Fact>}
       {job.salary && <Fact label="Salary">{job.salary}</Fact>}

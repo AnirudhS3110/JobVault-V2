@@ -76,6 +76,15 @@ describe('jobFormSchema', () => {
     expect(problem('closingDate', 'next week')).toBe('Enter a real date.')
   })
 
+  it('accepts no department or one of the known departments', () => {
+    expect(problem('department', '')).toBeNull()
+    expect(problem('department', 'SOFTWARE_ENGINEERING')).toBeNull()
+    expect(problem('department', 'OTHER')).toBeNull()
+    expect(problem('department', 'MARKETING')).toBeNull()
+    expect(problem('department', 'SALES')).toBeNull()
+    expect(problem('department', 'JANITOR')).not.toBeNull()
+  })
+
   it('makes the person choose who can see the job', () => {
     expect(problem('visibility', '')).toBe('Choose who can see this job.')
     expect(problem('visibility', 'PUBLIC')).toBeNull()

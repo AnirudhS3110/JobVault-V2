@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { JobForm } from '@/features/jobs/job-form'
@@ -29,6 +29,41 @@ describe('JobForm', () => {
     expect(screen.getByLabelText('Description')).toHaveValue('Build APIs')
     expect(screen.getByRole('list', { name: 'Added skills' })).toHaveTextContent('Node.jsMongoDB')
     expect(screen.getByRole('radio', { name: /Public/ })).toBeChecked()
+  })
+
+  it('shows Department at Not stated and sends a chosen department or an empty one', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+    const department = screen.getByLabelText('Department')
+    expect(department).toHaveValue('')
+    expect(within(department).getByRole('option', { name: 'Not stated' })).toBeInTheDocument()
+
+    await user.selectOptions(department, 'DESIGN')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0]?.[0].department).toBe('DESIGN')
+  })
+
+  it('clears a department back to Not stated', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(values: JobFormValues) => Promise<unknown>>(() => Promise.resolve())
+    render(
+      <JobForm
+        initialValues={{ ...existing, department: 'DESIGN' }}
+        submitLabel="Save changes"
+        submittingLabel="Saving…"
+        onSubmit={onSubmit}
+        requireChanges
+      />,
+    )
+    const department = screen.getByLabelText('Department')
+    expect(department).toHaveValue('DESIGN')
+
+    await user.selectOptions(department, '')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0]?.[0].department).toBe('')
   })
 
   it('keeps the save button disabled until something changes', async () => {

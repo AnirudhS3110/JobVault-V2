@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { Job, JobApplication } from '@/features/jobs/job-schemas'
+import type { Job, JobApplication, JobFilters } from '@/features/jobs/job-schemas'
 import { unauthorizedEnvelope } from '@/test/auth-handlers'
 
 // Bodies follow docs/API.md ("Jobs" and "Applications"). Ids are 24 hex characters, as the server issues them.
@@ -11,6 +11,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     id: JOB_ID,
     title: 'Backend Engineer',
     company: 'Acme',
+    department: null,
     description: 'Build APIs',
     sourceUrl: 'https://example.com/jobs/1',
     applicationUrl: 'https://example.com/apply',
@@ -81,24 +82,83 @@ function validationError(path: string, message: string) {
   )
 }
 
+/** An empty filter answer (`GET /api/jobs/filters`), with any sections a test wants filled in. */
+export function makeJobFilters(overrides: Partial<JobFilters> = {}): JobFilters {
+  return {
+    department: [],
+    workMode: [],
+    location: [],
+    experience: { count: 0 },
+    jobType: [],
+    salary: [],
+    stipend: [],
+    duration: [],
+    skill: [],
+    postedWithin: [],
+    openOnly: { count: 0 },
+    ...overrides,
+  }
+}
+
+/** An option of `GET /api/jobs/filters`. */
+export function filterOption(value: string, count: number): { value: string; count: number } {
+  return { value, count }
+}
+
+export function filtersFail() {
+  return http.get('*/api/jobs/filters', () => serverErrorEnvelope())
+}
+
+function matchingJobs(jobs: readonly Job[], url: URL): Job[] {
+  const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  const departments = url.searchParams.getAll('department')
+  const locations = url.searchParams.getAll('location').map((value) => value.toLowerCase())
+  const skills = url.searchParams.getAll('skill').map((value) => value.toLowerCase())
+  const openOnly = url.searchParams.get('openOnly') === 'true'
+  const now = Date.now()
+  const matching = jobs.filter((job) => {
+    const text = `${job.title} ${job.company}`.toLowerCase()
+    if (!words.every((word) => text.includes(word))) return false
+    if (departments.length > 0 && (!job.department || !departments.includes(job.department))) return false
+    if (locations.length > 0 && (!job.location || !locations.includes(job.location.toLowerCase()))) return false
+    if (skills.length > 0 && !skills.some((skill) => job.skills.some((candidate) => candidate.toLowerCase() === skill))) return false
+    if (openOnly && job.closingDate && new Date(job.closingDate).getTime() < now) return false
+    return true
+  })
+  if (url.searchParams.get('sort') !== 'closing') return matching
+  return [...matching].sort((a, b) => {
+    const aTime = a.closingDate ? new Date(a.closingDate).getTime() : Number.POSITIVE_INFINITY
+    const bTime = b.closingDate ? new Date(b.closingDate).getTime() : Number.POSITIVE_INFINITY
+    return aTime === bTime ? 0 : aTime - bTime
+  })
+}
+
+interface FakeJobsOptions {
+  /** Counts and options the fake `/api/jobs/filters` answers with. */
+  filters?: Partial<JobFilters>
+}
+
 /**
  * A small in-memory version of the jobs and applications endpoints, so a save or a move really changes what the
  * next `GET` returns (the app refetches after every change; a static answer would undo the change on screen).
- * `GET /api/jobs` filters by `q` (every word in the title or company) and pages by `page` and `limit`.
+ * `GET /api/jobs` filters by `q`, department, place, skills, openOnly and sort, and pages by `page` and `limit`.
+ * `GET /api/jobs/filters` answers the given counts (empty by default).
  * `GET /api/applications` filters by `status`, sorts by the last status change (newest first) and pages like the server;
  * `PATCH` applies status, notes and applied date with the server's rules (notes at most 5000 characters, the first
  * move to Applied stamps the date). Mark a job `unavailable` to see what the tracker shows once its poster hid or
  * removed it. Override one endpoint in a test with `server.use(...)` placed before these handlers.
  */
-export function fakeJobsServer(all: readonly Job[]) {
+export function fakeJobsServer(all: readonly Job[], options: FakeJobsOptions = {}) {
   const applications: FakeApplications = new Map(all.flatMap((job) => (job.application ? [[job.id, job.application] as const] : [])))
   const records = new Map<string, FakeRecord>()
   const unavailable = new Map<string, FakeAvailability>()
   const listRequests: URL[] = []
+  const filterRequests: URL[] = []
   const applicationRequests: URL[] = []
   const saves: string[] = []
   const deletes: string[] = []
   const patches: { id: string; body: Record<string, unknown> }[] = []
+  const filters = makeJobFilters({ openOnly: { count: all.length }, ...options.filters })
   /** Awaited before a PATCH is answered: a test holds the answer back to look at the screen in between. */
   const hooks: { beforePatch?: (id: string) => Promise<void> | void } = {}
   /** Application ids whose PATCH is refused with a 500. */
@@ -139,13 +199,16 @@ export function fakeJobsServer(all: readonly Job[]) {
     http.get('*/api/jobs', ({ request }) => {
       const url = new URL(request.url)
       listRequests.push(url)
-      const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
       const page = Number(url.searchParams.get('page') ?? 1)
       const limit = Number(url.searchParams.get('limit') ?? 20)
-      const matching = all.filter((job) => words.every((word) => `${job.title} ${job.company}`.toLowerCase().includes(word)))
+      const matching = matchingJobs(all, url)
       const jobs = matching.slice((page - 1) * limit, page * limit).map(view)
       const totalPages = Math.ceil(matching.length / limit)
       return HttpResponse.json({ success: true, data: { jobs, pagination: { page, limit, total: matching.length, totalPages } } })
+    }),
+    http.get('*/api/jobs/filters', ({ request }) => {
+      filterRequests.push(new URL(request.url))
+      return HttpResponse.json({ success: true, data: { filters } })
     }),
     http.get('*/api/jobs/:id', ({ params }) => {
       const job = all.find((candidate) => candidate.id === params.id)
@@ -215,7 +278,7 @@ export function fakeJobsServer(all: readonly Job[]) {
     }),
   ]
 
-  return { handlers, applications, records, unavailable, listRequests, applicationRequests, saves, deletes, patches, hooks, refusePatch }
+  return { handlers, applications, records, unavailable, listRequests, filterRequests, applicationRequests, saves, deletes, patches, hooks, refusePatch }
 }
 
 export function exploreRaw(data: unknown) {

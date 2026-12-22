@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
+
+const departmentCode = z.enum(JOB_DEPARTMENT_CODES)
 
 /** The states of a task (docs/API.md "Extraction"). */
 export const EXTRACTION_STATUSES = ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED'] as const
@@ -21,6 +24,7 @@ const optionalText = z.string().nullish()
 export const extractedDataSchema = z.object({
   title: optionalText,
   company: optionalText,
+  department: departmentCode.nullish(),
   description: optionalText,
   applicationUrl: optionalText,
   location: optionalText,

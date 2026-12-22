@@ -61,6 +61,7 @@ describe('Add job: enter it by hand', () => {
     expect(fake.created[0]).toEqual({
       title: 'Data Analyst',
       company: 'Initech',
+      department: null,
       sourceUrl: PAGE_URL,
       applicationUrl: null,
       location: null,

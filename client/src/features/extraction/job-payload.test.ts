@@ -12,6 +12,7 @@ describe('toJobPayload', () => {
     expect(toJobPayload(values())).toEqual({
       title: 'Backend Engineer',
       company: 'Acme',
+      department: null,
       applicationUrl: null,
       location: null,
       employmentType: null,
@@ -32,6 +33,10 @@ describe('toJobPayload', () => {
   it('keeps what was filled in and drops repeated skills', () => {
     const payload = toJobPayload(values({ location: 'Remote', closingDate: '2027-01-31', skills: ['Node.js', 'node.js', 'SQL'], visibility: 'PUBLIC' }))
     expect(payload).toMatchObject({ location: 'Remote', closingDate: '2027-01-31', skills: ['Node.js', 'SQL'], visibility: 'PUBLIC' })
+  })
+
+  it('sends a chosen department', () => {
+    expect(toJobPayload(values({ department: 'CYBER_SECURITY' }))).toMatchObject({ department: 'CYBER_SECURITY' })
   })
 
   it('refuses to build a payload when nobody chose a visibility', () => {

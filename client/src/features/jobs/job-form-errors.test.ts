@@ -28,6 +28,12 @@ describe('mapServerErrors', () => {
     ])
   })
 
+  it('maps the department field', () => {
+    expect(mapServerErrors(validation([{ path: 'department', message: 'Invalid option' }]))?.fields).toEqual([
+      { field: 'department', message: 'Invalid option' },
+    ])
+  })
+
   it('keeps messages that name no field of the form', () => {
     const result = mapServerErrors(validation([{ path: '', message: 'At least one field is required' }, { path: 'createdBy', message: 'Unrecognized key' }]))
     expect(result).toEqual({ fields: [], other: ['At least one field is required', 'Unrecognized key'] })

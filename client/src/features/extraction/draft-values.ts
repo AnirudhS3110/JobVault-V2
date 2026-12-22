@@ -17,6 +17,7 @@ export function draftToFormValues(task: ExtractionTask): JobFormValues {
     ...values,
     title: data.title ?? '',
     company: data.company ?? '',
+    department: data.department ?? '',
     applicationUrl: data.applicationUrl ?? '',
     location: data.location ?? '',
     employmentType: data.employmentType ?? '',

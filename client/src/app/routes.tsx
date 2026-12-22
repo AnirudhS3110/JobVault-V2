@@ -54,7 +54,7 @@ export const routes: RouteObject[] = [
             element: <AppShell />,
             children: [
               { index: true, handle: { title: 'Dashboard' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/dashboard/dashboard-page'), 'DashboardPage') },
-              { path: 'explore', handle: { title: 'Explore jobs' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/jobs/explore-page'), 'ExplorePage') },
+              { path: 'explore', handle: { title: 'Explore jobs', wide: true } satisfies RouteHandle, lazy: loadPage(() => import('@/features/jobs/explore-page'), 'ExplorePage') },
               { path: 'for-you', handle: { title: 'For you' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/matches/for-you-page'), 'ForYouPage') },
               // `jobs/new` is a static segment, so it wins over `jobs/:id` (and "new" is not a job id anyway).
               { path: 'jobs/new', handle: { title: 'Add job' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/extraction/add-job-page'), 'AddJobPage') },

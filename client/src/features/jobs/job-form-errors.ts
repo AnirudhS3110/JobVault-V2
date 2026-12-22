@@ -4,6 +4,7 @@ import { isApiError } from '@/services/api-error'
 const FIELDS: readonly JobFormField[] = [
   'title',
   'company',
+  'department',
   'sourceUrl',
   'applicationUrl',
   'location',

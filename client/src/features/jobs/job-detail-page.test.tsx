@@ -75,9 +75,20 @@ describe('job page', () => {
 
     expect(screen.getByText('No description was provided.')).toBeInTheDocument()
     expect(screen.getByText('Unknown contributor')).toBeInTheDocument()
-    for (const label of ['Location', 'Salary', 'Experience', 'Apply', 'Closing date']) {
+    for (const label of ['Location', 'Salary', 'Experience', 'Apply', 'Closing date', 'Department']) {
       expect(screen.queryByText(label)).not.toBeInTheDocument()
     }
+  })
+
+  it('shows the department label, not the raw code', async () => {
+    server.use(meSignedIn(), jobDetail(makeJob({ department: 'DATA_AI' })))
+    renderApp(`/jobs/${JOB_ID}`)
+    await title('Backend Engineer')
+
+    const facts = within(screen.getByRole('complementary', { name: 'Job details' }))
+    expect(facts.getByText('Department')).toBeInTheDocument()
+    expect(facts.getByText('Data & AI')).toBeInTheDocument()
+    expect(facts.queryByText('DATA_AI')).not.toBeInTheDocument()
   })
 
   it('shows the visibility only to the owner', async () => {

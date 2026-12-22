@@ -14,6 +14,7 @@ export function makeDraft(overrides: Partial<ExtractedData> = {}): ExtractedData
   return {
     title: 'Backend Engineer',
     company: 'Acme',
+    department: null,
     description: 'Build APIs.\nSecond line.',
     applicationUrl: null,
     location: 'Remote',

@@ -38,6 +38,29 @@ describe('Explore', () => {
     await expectNoAxeViolations()
   }, SLOW)
 
+  it('finds nothing in the filter panel with counts, slider and date choices', async () => {
+    const fake = fakeJobsServer([makeJob({ id: 'a'.repeat(24), title: 'Backend Engineer', skills: ['Node.js', 'MongoDB'] }), ...makeJobs(2)], {
+      filters: {
+        department: [{ value: 'SOFTWARE_ENGINEERING', count: 2 }],
+        workMode: [{ value: 'REMOTE', count: 1 }],
+        experience: { count: 2 },
+        location: [{ value: 'Bengaluru', count: 1 }],
+        jobType: [{ value: 'FULL_TIME', count: 2 }],
+        salary: [{ value: '6-10', count: 1 }],
+        stipend: [{ value: 'UNPAID', count: 1 }],
+        duration: [{ value: '6', count: 1 }],
+        skill: [{ value: 'React', count: 2 }],
+        postedWithin: [{ value: '7', count: 2 }],
+        openOnly: { count: 2 },
+      },
+    })
+    server.use(...fake.handlers)
+    renderApp('/explore?department=SOFTWARE_ENGINEERING&experience=3')
+    await screen.findByRole('checkbox', { name: /Software Engineering/ }, LOAD_WAIT)
+
+    await expectNoAxeViolations()
+  }, SLOW)
+
   it('finds nothing when no job matches the search', async () => {
     server.use(...fakeJobsServer(makeJobs(2)).handlers)
     renderApp('/explore?q=nothing-matches-this')

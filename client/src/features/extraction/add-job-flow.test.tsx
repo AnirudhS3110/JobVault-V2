@@ -156,6 +156,17 @@ describe('Add job: checking the draft', () => {
     expect(document.querySelector('script')).toBeNull()
   })
 
+  it('fills the department from the draft and sends it when adding', async () => {
+    const { user, fake } = await openReview({ department: 'DATA_AI' })
+    expect(screen.getByLabelText('Department')).toHaveValue('DATA_AI')
+
+    await user.click(screen.getByRole('radio', { name: /Private/ }))
+    await user.click(screen.getByRole('button', { name: 'Add job' }))
+
+    await screen.findByRole('heading', { name: 'The new job' }, { timeout: 4000 })
+    expect(fake.confirms[0]?.body).toMatchObject({ department: 'DATA_AI' })
+  })
+
   it('puts the server message next to the field it names, without a toast', async () => {
     const { user } = await openReview()
     const toastError = vi.spyOn(toast, 'error')

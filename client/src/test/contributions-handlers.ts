@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type { Job } from '@/features/jobs/job-schemas'
+import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
 import { makeJob, notFoundEnvelope, serverErrorEnvelope } from '@/test/jobs-handlers'
 
 // Bodies and rules follow docs/API.md "Jobs" and the server's validation (the limits are written out here again, on
@@ -16,7 +17,7 @@ const MAX = {
   internshipDuration: 100,
 } as const
 const TEXT_FIELDS = ['description', 'location', 'experience', 'salary', 'employmentType', 'internshipDuration'] as const
-const ALLOWED = new Set(['title', 'company', 'sourceUrl', 'applicationUrl', 'skills', 'closingDate', 'visibility', 'communityIds', ...TEXT_FIELDS])
+const ALLOWED = new Set(['title', 'company', 'department', 'sourceUrl', 'applicationUrl', 'skills', 'closingDate', 'visibility', 'communityIds', ...TEXT_FIELDS])
 
 function validation(...details: { path: string; message: string }[]) {
   return HttpResponse.json(
@@ -139,6 +140,13 @@ export function fakeContributionsServer(owned: readonly Job[], others: readonly 
         const value = typeof raw === 'string' ? raw.trim() : null
         if (value !== null && value.length > MAX[field]) problems.push({ path: field, message: `${field} is too long` })
         else next[field] = value || null
+      }
+      if ('department' in body) {
+        const value = body.department
+        if (value === null) next.department = null
+        else if (typeof value === 'string' && (JOB_DEPARTMENT_CODES as readonly string[]).includes(value)) {
+          next.department = value as Job['department']
+        } else problems.push({ path: 'department', message: 'Invalid option' })
       }
       if ('skills' in body) {
         const skills = Array.isArray(body.skills) ? (body.skills as unknown[]) : null

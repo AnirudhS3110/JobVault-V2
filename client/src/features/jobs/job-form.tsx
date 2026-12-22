@@ -10,6 +10,7 @@ import { JobFormField } from '@/features/jobs/job-form-field'
 import {
   characterCounter,
   CLEAR_DATE,
+  DEPARTMENT_NOT_STATED,
   FIELD_HELP,
   FIELD_LABELS,
   SECTION_ABOUT,
@@ -28,7 +29,9 @@ import {
 } from '@/features/jobs/job-form-copy'
 import { mapServerErrors } from '@/features/jobs/job-form-errors'
 import { jobFormSchema, type JobFormInput, type JobFormValues } from '@/features/jobs/job-form-schema'
+import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
 import { JOB_LIMITS } from '@/features/jobs/job-limits'
+import { JOB_DEPARTMENT_LABELS } from '@/features/jobs/jobs-copy'
 import type { Job } from '@/features/jobs/job-schemas'
 
 const NOT_SHARED: Job['communities'] = []
@@ -156,6 +159,20 @@ export function JobForm({
           </JobFormField>
           <JobFormField id="job-employmentType" label={FIELD_LABELS.employmentType} help={FIELD_HELP.employmentType} error={message('employmentType')}>
             <Input id="job-employmentType" autoComplete="off" {...text('employmentType')} />
+          </JobFormField>
+          <JobFormField id="job-department" label={FIELD_LABELS.department} error={message('department')}>
+            <select
+              id="job-department"
+              {...text('department')}
+              className="h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+            >
+              <option value="">{DEPARTMENT_NOT_STATED}</option>
+              {JOB_DEPARTMENT_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {JOB_DEPARTMENT_LABELS[code]}
+                </option>
+              ))}
+            </select>
           </JobFormField>
           <JobFormField id="job-experience" label={FIELD_LABELS.experience} error={message('experience')}>
             <Input id="job-experience" autoComplete="off" {...text('experience')} />

@@ -1,3 +1,4 @@
+import type { Department } from '@/features/jobs/job-departments'
 import type { JobFormValues } from '@/features/jobs/job-form-schema'
 import type { Job } from '@/features/jobs/job-schemas'
 import { toDateInputValue } from '@/lib/calendar-date'
@@ -8,6 +9,7 @@ export function emptyJobFormValues(): JobFormValues {
   return {
     title: '',
     company: '',
+    department: '',
     sourceUrl: '',
     applicationUrl: '',
     location: '',
@@ -33,6 +35,7 @@ export function toFormValues(job: Job): JobFormValues {
   return {
     title: job.title,
     company: job.company,
+    department: job.department ?? '',
     sourceUrl: job.sourceUrl,
     applicationUrl: job.applicationUrl ?? '',
     location: job.location ?? '',
@@ -52,6 +55,7 @@ export function toFormValues(job: Job): JobFormValues {
 export interface JobChanges {
   title?: string
   company?: string
+  department?: Department | null
   sourceUrl?: string
   applicationUrl?: string | null
   location?: string | null
@@ -126,6 +130,7 @@ export function changedFields(values: JobFormValues, job: Job): JobChanges {
   for (const field of OPTIONAL_FIELDS) {
     if (values[field] !== saved[field]) changes[field] = values[field] || null
   }
+  if (values.department !== saved.department) changes.department = values.department || null
   const skills = dedupeSkills(values.skills)
   if (!sameList(skills, saved.skills)) changes.skills = skills
   if (values.visibility === 'COMMUNITY') {

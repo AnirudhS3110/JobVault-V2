@@ -12,6 +12,7 @@ describe('draftToFormValues', () => {
       company: 'Acme',
       sourceUrl: PAGE_URL,
       location: 'Remote',
+      department: '',
       closingDate: '2027-01-31',
       skills: ['Node.js'],
       description: 'Build APIs.\nSecond line.',
@@ -21,9 +22,13 @@ describe('draftToFormValues', () => {
 
   it('leaves what the page did not state empty', () => {
     const values = draftToFormValues(
-      completed(makeDraft({ company: null, location: null, closingDate: null, skills: null, description: null, applicationUrl: null })),
+      completed(makeDraft({ company: null, department: null, location: null, closingDate: null, skills: null, description: null, applicationUrl: null })),
     )
-    expect(values).toMatchObject({ company: '', location: '', closingDate: '', skills: [], description: '', applicationUrl: '' })
+    expect(values).toMatchObject({ company: '', department: '', location: '', closingDate: '', skills: [], description: '', applicationUrl: '' })
+  })
+
+  it('fills a department the page stated', () => {
+    expect(draftToFormValues(completed(makeDraft({ department: 'DATA_AI' }))).department).toBe('DATA_AI')
   })
 
   it('drops blank and repeated skills', () => {

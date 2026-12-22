@@ -1,10 +1,14 @@
 import { z } from 'zod'
+import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
 import { paginationSchema } from '@/types/pagination'
 import { APPLICATION_STATUSES } from '@/types/application-status'
 import { VISIBILITIES } from '@/types/visibility'
 
 // Optional text fields are `null` when absent (docs/API.md "Jobs"); `nullish` also tolerates a missing key.
 const optionalText = z.string().nullish()
+const departmentCode = z.enum(JOB_DEPARTMENT_CODES)
+/** A missing `department` in an older answer counts as `null`. */
+const departmentField = departmentCode.nullish().transform((value) => value ?? null)
 
 /** The caller's own tracking record of a job: `{ id, status }`, or `null` when they do not track it. */
 export const jobApplicationSchema = z.object({
@@ -21,6 +25,7 @@ export const jobSchema = z.object({
   id: z.string(),
   title: z.string(),
   company: z.string(),
+  department: departmentField,
   description: optionalText,
   sourceUrl: z.string(),
   applicationUrl: optionalText,
@@ -50,3 +55,26 @@ export type JobList = z.infer<typeof jobListSchema>
 
 /** `data` of `GET /api/jobs/:id`. */
 export const jobDetailSchema = z.object({ job: jobSchema })
+
+const filterOptionSchema = z.object({ value: z.string(), count: z.number() })
+
+/** `filters` of `GET /api/jobs/filters`. */
+export const jobFiltersSchema = z.object({
+  department: z.array(filterOptionSchema),
+  workMode: z.array(filterOptionSchema),
+  location: z.array(filterOptionSchema),
+  experience: z.object({ count: z.number() }),
+  jobType: z.array(filterOptionSchema),
+  salary: z.array(filterOptionSchema),
+  stipend: z.array(filterOptionSchema),
+  duration: z.array(filterOptionSchema),
+  skill: z.array(filterOptionSchema),
+  postedWithin: z.array(filterOptionSchema),
+  openOnly: z.object({ count: z.number() }),
+})
+
+export type FilterOption = z.infer<typeof filterOptionSchema>
+export type JobFilters = z.infer<typeof jobFiltersSchema>
+
+/** `data` of `GET /api/jobs/filters`. */
+export const jobFiltersResponseSchema = z.object({ filters: jobFiltersSchema })

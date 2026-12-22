@@ -11,6 +11,7 @@ import {
   URL_INVALID,
   VISIBILITY_REQUIRED,
 } from '@/features/jobs/job-form-copy'
+import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
 import { JOB_LIMITS } from '@/features/jobs/job-limits'
 import { isCalendarDate } from '@/lib/calendar-date'
 import { VISIBILITIES } from '@/types/visibility'
@@ -37,6 +38,7 @@ export const jobFormSchema = z
   .object({
     title: requiredText(FIELD_LABELS.title, JOB_LIMITS.title),
     company: requiredText(FIELD_LABELS.company, JOB_LIMITS.company),
+    department: z.union([z.literal(''), z.enum(JOB_DEPARTMENT_CODES)]),
     sourceUrl: requiredText(FIELD_LABELS.sourceUrl, JOB_LIMITS.url).refine(isPlainHttpUrl, URL_INVALID),
     applicationUrl: optionalText(FIELD_LABELS.applicationUrl, JOB_LIMITS.url).refine(
       (value) => value === '' || isPlainHttpUrl(value),

@@ -226,6 +226,63 @@
   }
 }
 
+/*
+ * The Explore experience slider is a native range input styled with the page's own tokens: a filled dark track up to
+ * the thumb and a round accent thumb, in both themes.
+ */
+.explore-range {
+  appearance: none;
+  height: 1rem;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+.explore-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--foreground) 0,
+    var(--foreground) var(--range-progress, 0%),
+    color-mix(in srgb, var(--foreground) 22%, transparent) var(--range-progress, 0%),
+    color-mix(in srgb, var(--foreground) 22%, transparent) 100%
+  );
+}
+.explore-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  border: 2px solid var(--card);
+  background: var(--primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.explore-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.explore-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--foreground);
+}
+.explore-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid var(--card);
+  background: var(--primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.explore-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 35%, transparent);
+}
+.explore-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 35%, transparent);
+}
+
 /* No decorative motion for people who ask for less; Radix open/close transitions are shortened too. */
 @media (prefers-reduced-motion: reduce) {
   *,
