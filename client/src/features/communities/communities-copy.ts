@@ -29,6 +29,11 @@ export const DESCRIPTION_TOO_LONG = 'Use at most 500 characters.'
 export const ROLE_LABELS: Record<CommunityRole, string> = { ADMIN: 'Admin', MODERATOR: 'Moderator', MEMBER: 'Member' }
 export const memberCountLabel = (count: number) => `${count} ${count === 1 ? 'member' : 'members'}`
 export const pendingCountLabel = (count: number) => `${count} waiting to join`
+export const NO_JOBS_YET = 'No jobs yet'
+export const YESTERDAY = 'Yesterday'
+export const NEW_TAG = 'New'
+export const newJobsLabel = (count: number) => `${count} ${count === 1 ? 'new job' : 'new jobs'}`
+export const openNavigationLabel = (count: number) => (count > 0 ? `Open navigation, ${newJobsLabel(count)} in communities` : 'Open navigation')
 
 export const LOADING_COMMUNITY = 'Loading the community'
 export const LOAD_COMMUNITY_ERROR = "Couldn't load this community"
@@ -108,6 +113,17 @@ export const SHARING_OPTIONS: Record<SharingPolicy, { label: string; help: strin
 export const SAVE_SETTINGS = 'Save changes'
 export const SAVING_SETTINGS = 'Saving…'
 export const SETTINGS_SAVED = 'Community updated'
+export const COMMUNITY_PICTURE_TITLE = 'Community picture'
+export const COMMUNITY_PICTURE_HELP = 'JPG, PNG or WebP. Cropped to a square.'
+export const PICTURE_INPUT_LABEL = 'Choose a community picture'
+export const ADD_PICTURE = 'Add picture'
+export const CHANGE_PICTURE = 'Change picture'
+export const REMOVE_PICTURE = 'Remove picture'
+export const PICTURE_TYPE_ERROR = 'Choose a JPG, PNG or WebP image.'
+export const PICTURE_TOO_LARGE_ERROR = 'Choose an image no larger than 10 MB.'
+export const PICTURE_UNREADABLE_ERROR = "That image couldn't be read. Try another file."
+export const PICTURE_UPDATED = 'Community picture updated'
+export const PICTURE_REMOVED = 'Community picture removed'
 export const DELETE_SECTION_TITLE = 'Delete this community'
 export const DELETE_SECTION_DESCRIPTION = 'To leave without deleting it, first make another member the admin.'
 export const DELETE_COMMUNITY = 'Delete community'

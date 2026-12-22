@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CreatorBadge } from '@/components/shared/creator-badge'
+import { Badge } from '@/components/ui/badge'
+import { NEW_TAG } from '@/features/communities/communities-copy'
 import type { Job } from '@/features/jobs/job-schemas'
 import { JobMeta } from '@/features/jobs/job-meta'
 import { SaveButton } from '@/features/jobs/save-button'
@@ -13,7 +15,7 @@ const SKILLS_IN_ROW = 4
  * One job as a separate rounded card: the title is the stretched link so the whole card opens the job, the company
  * tile is decorative, and Save and the page's own actions sit at the lower right above the link. Every string is plain text.
  */
-export function JobRow({ job, actions }: { job: Job; actions?: ReactNode }) {
+export function JobRow({ job, actions, isNew = false }: { job: Job; actions?: ReactNode; isNew?: boolean }) {
   const fullDate = formatDate(job.createdAt)
   const posted = formatRelativeDate(job.createdAt)
   const location = useLocation()
@@ -23,14 +25,15 @@ export function JobRow({ job, actions }: { job: Job; actions?: ReactNode }) {
     <li className="relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h2 className="min-w-0 text-base font-semibold break-words text-balance">
+          <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-base font-semibold break-words text-balance">
             <Link
               to={`/jobs/${job.id}`}
               state={{ from: `${location.pathname}${location.search}` }}
-              className="rounded-sm after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              className="min-w-0 rounded-sm after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             >
               {job.title}
             </Link>
+            {isNew && <Badge>{NEW_TAG}</Badge>}
           </h2>
           <p className="min-w-0 text-sm break-words text-foreground/80">{job.company}</p>
           <JobMeta job={job} />

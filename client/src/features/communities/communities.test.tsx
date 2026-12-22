@@ -71,7 +71,7 @@ describe('the list of communities', () => {
 
     const list = await screen.findByRole('list', { name: 'Your communities' }, WAIT)
     expect(within(list).getByRole('link', { name: 'Batch 2027' })).toHaveAttribute('href', PATH)
-    expect(list).toHaveTextContent('3 members · 2 waiting to join')
+    expect(list).toHaveTextContent('3 members · Admin · 2 waiting to join')
     expect(list).toHaveTextContent('Admin')
     expect(screen.getByText('Alumni')).toBeInTheDocument()
     await expectNoAxeViolations()

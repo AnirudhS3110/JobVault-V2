@@ -18,10 +18,18 @@ export function makeCommunity(overrides: Partial<Community> = {}): Community {
     role,
     canShare: true,
     memberCount: 3,
+    pictureVersion: null,
+    jobsSeenAt: '2026-12-15T12:00:00.000Z',
+    latestJob: null,
     ...(role !== 'MEMBER' && { pendingCount: 0, inviteCode: INVITE_CODE }),
     ...overrides,
   }
 }
+
+/** The default for tests that only need some answer: no new jobs in any community. */
+export const newJobsNone = http.get('*/api/communities/new-jobs', () =>
+  HttpResponse.json({ success: true, data: { total: 0, communities: [] } }),
+)
 
 export function makeMember(id: string, name: string, role: CommunityRole, isMe = false): Member {
   return { id, user: { name, profilePicture: null }, role, joinedAt: '2026-12-15T12:00:00.000Z', isMe }
@@ -30,8 +38,17 @@ export function makeMember(id: string, name: string, role: CommunityRole, isMe =
 function ok(data: unknown, status = 200) {
   return HttpResponse.json({ success: true, data }, { status })
 }
+function error(status: number, code: string, message: string) {
+  return HttpResponse.json({ success: false, error: { code, message } }, { status })
+}
 function pageOf(total: number, limit = 50) {
   return { page: 1, limit, total, totalPages: Math.ceil(total / limit) }
+}
+
+interface FakePicture {
+  version: string
+  contentType: string
+  bytes: Uint8Array
 }
 
 interface FakeCommunity {
@@ -42,18 +59,46 @@ interface FakeCommunity {
   jobs?: Job[]
 }
 
+const PICTURE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const PICTURE_MAX_BYTES = 200 * 1024
+
 /**
  * One community in memory, so a change really shows in the next `GET`. The caller's role is `community.role`. Every
  * write is recorded in `writes` as "METHOD path" with its body. `gone` makes the community a 404, as after leaving it.
  */
 export function fakeCommunityServer({ community, members = [], waiting = [], jobs = [] }: FakeCommunity) {
-  const state = { community, members, waiting, jobs, gone: false }
+  const state = {
+    community,
+    members,
+    waiting,
+    jobs,
+    gone: false,
+    picture: null as FakePicture | null,
+  }
   const writes: { call: string; body?: unknown }[] = []
   const base = `*/api/communities/${community.id}`
+  let pictureCounter = 0
 
-  const view = (): Community => ({
+  const latestJob = () => {
+    if (state.community.latestJob) return state.community.latestJob
+    const shared = state.jobs.filter((job) => job.visibility === 'COMMUNITY')
+    if (shared.length === 0) return null
+    const newest = [...shared].sort((a, b) => {
+      const aTime = Date.parse(a.sharedAt ?? a.createdAt)
+      const bTime = Date.parse(b.sharedAt ?? b.createdAt)
+      return bTime - aTime
+    })[0]!
+    return {
+      title: newest.title,
+      company: newest.company,
+      sharedAt: newest.sharedAt ?? newest.createdAt,
+    }
+  }
+
+  const view = (withLatest = false): Community => ({
     ...state.community,
     ...(state.community.role !== 'MEMBER' && { pendingCount: state.waiting.length }),
+    ...(withLatest && { latestJob: latestJob() }),
   })
   const record = async (request: Request) => {
     const text = await request.text()
@@ -61,10 +106,66 @@ export function fakeCommunityServer({ community, members = [], waiting = [], job
     writes.push({ call: `${request.method} ${new URL(request.url).pathname.replace(`/api/communities/${community.id}`, '')}`, body })
     return body
   }
+  const newJobsView = () => {
+    if (state.gone) return { total: 0, communities: [] }
+    const seenAt = Date.parse(state.community.jobsSeenAt)
+    const count = state.jobs.filter(
+      (job) =>
+        job.visibility === 'COMMUNITY' &&
+        !job.isOwner &&
+        typeof job.sharedAt === 'string' &&
+        Date.parse(job.sharedAt) > seenAt,
+    ).length
+    return { total: count, communities: count > 0 ? [{ id: state.community.id, count }] : [] }
+  }
 
   const handlers = [
-    http.get('*/api/communities', () => ok({ communities: state.gone ? [] : [view()], pendingRequests: [] })),
+    http.get('*/api/communities/new-jobs', () => ok(newJobsView())),
+    http.get('*/api/communities', () =>
+      ok({ communities: state.gone ? [] : [view(true)], pendingRequests: [] }),
+    ),
     http.get(base, () => (state.gone ? notFoundEnvelope('Community not found') : ok({ community: view() }))),
+    http.post(`${base}/jobs/seen`, async ({ request }) => {
+      const body = (await record(request)) as { upTo: string }
+      const current = Date.parse(state.community.jobsSeenAt)
+      const asked = Date.parse(body.upTo)
+      const next = Number.isNaN(asked) ? current : Math.max(Number.isNaN(current) ? 0 : current, asked)
+      const jobsSeenAt = Number.isNaN(next) ? state.community.jobsSeenAt : new Date(next).toISOString()
+      state.community = { ...state.community, jobsSeenAt }
+      return ok({ jobsSeenAt })
+    }),
+    http.post(`${base}/picture`, async ({ request }) => {
+      const contentType = (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+      const bytes = new Uint8Array(await request.arrayBuffer())
+      writes.push({ call: 'POST /picture' })
+      if (state.gone) return notFoundEnvelope('Community not found')
+      if (state.community.role !== 'ADMIN') return error(403, 'FORBIDDEN', 'Only the admin can change the picture')
+      if (bytes.byteLength === 0) return error(400, 'VALIDATION_ERROR', 'The picture is empty')
+      if (!PICTURE_TYPES.has(contentType)) return error(415, 'PICTURE_TYPE_NOT_SUPPORTED', 'Use a JPEG, PNG or WebP image')
+      if (bytes.byteLength > PICTURE_MAX_BYTES) return error(413, 'PICTURE_TOO_LARGE', 'The picture is too large')
+      pictureCounter += 1
+      const version = `picture-${pictureCounter}`
+      state.picture = { version, contentType, bytes }
+      state.community = { ...state.community, pictureVersion: version }
+      return ok({ community: view() })
+    }),
+    http.delete(`${base}/picture`, () => {
+      writes.push({ call: 'DELETE /picture' })
+      if (state.gone) return notFoundEnvelope('Community not found')
+      if (state.community.role !== 'ADMIN') return error(403, 'FORBIDDEN', 'Only the admin can change the picture')
+      state.picture = null
+      state.community = { ...state.community, pictureVersion: null }
+      return ok({ community: view() })
+    }),
+    http.get(`${base}/picture`, () => {
+      if (state.gone || !state.picture) return notFoundEnvelope('Picture not found')
+      return new HttpResponse(state.picture.bytes, {
+        headers: {
+          'Content-Type': state.picture.contentType,
+          'Cache-Control': 'private, max-age=86400',
+        },
+      })
+    }),
     http.patch(base, async ({ request }) => {
       state.community = { ...state.community, ...((await record(request)) as Partial<Community>) }
       return ok({ community: view() })

@@ -10,6 +10,14 @@ export type CommunityRole = (typeof COMMUNITY_ROLES)[number]
 export const SHARING_POLICIES = ['EVERYONE', 'MODERATORS'] as const
 export type SharingPolicy = (typeof SHARING_POLICIES)[number]
 
+/** The newest job shared in a community, only in the communities list. */
+const latestJobSchema = z.object({
+  title: z.string(),
+  company: z.string(),
+  sharedAt: z.string(),
+})
+export type LatestJob = z.infer<typeof latestJobSchema>
+
 export const communitySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -22,6 +30,12 @@ export const communitySchema = z.object({
   /** Only for the admin and moderators; `inviteCode` only when one community is read. */
   pendingCount: z.number().optional(),
   inviteCode: z.string().optional(),
+  /** Changes with each new picture; used as the picture's `?v=`. */
+  pictureVersion: z.string().nullable(),
+  /** The caller's effective seen time for this community. */
+  jobsSeenAt: z.string(),
+  /** Only `GET /api/communities` sends it; a missing value is treated as none. */
+  latestJob: latestJobSchema.nullable().default(null),
 })
 export type Community = z.infer<typeof communitySchema>
 
@@ -32,6 +46,17 @@ export const communityListSchema = z.object({
   pendingRequests: z.array(z.object({ community: z.object({ id: z.string(), name: z.string() }), requestedAt: z.string() })),
 })
 export type CommunityList = z.infer<typeof communityListSchema>
+
+/** `data` of `GET /api/communities/new-jobs`: only communities with new jobs are listed. */
+export const newJobsSchema = z.object({
+  total: z.number(),
+  communities: z.array(z.object({ id: z.string(), count: z.number() })),
+})
+export type NewJobs = z.infer<typeof newJobsSchema>
+
+/** `data` of `POST /api/communities/:id/jobs/seen`. */
+export const communitySeenSchema = z.object({ jobsSeenAt: z.string() })
+export type CommunitySeen = z.infer<typeof communitySeenSchema>
 
 export const inviteSchema = z.object({
   community: z.object({ name: z.string(), description: z.string().nullable(), memberCount: z.number() }),

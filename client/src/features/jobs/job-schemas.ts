@@ -44,6 +44,8 @@ export const jobSchema = z.object({
   application: jobApplicationSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Only community job lists send it; `null` for jobs shared before share times were recorded. */
+  sharedAt: z.string().nullable().optional(),
 })
 
 export type Job = z.infer<typeof jobSchema>

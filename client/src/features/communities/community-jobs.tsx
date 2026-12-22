@@ -1,12 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { SearchX, Telescope } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
 import { LoadingSkeleton } from '@/components/shared/loading-skeleton'
 import { Pagination } from '@/components/shared/pagination'
 import { Button } from '@/components/ui/button'
-import { removeCommunityJob } from '@/features/communities/communities-api'
+import { communityKeys, markCommunityJobsSeen, removeCommunityJob } from '@/features/communities/communities-api'
 import {
   JOB_REMOVED,
   NO_JOBS_DESCRIPTION,
@@ -64,6 +65,40 @@ export function CommunityJobs({ community }: { community: Community }) {
   const { q, page } = params
   const jobs = useCommunityJobs(community.id, params)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const queryClient = useQueryClient()
+  // The tags compare with the seen time from when the tab was opened, so they stay after the count is cleared.
+  const [openedSeenAt] = useState(community.jobsSeenAt)
+  const lastUpToRef = useRef<string | null>(null)
+
+  const rows = jobs.data?.jobs
+  const newestSharedAt = rows?.[0]?.sharedAt ?? null
+  const canMarkSeen = page === 1 && q === '' && !jobs.isPlaceholderData
+
+  useEffect(() => {
+    if (!canMarkSeen || !newestSharedAt) return
+    if (Date.parse(newestSharedAt) <= Date.parse(community.jobsSeenAt)) return
+    // StrictMode runs effects twice; the same upTo is never sent twice, and a successful one is never repeated.
+    if (lastUpToRef.current === newestSharedAt) return
+    lastUpToRef.current = newestSharedAt
+
+    void markCommunityJobsSeen(community.id, newestSharedAt).then(
+      (seen) => {
+        queryClient.setQueryData<Community>(communityKeys.detail(community.id), (current) =>
+          current ? { ...current, jobsSeenAt: seen.jobsSeenAt } : current,
+        )
+        void queryClient.invalidateQueries({ queryKey: communityKeys.newJobs })
+      },
+      () => {
+        // Not shown; the next refresh tries again, and no state changed here so it cannot loop.
+        lastUpToRef.current = null
+      },
+    )
+  }, [canMarkSeen, community.id, community.jobsSeenAt, jobs.dataUpdatedAt, newestSharedAt, queryClient])
+
+  const isNewJob = (job: Job) =>
+    !job.isOwner &&
+    typeof job.sharedAt === 'string' &&
+    Date.parse(job.sharedAt) > Date.parse(openedSeenAt)
 
   const changePage = (next: number) => {
     setPage(next)
@@ -107,6 +142,7 @@ export function CommunityJobs({ community }: { community: Community }) {
         <JobList
           jobs={rows}
           isRefreshing={jobs.isPlaceholderData}
+          isNewJob={isNewJob}
           renderActions={community.role === 'MEMBER' ? undefined : (job) => <RemoveJobButton communityId={community.id} job={job} />}
         />
         <Pagination pagination={pagination} onPageChange={changePage} />

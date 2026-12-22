@@ -17,6 +17,7 @@ import {
   TAB_LABELS,
   TABS_LABEL,
 } from '@/features/communities/communities-copy'
+import { CommunityAvatar } from '@/features/communities/community-avatar'
 import { CommunityJobs } from '@/features/communities/community-jobs'
 import { CommunityMembers } from '@/features/communities/community-members'
 import type { Community } from '@/features/communities/community-schemas'
@@ -111,6 +112,7 @@ export function CommunityPage() {
     <>
       {back}
       <PageHeader
+        media={<CommunityAvatar community={community} size={56} />}
         title={community.name}
         description={
           <>

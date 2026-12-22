@@ -1,18 +1,23 @@
 import {
   communityBodySchema,
   communityListSchema,
+  communitySeenSchema,
   inviteSchema,
   joinRequestListSchema,
   memberListSchema,
+  newJobsSchema,
   type Community,
   type CommunityList,
+  type CommunitySeen,
   type Invite,
   type JoinRequestList,
   type MemberList,
+  type NewJobs,
   type SharingPolicy,
 } from '@/features/communities/community-schemas'
 import { jobListSchema, type JobList } from '@/features/jobs/job-schemas'
 import { EXPLORE_PAGE_SIZE, type ExploreParams } from '@/features/jobs/jobs-api'
+import { env } from '@/lib/env'
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/services/api-client'
 import { parseResponse } from '@/services/parse-response'
 
@@ -23,6 +28,7 @@ import { parseResponse } from '@/services/parse-response'
 export const communityKeys = {
   all: ['communities'] as const,
   list: ['communities', 'list'] as const,
+  newJobs: ['communities', 'new-jobs'] as const,
   detail: (id: string) => ['communities', 'detail', id] as const,
   members: (id: string, page: number) => ['communities', 'members', id, page] as const,
   requests: (id: string) => ['communities', 'requests', id] as const,
@@ -38,6 +44,36 @@ export interface CommunityText {
 
 export async function fetchCommunities(signal?: AbortSignal): Promise<CommunityList> {
   return parseResponse(communityListSchema, await apiGet<unknown>('/communities', { signal }))
+}
+
+export async function fetchNewJobs(signal?: AbortSignal): Promise<NewJobs> {
+  return parseResponse(newJobsSchema, await apiGet<unknown>('/communities/new-jobs', { signal }))
+}
+
+/** The address of a community's picture, versioned so a new picture is not masked by the browser cache. */
+export function communityPictureUrl(community: Pick<Community, 'id' | 'pictureVersion'>): string | null {
+  if (!community.pictureVersion) return null
+  const id = encodeURIComponent(community.id)
+  const version = encodeURIComponent(community.pictureVersion)
+  return `${env.apiBaseUrl}/communities/${id}/picture?v=${version}`
+}
+
+/** Marks the community's jobs up to `upTo` (the newest share time on screen) as seen. */
+export async function markCommunityJobsSeen(id: string, upTo: string): Promise<CommunitySeen> {
+  return parseResponse(communitySeenSchema, await apiPost<unknown>(`/communities/${id}/jobs/seen`, { upTo }))
+}
+
+export async function uploadCommunityPicture(id: string, picture: Blob): Promise<Community> {
+  return parseResponse(
+    communityBodySchema,
+    await apiPost<unknown>(`/communities/${id}/picture`, picture, {
+      headers: { 'Content-Type': picture.type || 'image/jpeg' },
+    }),
+  ).community
+}
+
+export async function deleteCommunityPicture(id: string): Promise<Community> {
+  return parseResponse(communityBodySchema, await apiDelete<unknown>(`/communities/${id}/picture`)).community
 }
 
 export async function fetchCommunity(id: string, signal?: AbortSignal): Promise<Community> {

@@ -9,6 +9,7 @@ import {
   fetchInvite,
   fetchJoinRequests,
   fetchMembers,
+  fetchNewJobs,
 } from '@/features/communities/communities-api'
 import { ACTION_FAILED } from '@/features/communities/communities-copy'
 import { isJobId, jobKeys, type ExploreParams } from '@/features/jobs/jobs-api'
@@ -17,8 +18,25 @@ import { describeError } from '@/lib/describe-error'
 /** Community ids have the same form as job ids; anything else is never requested. */
 export const isCommunityId = isJobId
 
-export function useCommunities() {
-  return useQuery({ queryKey: communityKeys.list, queryFn: ({ signal }) => fetchCommunities(signal) })
+/** Counts and lists refresh every 30 s while the page is visible, and on returning to it. */
+const LIVE_QUERY = {
+  refetchInterval: 30_000,
+  refetchOnWindowFocus: true,
+  staleTime: 0,
+} as const
+
+/** `live` keeps the list fresh while it is on screen; a form that only picks a community does not need it. */
+export function useCommunities({ live = false }: { live?: boolean } = {}) {
+  return useQuery({
+    queryKey: communityKeys.list,
+    queryFn: ({ signal }) => fetchCommunities(signal),
+    ...(live && LIVE_QUERY),
+  })
+}
+
+/** The new-job count for the sidebar and every community row. */
+export function useNewJobs() {
+  return useQuery({ queryKey: communityKeys.newJobs, queryFn: ({ signal }) => fetchNewJobs(signal), ...LIVE_QUERY })
 }
 
 export function useCommunity(id: string) {
@@ -35,6 +53,7 @@ export function useCommunityJobs(id: string, params: ExploreParams) {
     queryKey: communityKeys.jobs(id, params),
     queryFn: ({ signal }) => fetchCommunityJobs(id, params, signal),
     placeholderData: keepPreviousData,
+    ...LIVE_QUERY,
   })
 }
 

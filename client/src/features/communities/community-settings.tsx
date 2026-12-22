@@ -18,6 +18,7 @@ import {
   SHARING_TITLE,
 } from '@/features/communities/communities-copy'
 import { CommunityForm } from '@/features/communities/community-form'
+import { CommunityPictureForm } from '@/features/communities/community-picture-form'
 import { SHARING_POLICIES, type Community, type SharingPolicy } from '@/features/communities/community-schemas'
 import { useCommunityAction } from '@/features/communities/use-communities'
 
@@ -63,6 +64,7 @@ export function CommunitySettings({ community }: { community: Community }) {
 
   return (
     <div className="flex flex-col gap-10">
+      <CommunityPictureForm community={community} />
       <SharingRule community={community} />
       <section aria-labelledby="community-details" className="flex flex-col gap-4">
         <h2 id="community-details" className="text-lg font-semibold">
