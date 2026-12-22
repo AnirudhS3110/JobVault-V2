@@ -193,17 +193,23 @@ function ExperienceSlider({ value, onChange }: { value: number | undefined; onCh
   const urlPosition = value === undefined ? EXPERIENCE_ANY_POSITION : value
   const [draft, setDraft] = useState(urlPosition)
   const [seen, setSeen] = useState(urlPosition)
+  const [sent, setSent] = useState<number | null>(null)
 
+  // Follow the URL (back button, Clear all), except when it only confirms what this slider sent: the person may have
+  // moved it again meanwhile, and it must not jump back under their finger.
   if (urlPosition !== seen) {
     setSeen(urlPosition)
-    setDraft(urlPosition)
+    setSent(null)
+    if (urlPosition !== sent) setDraft(urlPosition)
   }
 
   const commit = useCallback(
     (position: number) => {
       const next = position === EXPERIENCE_ANY_POSITION ? null : position
       const current = value === undefined ? null : value
-      if (next !== current) onChange(next)
+      if (next === current) return
+      setSent(position)
+      onChange(next)
     },
     [onChange, value],
   )

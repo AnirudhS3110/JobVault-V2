@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { activeFilterCount } from '@/features/jobs/explore-filters'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useStickyTop } from '@/hooks/use-sticky-top'
 import { JobFilterPanel } from '@/features/jobs/job-filter-panel'
 import { JobList } from '@/features/jobs/job-list'
 import {
@@ -55,6 +56,8 @@ export function ExplorePage() {
   const isWidePanel = useMediaQuery(PANEL_QUERY)
   const [sheetOpen, setSheetOpen] = useState(false)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const panelTop = useStickyTop(panelRef, isWidePanel)
   const applied = activeFilterCount(params)
 
   const changePage = (next: number) => {
@@ -150,8 +153,10 @@ export function ExplorePage() {
       <div className={cn('flex min-w-0 flex-col gap-6', isWidePanel && 'flex-row items-start')}>
         {isWidePanel && (
           <aside
+            ref={panelRef}
             aria-label="Job filters"
-            className="sticky top-6 max-h-[calc(100svh-3rem)] w-[21.875rem] shrink-0 overflow-y-auto rounded-xl border border-border bg-card shadow-sm"
+            style={{ top: panelTop }}
+            className="sticky w-[21.875rem] shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm"
           >
             {filterPanel(false)}
           </aside>
