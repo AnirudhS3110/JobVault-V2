@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import type { QueryClient } from '@tanstack/react-query'
 import { vi } from 'vitest'
-import { dashboardKeys } from '@/features/dashboard/dashboard-api'
+import { contactKeys } from '@/features/contacts/contacts-api'
 import { jobKeys } from '@/features/jobs/jobs-api'
 import { fakeAiKeyServer, makeAiKey } from '@/test/ai-key-handlers'
 import { meSignedIn } from '@/test/auth-handlers'
@@ -66,15 +66,15 @@ export async function reviewForm() {
 export const waitUntil = (check: () => void) => waitFor(check, LOAD_WAIT)
 
 /**
- * Puts a finished copy of the dashboard and of Explore in the cache (nothing is watching them), and returns what to
+ * Puts a finished copy of the HR contacts and of Explore in the cache (nothing is watching them), and returns what to
  * ask afterwards: did adding a job mark them out of date, so the next visit loads them again?
  */
 export function watchCaches(queryClient: QueryClient) {
   const explore = jobKeys.explore({ q: '', page: 1 })
-  queryClient.setQueryData(dashboardKeys.all, { counts: {}, applicationsByStatus: {} })
+  queryClient.setQueryData(contactKeys.all, {})
   queryClient.setQueryData(explore, { jobs: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } })
   return {
-    dashboardOutOfDate: () => queryClient.getQueryState(dashboardKeys.all)?.isInvalidated === true,
+    contactsOutOfDate: () => queryClient.getQueryState(contactKeys.all)?.isInvalidated === true,
     exploreOutOfDate: () => queryClient.getQueryState(explore)?.isInvalidated === true,
   }
 }

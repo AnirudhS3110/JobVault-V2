@@ -22,12 +22,12 @@ describe('CrashScreen, page variant', () => {
     expect(screen.getByText(/trying again often fixes it/i)).toBeInTheDocument()
   })
 
-  it('offers Try again and a link to the dashboard, and brings no landmark of its own', async () => {
+  it('offers Try again and a link to the tracker, and brings no landmark of its own', async () => {
     const onRetry = renderScreen('page')
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Go to tracker' })).toHaveAttribute('href', '/')
     expect(screen.queryByRole('main')).not.toBeInTheDocument()
   })
 })

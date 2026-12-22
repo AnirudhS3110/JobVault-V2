@@ -33,7 +33,6 @@ export const NO_JOBS_YET = 'No jobs yet'
 export const YESTERDAY = 'Yesterday'
 export const NEW_TAG = 'New'
 export const newJobsLabel = (count: number) => `${count} ${count === 1 ? 'new job' : 'new jobs'}`
-export const openNavigationLabel = (count: number) => (count > 0 ? `Open navigation, ${newJobsLabel(count)} in communities` : 'Open navigation')
 
 export const LOADING_COMMUNITY = 'Loading the community'
 export const LOAD_COMMUNITY_ERROR = "Couldn't load this community"

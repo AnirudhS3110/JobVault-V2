@@ -391,13 +391,12 @@ describe('Edit job page', () => {
   })
 
   describe('after a save', () => {
-    it('updates the cached job page and reloads Explore, the tracker and the dashboard', async () => {
+    it('updates the cached job page and reloads Explore and the tracker', async () => {
       const user = userEvent.setup()
       const { queryClient } = open()
       await title()
       queryClient.setQueryData(['jobs', 'explore', { q: '', page: 1 }], { jobs: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } })
       queryClient.setQueryData(['applications', 'list', 'SAVED'], { pages: [], pageParams: [] })
-      queryClient.setQueryData(['dashboard'], { counts: {} })
       await replace(user, /Job title/, 'Renamed')
       await user.click(save())
 
@@ -405,7 +404,6 @@ describe('Edit job page', () => {
       expect(queryClient.getQueryData<{ title: string }>(['jobs', 'detail', ID])?.title).toBe('Renamed')
       expect(queryClient.getQueryState(['jobs', 'explore', { q: '', page: 1 }])?.isInvalidated).toBe(true)
       expect(queryClient.getQueryState(['applications', 'list', 'SAVED'])?.isInvalidated).toBe(true)
-      expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
     })
 
     it('shows the new title in the list when the person goes back', async () => {

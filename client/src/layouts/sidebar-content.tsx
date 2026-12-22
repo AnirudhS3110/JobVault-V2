@@ -42,13 +42,12 @@ export function SidebarContent({ collapsed = false, onToggleCollapsed }: Sidebar
       </div>
       <nav aria-label="Main" className="flex-1">
         <ul className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => {
+          {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
             const communityCount = to === '/communities' ? newJobCount : 0
             return (
               <li key={to} className="group relative">
                 <NavLink
                   to={to}
-                  end={end}
                   className={({ isActive }) =>
                     cn(
                       'relative flex min-h-11 items-center rounded-lg text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:min-h-9',

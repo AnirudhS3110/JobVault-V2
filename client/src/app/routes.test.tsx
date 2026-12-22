@@ -2,21 +2,21 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { meSignedIn } from '@/test/auth-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
-// The signed-in landing page is the dashboard, which asks for its numbers (unhandled requests fail the test).
+// The signed-in landing page is the tracker, which asks for its records (unhandled requests fail the test).
 beforeEach(() => {
-  server.use(dashboardOk())
+  server.use(trackerEmpty())
 })
 
 describe('application routes', () => {
-  it('renders the dashboard inside the main landmark', async () => {
+  it('opens the tracker from the home address, inside the main landmark', async () => {
     server.use(meSignedIn())
     renderApp('/')
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Tracker' })
     expect(screen.getByRole('main')).toContainElement(heading)
   })
 
@@ -24,7 +24,7 @@ describe('application routes', () => {
     server.use(meSignedIn())
     renderApp('/')
 
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
     const skipLink = screen.getByRole('link', { name: 'Skip to main content' })
     expect(skipLink).toHaveAttribute('href', '#main-content')
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
@@ -37,7 +37,7 @@ describe('application routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Back to home' }))
 
-    expect(router.state.location.pathname).toBe('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/tracker')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tracker' })).toBeInTheDocument()
   })
 })

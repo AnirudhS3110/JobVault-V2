@@ -19,6 +19,8 @@ describe('isPublicIpAddress: IPv4', () => {
     '192.169.0.1',
     '198.17.255.255',
     '198.20.0.1',
+    '168.63.129.15', // just below Azure's platform address
+    '168.63.129.17', // just above it
     '223.255.255.255',
   ])('treats %s as public', (address) => {
     expect(isPublicIpAddress(address)).toBe(true);
@@ -35,6 +37,7 @@ describe('isPublicIpAddress: IPv4', () => {
     '127.255.255.254',
     '169.254.169.254', // cloud metadata endpoint
     '169.254.0.1',
+    '168.63.129.16', // Azure platform address
     '172.16.0.1',
     '172.31.255.255',
     '192.0.0.1',
@@ -78,6 +81,7 @@ describe('isPublicIpAddress: IPv6', () => {
     '::ffff:7f00:1',
     '::ffff:10.0.0.1',
     '::ffff:169.254.169.254',
+    '::ffff:168.63.129.16',
     '64:ff9b::7f00:1', // NAT64 for 127.0.0.1
     '64:ff9b:1::1', // local-use NAT64
     'fe80::1',

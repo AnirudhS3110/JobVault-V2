@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dashboardKeys } from '@/features/dashboard/dashboard-api'
 import { applicationKeys } from '@/features/applications/applications-api'
 import { jobKeys } from '@/features/jobs/jobs-api'
 import { meSignedIn } from '@/test/auth-handlers'
@@ -155,7 +154,7 @@ describe('saving a job from Explore', () => {
     expect(screen.getByRole('button', { name: 'Unsave Backend Engineer' })).toBeInTheDocument()
   })
 
-  it('refreshes the jobs, the tracker and the dashboard after a save, and after a failed one', async () => {
+  it('refreshes the jobs and the tracker after a save, and after a failed one', async () => {
     const user = userEvent.setup()
     const { queryClient } = openExplore()
     const spy = vi.spyOn(queryClient, 'invalidateQueries')
@@ -167,14 +166,13 @@ describe('saving a job from Explore', () => {
     const keys = spy.mock.calls.map(([filters]) => filters?.queryKey)
     expect(keys).toContainEqual(jobKeys.all)
     expect(keys).toContainEqual(applicationKeys.all)
-    expect(keys).toContainEqual(dashboardKeys.all)
 
     spy.mockClear()
     server.use(unsaveFails(500, 'INTERNAL_SERVER_ERROR'))
     await user.click((await row()).getByRole('button', { name: 'Unsave Backend Engineer' }))
     await confirmRemoval(user)
     await saidError("Couldn't remove this job from your tracker")
-    expect(spy.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(dashboardKeys.all)
+    expect(spy.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(applicationKeys.all)
   })
 
   it('treats a 200 for a job that was already tracked as saved', async () => {
