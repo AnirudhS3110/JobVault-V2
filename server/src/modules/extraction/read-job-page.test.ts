@@ -28,6 +28,7 @@ const NO_FIELDS: JobReading['fields'] = {
   internshipDuration: null,
   skills: [],
   closingDate: null,
+  applicationUrl: null,
 };
 
 type Changes = Partial<Omit<JobReading, 'fields'>> & { fields?: Partial<JobReading['fields']> };
@@ -291,6 +292,16 @@ describe('readJobPage', () => {
       data: { title: 'Backend Engineer', company: 'Acme', usedAi: true, aiModel: 'the-model' },
       dropped: ['salary'],
     });
+  });
+
+  it('fills in the application link, and shows Gemini the address behind "Apply here"', async () => {
+    const { ai, extract } = gemini(answer({ fields: { title: 'Backend Engineer', applicationUrl: 'https://acme.com/apply/1' } }));
+    const withLink = html(`<main><h1>Backend Engineer</h1><p>${LONG}</p><a href="/apply/1">Apply here</a></main>`);
+
+    const outcome = await readJobPage({ html: withLink, url: 'https://acme.com/jobs/1', isLinkedIn: false, ai });
+
+    expect(extract.mock.calls[0]?.[0]).toContain('Link: Apply here -> https://acme.com/apply/1');
+    expect(outcome).toMatchObject({ ok: true, data: { applicationUrl: 'https://acme.com/apply/1' } });
   });
 
   it('shows Gemini the content of the page', async () => {

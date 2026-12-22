@@ -45,6 +45,7 @@ const NO_FIELDS: JobReading['fields'] = {
   internshipDuration: null,
   skills: [],
   closingDate: null,
+  applicationUrl: null,
 };
 /** A reading by the model: one job, with only the given values. */
 const answer = (fields: Partial<JobReading['fields']> = {}, changes: Partial<JobReading> = {}): JobReadResult => ({

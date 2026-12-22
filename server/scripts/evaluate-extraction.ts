@@ -175,7 +175,7 @@ function loadPostings(options: Options): Posting[] {
 
 function readPage(posting: Posting): { html: string; page: PageExtraction | null } {
   const html = readFileSync(join(EVALUATION_DIR, 'pages', `${posting.name}.html`), 'utf8');
-  return { html, page: posting.linkedIn ? extractFromLinkedIn(html) : extractFromHtml(html) };
+  return { html, page: posting.linkedIn ? extractFromLinkedIn(html) : extractFromHtml(html, posting.url) };
 }
 
 /** Asks Gemini once for each content and replays the answer after that. */
@@ -313,7 +313,7 @@ async function runPostings(
     const callsBefore = countCalls();
     const { html, page } = readPage(posting);
     const recorder = createRecordingExtractor(ai);
-    const read = await readJobPage({ html, isLinkedIn: posting.linkedIn, ai: recorder });
+    const read = await readJobPage({ html, url: posting.url, isLinkedIn: posting.linkedIn, ai: recorder });
     const seconds = Math.round((Date.now() - startedAt) / 10) / 100;
     const raw = recorder.answer();
     const combined: Outcome = read.ok ? { kind: 'draft', draft: read.data } : { kind: 'refused', code: read.code };
@@ -362,7 +362,7 @@ async function replaySavedPage(posting: Posting, saved: SavedPage): Promise<Part
       return Promise.resolve(saved.result);
     },
   };
-  const read = await readJobPage({ html, isLinkedIn: posting.linkedIn, ai: replay });
+  const read = await readJobPage({ html, url: posting.url, isLinkedIn: posting.linkedIn, ai: replay });
   const combined: Outcome = read.ok ? { kind: 'draft', draft: read.data } : { kind: 'refused', code: read.code };
   return {
     combined,

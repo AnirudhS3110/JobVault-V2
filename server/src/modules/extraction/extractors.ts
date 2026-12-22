@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { CheerioAPI } from 'cheerio';
 import { findSiteJobData, type SiteJobData } from './job-data.js';
+import { applyLinkLines } from './page-links.js';
 import { clean, readVisiblePage, type Heading } from './page-text.js';
 
 /** What a page says, collected for the language model and for the checks on its answer. */
@@ -79,10 +80,13 @@ function mainHeadings(headings: readonly Heading[]): string[] {
   return headings.filter(({ level }) => level === headings[0]?.level).map(({ text }) => text);
 }
 
-/** Collects what a page says about its job. Nothing is guessed, and nothing here picks a title. */
-export function extractFromHtml(html: string): PageExtraction {
+/**
+ * Collects what a page says about its job. Nothing is guessed, and nothing here picks a title.
+ * `pageUrl` is where the page was found, to complete its relative links.
+ */
+export function extractFromHtml(html: string, pageUrl?: string): PageExtraction {
   const $ = cheerio.load(html.slice(0, MAX_HTML_CHARS));
-  const { text, headings } = readVisiblePage($);
+  const { text, headings, links } = readVisiblePage($);
   const visibleText = text.slice(0, MAX_PAGE_TEXT_CHARS).trim();
   const titles = pageTitles($);
   const site = metaContent($, 'og:site_name');
@@ -93,6 +97,7 @@ export function extractFromHtml(html: string): PageExtraction {
     ...titles.map((title) => `Page title: ${title}`),
     ...(site === null ? [] : [`Site: ${site}`]),
     ...headingTexts.map((heading) => `Heading: ${heading}`),
+    ...applyLinkLines($, links, visibleText, pageUrl),
   ];
   return { jobData, ...buildPageContent(facts, jobData, visibleText), visibleText };
 }

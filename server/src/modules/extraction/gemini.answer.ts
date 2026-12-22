@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { departmentSchema, type DepartmentCode } from '../departments.js';
 import { extractedJobDataSchema, type ExtractedJobData } from './extraction.data.js';
 import { isDateStated, isStated } from './gemini.grounding.js';
+import { addressesIn, toWebAddress, withoutLinkLines } from './page-links.js';
 
 /**
  * What Gemini is asked to return, and the check of every value it does return. The check is done
@@ -21,6 +22,7 @@ export type CheckedFields = Pick<
   | 'salary'
   | 'internshipDuration'
   | 'department'
+  | 'applicationUrl'
   | 'skills'
   | 'closingDate'
 >;
@@ -51,6 +53,7 @@ const requestedAnswer = z.object({
   internshipDuration: nullableText,
   skills: z.array(z.string()),
   closingDate: z.iso.date().nullable(),
+  applicationUrl: nullableText,
   descriptionFirstLine: z.number().int().nullable(),
   descriptionLastLine: z.number().int().nullable(),
 });
@@ -80,6 +83,7 @@ function isBlank(value: unknown): boolean {
 export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'model'> {
   const answer = answerSchema.parse(raw);
   const dropped = new Set<string>();
+  const statedText = withoutLinkLines(content);
 
   /** The value, when it is good. Otherwise null, and `field` is noted as dropped unless it was blank. */
   function check(
@@ -92,7 +96,7 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
       return null;
     }
     const fitting = limit.safeParse(value);
-    if (fitting.success && fitting.data !== null && isOnPage(fitting.data, content)) {
+    if (fitting.success && fitting.data !== null && isOnPage(fitting.data, statedText)) {
       return fitting.data;
     }
     dropped.add(field);
@@ -142,6 +146,19 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     return null;
   }
 
+  /** The full address, only when the page has exactly that one: a changed address leads elsewhere. */
+  function checkApplicationUrl(value: unknown): string | null {
+    if (isBlank(value)) {
+      return null;
+    }
+    const address = typeof value === 'string' ? toWebAddress(value) : null;
+    if (address !== null && LIMITS.applicationUrl.safeParse(address).success && addressesIn(content).has(address)) {
+      return address;
+    }
+    dropped.add('applicationUrl');
+    return null;
+  }
+
   const fields: CheckedFields = {
     title: check('title', LIMITS.title, answer.title),
     company: check('company', LIMITS.company, answer.company),
@@ -154,6 +171,7 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     internshipDuration: check('internshipDuration', LIMITS.internshipDuration, answer.internshipDuration),
     skills: firstSkills(checkList('skills', LIMITS.skills.element, answer.skills)),
     closingDate: check('closingDate', LIMITS.closingDate, answer.closingDate, isDateStated),
+    applicationUrl: checkApplicationUrl(answer.applicationUrl),
   };
 
   const first = answer.descriptionFirstLine;

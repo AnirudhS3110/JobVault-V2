@@ -145,11 +145,11 @@ function isIcon(element: PageElement): boolean {
 }
 
 /**
- * The visible text of a page and its headings, without menus, footers and cookie notices. The main
+ * The visible text of a page, its headings and its links, without menus, footers and cookie notices. The main
  * content comes first. What stands around it follows, because some sites put the place or the title
  * there. Headings around a main content that has its own title are left out: they name other things.
  */
-export function readVisiblePage($: CheerioAPI): { text: string; headings: Heading[] } {
+export function readVisiblePage($: CheerioAPI): { text: string; headings: Heading[]; links: PageElement[] } {
   const body = $('body').toArray();
   const isMenu = ({ tagName }: PageElement): boolean => tagName === 'nav' || tagName === 'footer';
   const lengthOf = (element: PageElement): number => readText([element], (child) => isHidden(child) || isMenu(child)).length;
@@ -199,5 +199,6 @@ export function readVisiblePage($: CheerioAPI): { text: string; headings: Headin
     .map((element) => ({ level: Number(element.tagName.charAt(1)), text: clean(readText([element], isDropped), 200) ?? '' }))
     .filter((heading) => heading.text !== '')
     .sort((a, b) => a.level - b.level);
-  return { text: [mainText, around].filter((text) => text !== '').join('\n\n'), headings };
+  const links = $('a[href]').toArray().filter(isShown);
+  return { text: [mainText, around].filter((text) => text !== '').join('\n\n'), headings, links };
 }

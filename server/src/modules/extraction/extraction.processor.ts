@@ -269,7 +269,7 @@ export async function processExtractionTask(
     }
 
     await stage('EXTRACTING_METADATA');
-    const outcome = await readJobPage({ html: page.html, isLinkedIn, ai });
+    const outcome = await readJobPage({ html: page.html, url: page.finalUrl, isLinkedIn, ai });
     if (!outcome.ok) {
       throw new TaskFailure(outcome.code);
     }

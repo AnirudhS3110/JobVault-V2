@@ -60,4 +60,5 @@ export const EXTRACTED_FIELDS_FOR_AI = [
   'experience',
   'salary',
   'internshipDuration',
+  'applicationUrl',
 ] as const;

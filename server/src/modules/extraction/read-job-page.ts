@@ -114,13 +114,15 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
 
 export async function readJobPage(input: {
   html: string;
+  /** Where the page was found, to complete its relative links. */
+  url?: string;
   isLinkedIn: boolean;
   ai: GeminiExtractor;
 }): Promise<PageReadOutcome> {
-  const { html, isLinkedIn, ai } = input;
+  const { html, url, isLinkedIn, ai } = input;
   let page: PageExtraction | null;
   try {
-    page = isLinkedIn ? extractFromLinkedIn(html) : extractFromHtml(html);
+    page = isLinkedIn ? extractFromLinkedIn(html) : extractFromHtml(html, url);
     if (!page || (!isLinkedIn && looksLikeAccessBarrier(html, page))) {
       return { ok: false, code: 'ACCESS_RESTRICTED' };
     }

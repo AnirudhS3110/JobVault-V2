@@ -24,6 +24,7 @@ const GOOD = {
   internshipDuration: null,
   skills: ['Node.js', 'MongoDB'],
   closingDate: '2027-03-31',
+  applicationUrl: null,
   descriptionFirstLine: null,
   descriptionLastLine: null,
 };
@@ -104,6 +105,7 @@ describe('successful extraction', () => {
           internshipDuration: null,
           skills: ['Node.js', 'MongoDB'],
           closingDate: '2027-03-31',
+          applicationUrl: null,
         },
         description: null,
         model: 'primary-model',
