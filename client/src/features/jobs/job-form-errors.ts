@@ -15,6 +15,8 @@ const FIELDS: readonly JobFormField[] = [
   'closingDate',
   'skills',
   'description',
+  'contactEmails',
+  'contactPhones',
   'visibility',
   'communityIds',
 ]

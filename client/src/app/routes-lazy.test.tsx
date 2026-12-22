@@ -41,6 +41,7 @@ describe('the route table', () => {
       'contributions',
       'communities',
       'communities/:id',
+      'contacts',
       'invite/:code',
       'profile',
       'contributions/:id/edit',

@@ -29,6 +29,7 @@ describe('the title of every route', () => {
     ['/profile', 'Profile – JobVault'],
     ['/communities', 'Communities – JobVault'],
     ['/communities/665f1c2e9b1e8a0012345678', 'Community – JobVault'],
+    ['/contacts', 'HR contacts – JobVault'],
     ['/invite/aaaaaaaaaaaaaaaaaaaaaa', 'Invitation – JobVault'],
     ['/contributions', 'My contributions – JobVault'],
     ['/contributions/665f1c2e9b1e8a0012345678/edit', 'Edit job – JobVault'],

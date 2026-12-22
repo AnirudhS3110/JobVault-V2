@@ -72,6 +72,8 @@ describe('Add job: enter it by hand', () => {
       closingDate: null,
       skills: [],
       description: null,
+      contactEmails: [],
+      contactPhones: [],
       visibility: 'PUBLIC',
     })
     expect(toastSuccess).toHaveBeenCalledWith('Job added')

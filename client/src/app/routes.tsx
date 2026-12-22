@@ -64,6 +64,7 @@ export const routes: RouteObject[] = [
               { path: 'contributions', handle: { title: 'My contributions' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/contributions/contributions-page'), 'ContributionsPage') },
               { path: 'communities', handle: { title: 'Communities' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/communities-page'), 'CommunitiesPage') },
               { path: 'communities/:id', handle: { title: 'Community' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/community-page'), 'CommunityPage') },
+              { path: 'contacts', handle: { title: 'HR contacts' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/contacts/contacts-page'), 'ContactsPage') },
               // Where an invite link leads. A visitor signs in first and is brought back (features/auth/route-guards.tsx).
               { path: 'invite/:code', handle: { title: 'Invitation' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/communities/invite-page'), 'InvitePage') },
               // Reached from the user menu, so it has no navigation item.

@@ -211,6 +211,25 @@ describe('Add job: checking the draft', () => {
     expect(screen.getByRole('button', { name: 'Enter it by hand' })).toBeInTheDocument()
   })
 
+  it('keeps what was typed and sends the extracted HR contacts in the confirm body', async () => {
+    const { user, fake } = await openReview({
+      contactEmails: ['careers@acme.example', 'hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    })
+    expect(screen.getByRole('list', { name: 'Added HR emails' })).toHaveTextContent('careers@acme.examplehr@acme.example')
+    expect(screen.getByRole('list', { name: 'Added HR phone numbers' })).toHaveTextContent('+91 98765 43210')
+
+    await user.type(screen.getByLabelText('HR phone numbers'), '+1 (415) 555-2671{Enter}')
+    await user.click(screen.getByRole('radio', { name: /Private/ }))
+    await user.click(screen.getByRole('button', { name: 'Add job' }))
+
+    await screen.findByRole('heading', { name: 'The new job' }, { timeout: 4000 })
+    expect(fake.confirms[0]?.body).toMatchObject({
+      contactEmails: ['careers@acme.example', 'hr@acme.example'],
+      contactPhones: ['+91 98765 43210', '+1 (415) 555-2671'],
+    })
+  })
+
   it('goes back to the link form with "Use another link"', async () => {
     const { user, router } = await openReview()
     await user.click(screen.getByRole('button', { name: 'Use another link' }))

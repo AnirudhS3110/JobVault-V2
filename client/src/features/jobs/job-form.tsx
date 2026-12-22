@@ -11,14 +11,22 @@ import {
   characterCounter,
   CLEAR_DATE,
   DEPARTMENT_NOT_STATED,
+  EMAIL_DUPLICATE,
+  emailTooLong,
   FIELD_HELP,
   FIELD_LABELS,
+  HR_EMAILS_LIST_LABEL,
+  HR_PHONES_LIST_LABEL,
+  PHONE_DUPLICATE,
+  phoneTooLong,
   SECTION_ABOUT,
   SKILLS_LIST_LABEL,
   SECTION_BASICS,
   SECTION_DETAILS,
   SKILL_DUPLICATE,
   skillTooLong,
+  tooManyEmails,
+  tooManyPhones,
   tooManySkills,
   VISIBILITY_COMMUNITY_HELP,
   VISIBILITY_COMMUNITY_LABEL,
@@ -28,7 +36,7 @@ import {
   VISIBILITY_PUBLIC_LABEL,
 } from '@/features/jobs/job-form-copy'
 import { mapServerErrors } from '@/features/jobs/job-form-errors'
-import { jobFormSchema, type JobFormInput, type JobFormValues } from '@/features/jobs/job-form-schema'
+import { contactPhoneDigits, jobFormSchema, type JobFormInput, type JobFormValues } from '@/features/jobs/job-form-schema'
 import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
 import { JOB_LIMITS } from '@/features/jobs/job-limits'
 import { JOB_DEPARTMENT_LABELS } from '@/features/jobs/jobs-copy'
@@ -57,13 +65,12 @@ interface JobFormProps {
   actions?: ReactNode
 }
 
-/** The first message of the skills field: the list's own, or the one of the first skill that is wrong. */
-function skillsMessage(errors: FieldErrors<JobFormInput>): string | undefined {
-  const skills = errors.skills
-  if (!skills) return undefined
-  if (skills.message) return skills.message
-  if (skills.root?.message) return skills.root.message
-  const items: unknown = skills
+/** The first message of a list field: the list's own, or the one of the first item that is wrong. */
+function listMessage(error: FieldErrors<JobFormInput>['skills']): string | undefined {
+  if (!error) return undefined
+  if (error.message) return error.message
+  if (error.root?.message) return error.root.message
+  const items: unknown = error
   if (!Array.isArray(items)) return undefined
   for (const item of items as unknown[]) {
     const itemMessage = typeof item === 'object' && item !== null && 'message' in item ? item.message : undefined
@@ -72,7 +79,7 @@ function skillsMessage(errors: FieldErrors<JobFormInput>): string | undefined {
   return undefined
 }
 
-type TextField = Exclude<keyof JobFormInput, 'skills' | 'visibility' | 'communityIds'>
+type TextField = Exclude<keyof JobFormInput, 'skills' | 'contactEmails' | 'contactPhones' | 'visibility' | 'communityIds'>
 
 /**
  * The form for a job: every field of docs/API.md "Jobs", with the server's limits. Used to edit a job (Stage 7) and to
@@ -204,7 +211,7 @@ export function JobForm({
           id="job-skills"
           label={FIELD_LABELS.skills}
           help={FIELD_HELP.skills}
-          error={skillsMessage(errors)}
+          error={listMessage(errors.skills)}
           aside={<p className="shrink-0 text-muted-foreground tabular-nums">{characterCounter(skills.length, JOB_LIMITS.skills)}</p>}
         >
           <Controller
@@ -237,6 +244,55 @@ export function JobForm({
           }
         >
           <Textarea id="job-description" rows={10} {...text('description')} />
+        </JobFormField>
+        <JobFormField
+          id="job-contactEmails"
+          label={FIELD_LABELS.contactEmails}
+          help={FIELD_HELP.contactEmails}
+          error={listMessage(errors.contactEmails)}
+        >
+          <Controller
+            control={control}
+            name="contactEmails"
+            render={({ field }) => (
+              <TagInput
+                id="job-contactEmails"
+                listLabel={HR_EMAILS_LIST_LABEL}
+                values={field.value}
+                onChange={field.onChange}
+                maxItems={JOB_LIMITS.contactEmails}
+                maxLength={JOB_LIMITS.contactEmail}
+                messages={{ duplicate: EMAIL_DUPLICATE, tooLong: emailTooLong, tooMany: tooManyEmails }}
+                invalid={Boolean(errors.contactEmails)}
+                describedBy="job-contactEmails-help"
+              />
+            )}
+          />
+        </JobFormField>
+        <JobFormField
+          id="job-contactPhones"
+          label={FIELD_LABELS.contactPhones}
+          help={FIELD_HELP.contactPhones}
+          error={listMessage(errors.contactPhones)}
+        >
+          <Controller
+            control={control}
+            name="contactPhones"
+            render={({ field }) => (
+              <TagInput
+                id="job-contactPhones"
+                listLabel={HR_PHONES_LIST_LABEL}
+                values={field.value}
+                onChange={field.onChange}
+                duplicateKey={contactPhoneDigits}
+                maxItems={JOB_LIMITS.contactPhones}
+                maxLength={JOB_LIMITS.contactPhone}
+                messages={{ duplicate: PHONE_DUPLICATE, tooLong: phoneTooLong, tooMany: tooManyPhones }}
+                invalid={Boolean(errors.contactPhones)}
+                describedBy="job-contactPhones-help"
+              />
+            )}
+          />
         </JobFormField>
       </section>
 

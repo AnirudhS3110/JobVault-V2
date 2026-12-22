@@ -17,6 +17,8 @@ export interface JobPayload {
   closingDate: string | null
   skills: string[]
   description: string | null
+  contactEmails: string[]
+  contactPhones: string[]
   visibility: Visibility
   /** Only with `visibility: COMMUNITY`. */
   communityIds?: string[]
@@ -51,6 +53,8 @@ export function toJobPayload(values: JobFormValues): JobPayload {
     closingDate: values.closingDate || null,
     skills: dedupeSkills(values.skills),
     description: values.description || null,
+    contactEmails: [...values.contactEmails],
+    contactPhones: [...values.contactPhones],
     visibility: requireVisibility(values.visibility),
     ...(values.visibility === 'COMMUNITY' && { communityIds: values.communityIds }),
   }

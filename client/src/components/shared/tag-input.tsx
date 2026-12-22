@@ -18,6 +18,8 @@ interface TagInputProps {
   messages: TagInputMessages
   /** Names the list of tags for screen readers ("Skills"). */
   listLabel: string
+  /** How two tags are compared to refuse a repeat; the whole text ignoring letter case by default. */
+  duplicateKey?: (value: string) => string
   disabled?: boolean
   invalid?: boolean
   describedBy?: string
@@ -47,6 +49,7 @@ export function TagInput({
   maxLength,
   messages,
   listLabel,
+  duplicateKey = (value) => value.toLowerCase(),
   disabled = false,
   invalid = false,
   describedBy,
@@ -65,7 +68,7 @@ export function TagInput({
       if (candidate.length > maxLength) {
         refused.push(candidate)
         reason = messages.tooLong
-      } else if (next.some((tag) => tag.toLowerCase() === candidate.toLowerCase())) {
+      } else if (next.some((tag) => duplicateKey(tag) === duplicateKey(candidate))) {
         refused.push(candidate)
         reason = messages.duplicate
       } else if (next.length >= maxItems) {

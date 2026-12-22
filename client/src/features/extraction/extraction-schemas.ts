@@ -34,6 +34,8 @@ export const extractedDataSchema = z.object({
   internshipDuration: optionalText,
   skills: z.array(z.string()).nullish(),
   closingDate: optionalText,
+  contactEmails: z.array(z.string()).nullish(),
+  contactPhones: z.array(z.string()).nullish(),
   usedAi: z.boolean().nullish(),
 })
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { LinkedText } from '@/components/shared/linked-text'
 
@@ -28,5 +28,37 @@ describe('LinkedText', () => {
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
     expect(container.querySelector('b')).toBeNull()
     expect(container.textContent).toBe('<b>Hi</b>\nGo to https://acme.com (opens in a new tab).\nBye')
+  })
+
+  it('draws emails and known phone numbers as inline copy buttons', () => {
+    render(<LinkedText text={'Mail hr@acme.example or call +91 98765 43210.'} phones={['+91 98765 43210']} />)
+
+    expect(screen.getByRole('button', { name: 'Copy hr@acme.example' })).toHaveTextContent('hr@acme.example')
+    expect(screen.getByRole('button', { name: 'Copy +91 98765 43210' })).toHaveTextContent('+91 98765 43210')
+  })
+
+  it('leaves the full stop at the end of a sentence outside the copied email', () => {
+    const { container } = render(<LinkedText text="Write to hr@acme.example." />)
+
+    const button = screen.getByRole('button', { name: 'Copy hr@acme.example' })
+    expect(button.textContent).toBe('hr@acme.example')
+    expect(container.textContent).toBe('Write to hr@acme.example.')
+  })
+
+  it('does not draw a contact out of a web address', () => {
+    render(<LinkedText text="Apply at https://acme.example/jobs/9876543210 or write hr@acme.example." phones={[]} />)
+
+    expect(screen.getByRole('link', { name: /https:\/\/acme\.example\/jobs\/9876543210/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Copy hr@acme.example' })).toBeInTheDocument()
+  })
+
+  it('lets a long email wrap inside running text', () => {
+    const long = `${'a'.repeat(230)}@acme.example`
+    render(<LinkedText text={`Write to ${long}.`} />)
+
+    const button = screen.getByRole('button', { name: `Copy ${long}` })
+    expect(button).toHaveClass('inline')
+    expect(within(button).getByText(long)).toHaveClass('wrap-anywhere')
   })
 })

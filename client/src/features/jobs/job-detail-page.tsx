@@ -108,7 +108,7 @@ export function JobDetailPage() {
           </h2>
           {data.description ? (
             <p className="max-w-prose leading-relaxed whitespace-pre-wrap break-words">
-              <LinkedText text={data.description} />
+              <LinkedText text={data.description} phones={data.contactPhones} />
             </p>
           ) : (
             <p className="text-muted-foreground">{NO_DESCRIPTION}</p>

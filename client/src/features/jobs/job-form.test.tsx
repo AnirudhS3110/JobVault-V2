@@ -260,4 +260,99 @@ describe('JobForm', () => {
     expect(screen.getByText('<b>bold</b>')).toBeInTheDocument()
     expect(document.querySelector('img, b')).toBeNull()
   })
+
+  describe('HR contacts', () => {
+    const withContacts = toFormValues(
+      makeJob({ contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] }),
+    )
+
+    it('shows the saved HR emails and phone numbers with the help text', () => {
+      renderForm({ initialValues: withContacts })
+      expect(screen.getByRole('list', { name: 'Added HR emails' })).toHaveTextContent('careers@acme.example')
+      expect(screen.getByRole('list', { name: 'Added HR phone numbers' })).toHaveTextContent('+91 98765 43210')
+      expect(screen.getAllByText('Everyone who can see this job will see these. Leave them out if HR did not share them for applicants.')).toHaveLength(2)
+    })
+
+    it('adds an email and a phone with spaces in it without ending the phone at a space, and sends both', async () => {
+      const user = userEvent.setup()
+      const { onSubmit } = renderForm({
+        initialValues: toFormValues(makeJob({ contactEmails: [], contactPhones: [] })),
+      })
+
+      await user.type(screen.getByLabelText('HR emails'), 'HR@Acme.Example{Enter}')
+      const phone = screen.getByLabelText('HR phone numbers')
+      await user.type(phone, '+1 (415) 555-2671')
+      expect(screen.queryByRole('list', { name: 'Added HR phone numbers' })).not.toBeInTheDocument()
+      await user.type(phone, '{Enter}')
+      expect(screen.getByRole('list', { name: 'Added HR phone numbers' })).toHaveTextContent('+1 (415) 555-2671')
+
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
+        contactEmails: ['hr@acme.example'],
+        contactPhones: ['+1 (415) 555-2671'],
+      })
+    })
+
+    it('refuses a phone already in the list written with other separators', async () => {
+      const user = userEvent.setup()
+      renderForm({ initialValues: withContacts })
+      const phone = screen.getByLabelText('HR phone numbers')
+      await user.type(phone, '919876543210{Enter}')
+
+      expect(screen.getByText('That phone number is already in the list.')).toBeInTheDocument()
+      expect(screen.getByRole('list', { name: 'Added HR phone numbers' })).toHaveTextContent('+91 98765 43210')
+      expect(phone).toHaveValue('919876543210')
+      expect(phone).toBeInvalid()
+    })
+
+    it('shows messages for an invalid email and phone number and sends nothing', async () => {
+      const user = userEvent.setup()
+      const { onSubmit } = renderForm({
+        initialValues: toFormValues(makeJob({ contactEmails: [], contactPhones: [] })),
+      })
+      await user.type(screen.getByLabelText('HR emails'), 'not-an-email{Enter}')
+      await user.type(screen.getByLabelText('HR phone numbers'), '12345{Enter}')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
+      expect(
+        await screen.findByText('Enter a phone number with 7 to 15 digits, using only spaces, +, (, ), -, or . (with + first).'),
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('HR emails')).toBeInvalid()
+      expect(screen.getByLabelText('HR phone numbers')).toBeInvalid()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('removes contacts with their remove buttons, so they can be emptied', async () => {
+      const user = userEvent.setup()
+      const { onSubmit } = renderForm({ initialValues: withContacts })
+      await user.click(screen.getByRole('button', { name: 'Remove careers@acme.example' }))
+      await user.click(screen.getByRole('button', { name: 'Remove +91 98765 43210' }))
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ contactEmails: [], contactPhones: [] })
+    })
+
+    it('shows server messages for the HR contact fields next to them', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn(() =>
+        Promise.reject(
+          validationError([
+            { path: 'contactEmails', message: 'Server says emails no' },
+            { path: 'contactPhones.0', message: 'Server says phone no' },
+          ]),
+        ),
+      )
+      renderForm({ initialValues: withContacts, onSubmit })
+      await user.type(screen.getByLabelText('HR emails'), 'hr@acme.example{Enter}')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(await screen.findByText('Server says emails no')).toBeInTheDocument()
+      expect(screen.getByText('Server says phone no')).toBeInTheDocument()
+      expect(screen.getByLabelText('HR emails')).toBeInvalid()
+      expect(screen.getByLabelText('HR phone numbers')).toBeInvalid()
+    })
+  })
 })

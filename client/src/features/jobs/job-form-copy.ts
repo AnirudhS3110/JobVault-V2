@@ -16,8 +16,12 @@ export const FIELD_LABELS = {
   closingDate: 'Closing date',
   skills: 'Skills',
   description: 'Description',
+  contactEmails: 'HR emails',
+  contactPhones: 'HR phone numbers',
   visibility: 'Who can see this job',
 } as const
+
+export const CONTACT_HELP = 'Everyone who can see this job will see these. Leave them out if HR did not share them for applicants.'
 
 export const FIELD_HELP = {
   sourceUrl: 'The address of the posting, starting with http:// or https://.',
@@ -27,9 +31,13 @@ export const FIELD_HELP = {
   closingDate: 'Optional. Past dates are allowed.',
   skills: `Up to ${JOB_LIMITS.skills}. Press Enter or comma to add one.`,
   description: 'Plain text. Line breaks are kept.',
+  contactEmails: CONTACT_HELP,
+  contactPhones: CONTACT_HELP,
 } as const
 
 export const SKILLS_LIST_LABEL = 'Added skills'
+export const HR_EMAILS_LIST_LABEL = 'Added HR emails'
+export const HR_PHONES_LIST_LABEL = 'Added HR phone numbers'
 export const DEPARTMENT_NOT_STATED = 'Not stated'
 export const SECTION_BASICS = 'The posting'
 export const SECTION_DETAILS = 'Details'
@@ -57,6 +65,14 @@ export const VISIBILITY_REQUIRED = 'Choose who can see this job.'
 export const skillTooLong = `A skill must be at most ${JOB_LIMITS.skill} characters.`
 export const SKILL_DUPLICATE = 'That skill is already in the list.'
 export const tooManySkills = `You can add up to ${JOB_LIMITS.skills} skills.`
+export const EMAIL_INVALID = 'Enter a valid email address.'
+export const emailTooLong = `An email address must be at most ${JOB_LIMITS.contactEmail} characters.`
+export const EMAIL_DUPLICATE = 'That email is already in the list.'
+export const tooManyEmails = `You can add up to ${JOB_LIMITS.contactEmails} email addresses.`
+export const PHONE_INVALID = 'Enter a phone number with 7 to 15 digits, using only spaces, +, (, ), -, or . (with + first).'
+export const phoneTooLong = `A phone number must be at most ${JOB_LIMITS.contactPhone} characters.`
+export const PHONE_DUPLICATE = 'That phone number is already in the list.'
+export const tooManyPhones = `You can add up to ${JOB_LIMITS.contactPhones} phone numbers.`
 
 export const characterCounter = (used: number, max: number) => `${used} / ${max}`
 export const CLEAR_DATE = 'Clear date'

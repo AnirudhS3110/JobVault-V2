@@ -91,6 +91,43 @@ describe('jobFormSchema', () => {
     expect(problem('visibility', 'PRIVATE')).toBeNull()
     expect(problem('visibility', 'EVERYONE')).not.toBeNull()
   })
+
+  describe('HR contacts', () => {
+    it('accepts up to five emails and five phone numbers, and refuses one more of each', () => {
+      expect(problem('contactEmails', Array.from({ length: 5 }, (_, index) => `hr${index}@acme.example`))).toBeNull()
+      expect(problem('contactEmails', Array.from({ length: 6 }, (_, index) => `hr${index}@acme.example`))).toMatch(/up to 5/)
+      expect(problem('contactPhones', Array.from({ length: 5 }, (_, index) => `98765432${String(index).padStart(2, '0')}`))).toBeNull()
+      expect(problem('contactPhones', Array.from({ length: 6 }, (_, index) => `98765432${String(index).padStart(2, '0')}`))).toMatch(/up to 5/)
+    })
+
+    it('trims and lower-cases emails, checks the address and limits its length', () => {
+      const parsed = jobFormSchema.parse({ ...valid, contactEmails: ['  HR@Acme.Example  '] })
+      expect(parsed.contactEmails).toEqual(['hr@acme.example'])
+      expect(problem('contactEmails', ['not-an-email'])).toBe('Enter a valid email address.')
+      expect(problem('contactEmails', ['hr@acme'])).toBe('Enter a valid email address.')
+      expect(problem('contactEmails', ['hr @acme.example'])).toBe('Enter a valid email address.')
+      const roomForDomain = '@acme.example'.length
+      const longest = `${'a'.repeat(JOB_LIMITS.contactEmail - roomForDomain)}@acme.example`
+      expect(longest).toHaveLength(JOB_LIMITS.contactEmail)
+      expect(problem('contactEmails', [longest])).toBeNull()
+      expect(problem('contactEmails', [`a${longest}`])).toMatch(/at most 254/)
+    })
+
+    it('trims and collapses spaces in phones, checks the characters and digits, and limits the length', () => {
+      const parsed = jobFormSchema.parse({ ...valid, contactPhones: ['  +91   98765\t43210  '] })
+      expect(parsed.contactPhones).toEqual(['+91 98765 43210'])
+      expect(problem('contactPhones', ['9876543210'])).toBeNull()
+      expect(problem('contactPhones', ['+1 (415) 555-2671'])).toBeNull()
+      expect(problem('contactPhones', ['123456'])).toBe('Enter a phone number with 7 to 15 digits, using only spaces, +, (, ), -, or . (with + first).')
+      expect(problem('contactPhones', ['1234567890123456'])).toMatch(/7 to 15 digits/)
+      expect(problem('contactPhones', ['98+76543210'])).toMatch(/with \+ first/)
+      expect(problem('contactPhones', ['98765#43210'])).toMatch(/only spaces/)
+      const atLimit = `1234567${'-'.repeat(JOB_LIMITS.contactPhone - 7)}`
+      expect(atLimit).toHaveLength(JOB_LIMITS.contactPhone)
+      expect(problem('contactPhones', [atLimit])).toBeNull()
+      expect(problem('contactPhones', [`${atLimit}-`])).toMatch(/at most 30/)
+    })
+  })
 })
 
 describe('isPlainHttpUrl', () => {

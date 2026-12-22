@@ -113,6 +113,22 @@ describe('Edit job page', () => {
     expect(fake.patches[0]?.body).toEqual({ skills: ['Node.js', 'MongoDB', 'Redis'], closingDate: '2099-03-01' })
   })
 
+  it('edits and empties the HR contacts, sending the whole lists', async () => {
+    const user = userEvent.setup()
+    const job = makeOwnedJobs(1)[0]!
+    const { fake } = open(`/contributions/${ID}/edit`, [
+      { ...job, contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] },
+    ])
+    await title()
+    await user.click(screen.getByRole('button', { name: 'Remove careers@acme.example' }))
+    await user.type(screen.getByLabelText('HR emails'), 'hr@acme.example{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove +91 98765 43210' }))
+    await user.click(save())
+
+    await saidSuccess('Job updated')
+    expect(fake.patches[0]?.body).toEqual({ contactEmails: ['hr@acme.example'], contactPhones: [] })
+  })
+
   it('does not send the form when nothing changed, even by pressing Enter in a field', async () => {
     const user = userEvent.setup()
     const { fake } = open()

@@ -28,6 +28,20 @@ describe('mapServerErrors', () => {
     ])
   })
 
+  it('maps the HR contact fields, including their indexed items', () => {
+    expect(
+      mapServerErrors(
+        validation([
+          { path: 'contactEmails', message: 'Too many emails' },
+          { path: 'contactPhones.2', message: 'Bad phone' },
+        ]),
+      )?.fields,
+    ).toEqual([
+      { field: 'contactEmails', message: 'Too many emails' },
+      { field: 'contactPhones', message: 'Bad phone' },
+    ])
+  })
+
   it('maps the department field', () => {
     expect(mapServerErrors(validation([{ path: 'department', message: 'Invalid option' }]))?.fields).toEqual([
       { field: 'department', message: 'Invalid option' },

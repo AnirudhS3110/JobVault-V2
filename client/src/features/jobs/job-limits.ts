@@ -15,4 +15,8 @@ export const JOB_LIMITS = {
   skills: 30,
   communities: 10,
   skill: 50,
+  contactEmails: 5,
+  contactPhones: 5,
+  contactEmail: 254,
+  contactPhone: 30,
 } as const

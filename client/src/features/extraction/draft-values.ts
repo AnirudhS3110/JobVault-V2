@@ -27,6 +27,8 @@ export function draftToFormValues(task: ExtractionTask): JobFormValues {
     closingDate: toDateInputValue(data.closingDate),
     skills: dedupeSkills((data.skills ?? []).map((skill) => skill.trim()).filter((skill) => skill !== '')),
     description: data.description ?? '',
+    contactEmails: [...(data.contactEmails ?? [])],
+    contactPhones: [...(data.contactPhones ?? [])],
   }
 }
 

@@ -41,6 +41,7 @@ export const BACK_TO_FOR_YOU = 'Back to For you'
 export const BACK_TO_TRACKER = 'Back to Tracker'
 export const BACK_TO_CONTRIBUTIONS = 'Back to My contributions'
 export const BACK_TO_COMMUNITY = 'Back to the community'
+export const BACK_TO_CONTACTS = 'Back to HR contacts'
 export const sharedInLabel = (communities: readonly { name: string }[]) => `Shared in ${communities.map(({ name }) => name).join(', ')}`
 export const LOADING_JOB_LABEL = 'Loading the job'
 export const LOAD_JOB_ERROR_TITLE = "Couldn't load this job"

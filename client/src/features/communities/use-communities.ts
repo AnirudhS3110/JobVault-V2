@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { applicationKeys } from '@/features/applications/applications-api'
+import { contactKeys } from '@/features/contacts/contacts-api'
 import {
   communityKeys,
   fetchCommunities,
@@ -105,6 +106,7 @@ export function useCommunityAction<Result, Input = void>(
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: communityKeys.all })
       void queryClient.invalidateQueries({ queryKey: jobKeys.all })
+      void queryClient.invalidateQueries({ queryKey: contactKeys.all })
       void queryClient.invalidateQueries({ queryKey: applicationKeys.all })
     },
   })

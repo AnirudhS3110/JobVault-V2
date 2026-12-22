@@ -24,6 +24,8 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     closingDate: '2099-01-31T00:00:00.000Z',
     visibility: 'PUBLIC',
     communities: [],
+    contactEmails: [],
+    contactPhones: [],
     createdBy: { name: 'Jane Doe', profilePicture: null },
     isOwner: false,
     application: null,

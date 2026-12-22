@@ -18,13 +18,16 @@ interface SearchBarProps {
   /** The search text in the URL. */
   query: string
   onSearch: (query: string) => void
+  /** The label for the box and its placeholder; the jobs list's words by default. */
+  label?: string
+  placeholder?: string
 }
 
 /**
  * The text box keeps what is typed; the URL gets the trimmed text once typing pauses. When the URL changes by
  * itself (back button, a shared link) the box follows it.
  */
-export function SearchBar({ query, onSearch }: SearchBarProps) {
+export function SearchBar({ query, onSearch, label = SEARCH_LABEL, placeholder = SEARCH_PLACEHOLDER }: SearchBarProps) {
   const inputId = useId()
   const hintId = useId()
   const [text, setText] = useState(query)
@@ -56,7 +59,7 @@ export function SearchBar({ query, onSearch }: SearchBarProps) {
   return (
     <form role="search" onSubmit={submit} className="flex flex-col gap-1.5 pb-6">
       <label htmlFor={inputId} className="sr-only">
-        {SEARCH_LABEL}
+        {label}
       </label>
       <div className="relative">
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -65,7 +68,7 @@ export function SearchBar({ query, onSearch }: SearchBarProps) {
           type="search"
           value={text}
           maxLength={SEARCH_MAX_LENGTH}
-          placeholder={SEARCH_PLACEHOLDER}
+          placeholder={placeholder}
           autoComplete="off"
           aria-describedby={overTermLimit ? hintId : undefined}
           onChange={(event) => setText(event.target.value)}

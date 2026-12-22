@@ -20,6 +20,8 @@ export function emptyJobFormValues(): JobFormValues {
     closingDate: '',
     skills: [],
     description: '',
+    contactEmails: [],
+    contactPhones: [],
     visibility: '',
     communityIds: [],
   }
@@ -46,6 +48,8 @@ export function toFormValues(job: Job): JobFormValues {
     closingDate: toDateInputValue(job.closingDate),
     skills: [...job.skills],
     description: job.description ?? '',
+    contactEmails: [...job.contactEmails],
+    contactPhones: [...job.contactPhones],
     visibility: job.visibility,
     communityIds: job.communities.map((community) => community.id),
   }
@@ -66,6 +70,8 @@ export interface JobChanges {
   closingDate?: string | null
   skills?: string[]
   description?: string | null
+  contactEmails?: string[]
+  contactPhones?: string[]
   visibility?: Visibility
   /** Sent together with `visibility: COMMUNITY`, always the whole list. */
   communityIds?: string[]
@@ -133,6 +139,8 @@ export function changedFields(values: JobFormValues, job: Job): JobChanges {
   if (values.department !== saved.department) changes.department = values.department || null
   const skills = dedupeSkills(values.skills)
   if (!sameList(skills, saved.skills)) changes.skills = skills
+  if (!sameList(values.contactEmails, saved.contactEmails)) changes.contactEmails = [...values.contactEmails]
+  if (!sameList(values.contactPhones, saved.contactPhones)) changes.contactPhones = [...values.contactPhones]
   if (values.visibility === 'COMMUNITY') {
     if (saved.visibility !== 'COMMUNITY' || !sameList([...values.communityIds].sort(), [...saved.communityIds].sort())) {
       changes.visibility = 'COMMUNITY'

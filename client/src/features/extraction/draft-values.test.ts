@@ -17,7 +17,22 @@ describe('draftToFormValues', () => {
       skills: ['Node.js'],
       description: 'Build APIs.\nSecond line.',
       visibility: '',
+      contactEmails: [],
+      contactPhones: [],
     })
+  })
+
+  it('fills the extracted HR contacts, and treats an older task without them as empty', () => {
+    const values = draftToFormValues(
+      completed(makeDraft({ contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] })),
+    )
+    expect(values.contactEmails).toEqual(['careers@acme.example'])
+    expect(values.contactPhones).toEqual(['+91 98765 43210'])
+
+    const older = completed(makeDraft())
+    delete older.extractedData?.contactEmails
+    delete older.extractedData?.contactPhones
+    expect(draftToFormValues(older)).toMatchObject({ contactEmails: [], contactPhones: [] })
   })
 
   it('leaves what the page did not state empty', () => {

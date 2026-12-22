@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CopyButton } from '@/components/shared/copy-button'
 import { CreatorBadge } from '@/components/shared/creator-badge'
 import { ExternalLink } from '@/components/shared/external-link'
 import { closingInfo } from '@/features/jobs/job-dates'
@@ -35,6 +36,18 @@ export function JobFacts({ job }: { job: Job }) {
       {job.applicationUrl && (
         <Fact label="Apply">
           <ExternalLink href={job.applicationUrl} />
+        </Fact>
+      )}
+      {(job.contactEmails.length > 0 || job.contactPhones.length > 0) && (
+        <Fact label="HR contact">
+          <div className="flex flex-wrap gap-2 pt-1">
+            {job.contactEmails.map((email, index) => (
+              <CopyButton key={`email-${index}-${email}`} value={email} variant="chip" />
+            ))}
+            {job.contactPhones.map((phone, index) => (
+              <CopyButton key={`phone-${index}-${phone}`} value={phone} variant="chip" />
+            ))}
+          </div>
         </Fact>
       )}
       <Fact label="Shared by">

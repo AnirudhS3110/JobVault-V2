@@ -24,6 +24,8 @@ export function makeDraft(overrides: Partial<ExtractedData> = {}): ExtractedData
     internshipDuration: null,
     skills: ['Node.js'],
     closingDate: '2027-01-31T00:00:00.000Z',
+    contactEmails: [],
+    contactPhones: [],
     usedAi: false,
     ...overrides,
   }

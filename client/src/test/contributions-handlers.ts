@@ -17,7 +17,20 @@ const MAX = {
   internshipDuration: 100,
 } as const
 const TEXT_FIELDS = ['description', 'location', 'experience', 'salary', 'employmentType', 'internshipDuration'] as const
-const ALLOWED = new Set(['title', 'company', 'department', 'sourceUrl', 'applicationUrl', 'skills', 'closingDate', 'visibility', 'communityIds', ...TEXT_FIELDS])
+const ALLOWED = new Set([
+  'title',
+  'company',
+  'department',
+  'sourceUrl',
+  'applicationUrl',
+  'skills',
+  'closingDate',
+  'visibility',
+  'communityIds',
+  'contactEmails',
+  'contactPhones',
+  ...TEXT_FIELDS,
+])
 
 function validation(...details: { path: string; message: string }[]) {
   return HttpResponse.json(
@@ -171,6 +184,32 @@ export function fakeContributionsServer(owned: readonly Job[], others: readonly 
         else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))) {
           next.closingDate = `${value}T00:00:00.000Z`
         } else problems.push({ path: 'closingDate', message: 'Invalid date' })
+      }
+      if ('contactEmails' in body) {
+        const emails = Array.isArray(body.contactEmails) ? (body.contactEmails as unknown[]) : null
+        if (!emails || emails.length > 5 || emails.some((email) => typeof email !== 'string')) {
+          problems.push({ path: 'contactEmails', message: 'Up to 5 valid emails' })
+        } else {
+          next.contactEmails = [...new Set(emails.map((email) => (email as string).trim().toLowerCase()).filter(Boolean))]
+        }
+      }
+      if ('contactPhones' in body) {
+        const phones = Array.isArray(body.contactPhones) ? (body.contactPhones as unknown[]) : null
+        if (!phones || phones.length > 5 || phones.some((phone) => typeof phone !== 'string')) {
+          problems.push({ path: 'contactPhones', message: 'Up to 5 valid phone numbers' })
+        } else {
+          const seen = new Set<string>()
+          const kept: string[] = []
+          for (const phone of phones) {
+            const text = (phone as string).trim().replace(/\s+/g, ' ')
+            const digits = text.replace(/\D/g, '')
+            if (!seen.has(digits)) {
+              seen.add(digits)
+              kept.push(text)
+            }
+          }
+          next.contactPhones = kept
+        }
       }
       if ('visibility' in body) {
         const ids = Array.isArray(body.communityIds) ? (body.communityIds as string[]) : []

@@ -23,6 +23,8 @@ describe('toJobPayload', () => {
       skills: [],
       description: null,
       visibility: 'PRIVATE',
+      contactEmails: [],
+      contactPhones: [],
     })
   })
 
@@ -31,8 +33,24 @@ describe('toJobPayload', () => {
   })
 
   it('keeps what was filled in and drops repeated skills', () => {
-    const payload = toJobPayload(values({ location: 'Remote', closingDate: '2027-01-31', skills: ['Node.js', 'node.js', 'SQL'], visibility: 'PUBLIC' }))
-    expect(payload).toMatchObject({ location: 'Remote', closingDate: '2027-01-31', skills: ['Node.js', 'SQL'], visibility: 'PUBLIC' })
+    const payload = toJobPayload(
+      values({
+        location: 'Remote',
+        closingDate: '2027-01-31',
+        skills: ['Node.js', 'node.js', 'SQL'],
+        visibility: 'PUBLIC',
+        contactEmails: ['careers@acme.example'],
+        contactPhones: ['+91 98765 43210'],
+      }),
+    )
+    expect(payload).toMatchObject({
+      location: 'Remote',
+      closingDate: '2027-01-31',
+      skills: ['Node.js', 'SQL'],
+      visibility: 'PUBLIC',
+      contactEmails: ['careers@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    })
   })
 
   it('sends a chosen department', () => {

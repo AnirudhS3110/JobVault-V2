@@ -112,6 +112,18 @@ describe('fetchExploreJobs', () => {
 
     expect(result.jobs[0]?.department).toBeNull()
   })
+
+  it('treats missing contact lists on an older job as empty', async () => {
+    const job: Partial<Job> = { ...makeJob() }
+    delete job.contactEmails
+    delete job.contactPhones
+    server.use(exploreRaw({ jobs: [job], pagination: { page: 1, limit: 20, total: 1, totalPages: 1 } }))
+
+    const result = await fetchExploreJobs({ q: '', page: 1 })
+
+    expect(result.jobs[0]?.contactEmails).toEqual([])
+    expect(result.jobs[0]?.contactPhones).toEqual([])
+  })
 })
 
 describe('fetchJobFilters', () => {

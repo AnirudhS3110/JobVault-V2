@@ -1,4 +1,4 @@
-import { BACK_TO_COMMUNITY, BACK_TO_CONTRIBUTIONS, BACK_TO_EXPLORE, BACK_TO_FOR_YOU, BACK_TO_TRACKER } from '@/features/jobs/jobs-copy'
+import { BACK_TO_COMMUNITY, BACK_TO_CONTACTS, BACK_TO_CONTRIBUTIONS, BACK_TO_EXPLORE, BACK_TO_FOR_YOU, BACK_TO_TRACKER } from '@/features/jobs/jobs-copy'
 
 export interface BackTarget {
   to: string
@@ -14,6 +14,7 @@ export function backTarget(state: unknown): BackTarget {
   const from = typeof state === 'object' && state !== null && 'from' in state ? state.from : undefined
   if (typeof from === 'string') {
     if (from === '/tracker' || from.startsWith('/tracker?')) return { to: from, label: BACK_TO_TRACKER }
+    if (from === '/contacts' || from.startsWith('/contacts?')) return { to: from, label: BACK_TO_CONTACTS }
     if (from === '/contributions' || from.startsWith('/contributions?')) return { to: from, label: BACK_TO_CONTRIBUTIONS }
     if (/^\/communities\/[a-f0-9]{24}(\?|$)/i.test(from)) return { to: from, label: BACK_TO_COMMUNITY }
     if (from === '/explore' || from.startsWith('/explore?')) return { to: from, label: BACK_TO_EXPLORE }

@@ -22,6 +22,18 @@ describe('toFormValues', () => {
     values.skills.push('Redis')
     expect(job.skills).toEqual(['Node.js', 'MongoDB'])
   })
+
+  it('fills and copies the HR contacts, and they start empty on a job without any', () => {
+    const withContacts = makeJob({ contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] })
+    const values = toFormValues(withContacts)
+    expect(values.contactEmails).toEqual(['careers@acme.example'])
+    expect(values.contactPhones).toEqual(['+91 98765 43210'])
+    values.contactEmails.push('hr@acme.example')
+    values.contactPhones.push('+1 (415) 555-2671')
+    expect(withContacts.contactEmails).toEqual(['careers@acme.example'])
+    expect(withContacts.contactPhones).toEqual(['+91 98765 43210'])
+    expect(toFormValues(job)).toMatchObject({ contactEmails: [], contactPhones: [] })
+  })
 })
 
 /** What the form's check produces from the saved values: the same text, trimmed. */
@@ -84,6 +96,21 @@ describe('changedFields', () => {
 
   it('never sends an unchosen visibility', () => {
     expect(changedFields({ ...toFormValues(job), visibility: '' }, job)).toEqual({})
+  })
+
+  it('sends the whole contact lists when one changed, including empty lists when they are emptied', () => {
+    const withContacts = makeJob({ contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] })
+    expect(changedFields({ ...toFormValues(withContacts), contactEmails: ['careers@acme.example', 'hr@acme.example'] }, withContacts)).toEqual({
+      contactEmails: ['careers@acme.example', 'hr@acme.example'],
+    })
+    expect(changedFields({ ...toFormValues(withContacts), contactPhones: [] }, withContacts)).toEqual({ contactPhones: [] })
+    expect(
+      changedFields(
+        { ...toFormValues(withContacts), contactEmails: [], contactPhones: ['+1 (415) 555-2671'] },
+        withContacts,
+      ),
+    ).toEqual({ contactEmails: [], contactPhones: ['+1 (415) 555-2671'] })
+    expect(changedFields(toFormValues(withContacts), withContacts)).toEqual({})
   })
 })
 

@@ -17,6 +17,25 @@ describe('extractionTaskSchema', () => {
     expect(parsed.success).toBe(true)
   })
 
+  it('accepts extracted HR contacts and an older task without them', () => {
+    const withContacts = makeTask({
+      status: 'COMPLETED',
+      stage: 'COMPLETED',
+      extractedData: makeDraft({ contactEmails: ['careers@acme.example'], contactPhones: ['+91 98765 43210'] }),
+    })
+    expect(extractionTaskSchema.parse(withContacts).extractedData).toMatchObject({
+      contactEmails: ['careers@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    })
+
+    const older = makeTask({ status: 'COMPLETED', stage: 'COMPLETED', extractedData: makeDraft() })
+    delete older.extractedData?.contactEmails
+    delete older.extractedData?.contactPhones
+    const parsed = extractionTaskSchema.parse(older)
+    expect(parsed.extractedData?.contactEmails).toBeUndefined()
+    expect(parsed.extractedData?.contactPhones).toBeUndefined()
+  })
+
   it('tolerates a stage or error code it has never seen', () => {
     const parsed = extractionTaskSchema.safeParse(makeTask({ stage: 'BRAND_NEW', status: 'PROCESSING' }))
     expect(parsed.success).toBe(true)

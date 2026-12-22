@@ -42,6 +42,31 @@ describe('job page', () => {
     expect(document.querySelector('main script, main img, main b, main i')).toBeNull()
   })
 
+  it('draws contacts in the description as inline copy buttons and lists the job contacts in its facts as chips', async () => {
+    server.use(
+      meSignedIn(),
+      jobDetail(
+        makeJob({
+          description: 'Write to careers@acme.example or call +91 98765 43210.',
+          contactEmails: ['careers@acme.example', 'hr@acme.example'],
+          contactPhones: ['+91 98765 43210'],
+        }),
+      ),
+    )
+    renderApp(`/jobs/${JOB_ID}`)
+    await title('Backend Engineer')
+
+    const description = screen.getByRole('heading', { level: 2, name: 'About this job' }).closest('section')!
+    expect(within(description).getByRole('button', { name: 'Copy careers@acme.example' })).toHaveTextContent('careers@acme.example')
+    expect(within(description).getByRole('button', { name: 'Copy +91 98765 43210' })).toHaveTextContent('+91 98765 43210')
+
+    const facts = within(screen.getByRole('complementary', { name: 'Job details' }))
+    expect(facts.getByText('HR contact')).toBeInTheDocument()
+    expect(facts.getByRole('button', { name: 'Copy careers@acme.example' })).toBeInTheDocument()
+    expect(facts.getByRole('button', { name: 'Copy hr@acme.example' })).toBeInTheDocument()
+    expect(facts.getByRole('button', { name: 'Copy +91 98765 43210' })).toBeInTheDocument()
+  })
+
   it('opens the source and application links in a new tab without leaking the opener', async () => {
     server.use(meSignedIn(), jobDetail(makeJob({ sourceUrl: 'https://careers.example.com/jobs/1', applicationUrl: 'https://apply.example.com/now' })))
     renderApp(`/jobs/${JOB_ID}`)
