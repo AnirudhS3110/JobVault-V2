@@ -63,7 +63,7 @@ describe('extraction settings', () => {
 
     expect(env.EXTRACTION_BLOCKED_DOMAINS).toEqual([]);
     expect(env.EXTRACTION_MAX_ACTIVE_PER_USER).toBe(2);
-    expect(env.EXTRACTION_MAX_TASKS_PER_USER_PER_DAY).toBe(20);
+    expect(env.EXTRACTION_MAX_TASKS_PER_USER_PER_DAY).toBe(50);
   });
 
   it('parses and normalizes the extra blocked domains', async () => {

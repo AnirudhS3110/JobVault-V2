@@ -486,7 +486,7 @@ Errors:
 | 400 | `URL_NOT_ALLOWED` | Loopback, private or link-local address, a port other than 80 or 443, an unsafe scheme, embedded credentials |
 | 409 | `AI_KEY_REQUIRED` | The caller has no working Gemini key. No task is created and nothing counts towards the limit. Checked after the address |
 | 422 | `SITE_RESTRICTED` | Restricted domain. This includes LinkedIn, except job pages, post pages and `lnkd.in` links when `LINKEDIN_EXTRACTION_ENABLED=true`. No task is created. `details` is `{ "manualEntry": true }`: the client should offer the manual form with the URL prefilled |
-| 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`), or has already created 20 tasks that have not yet expired, that is, in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`). Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
+| 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`), or has already created 50 tasks that have not yet expired, that is, in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`). Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
 | 503 | `EXTRACTION_UNAVAILABLE` | The queue is unavailable (for example Redis is down), or the server has no `AI_KEY_ENCRYPTION_SECRET` |
 
 #### `GET /api/extractions/:id`

@@ -42,7 +42,7 @@ export interface ExtractionServiceOptions {
 
 export const DEFAULT_EXTRACTION_LIMITS: ExtractionLimits = {
   maxActivePerUser: 2,
-  maxTasksPerUserPerDay: 20,
+  maxTasksPerUserPerDay: 50,
 };
 export const DEFAULT_STALE_AFTER_MS = 5 * 60 * 1000;
 

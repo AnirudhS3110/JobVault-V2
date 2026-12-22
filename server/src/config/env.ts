@@ -23,7 +23,7 @@ const envSchema = z.object({
   EXTRACTION_BLOCKED_DOMAINS: blockedDomainsField,
   LINKEDIN_EXTRACTION_ENABLED: switchField,
   EXTRACTION_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(10).default(2),
-  EXTRACTION_MAX_TASKS_PER_USER_PER_DAY: z.coerce.number().int().min(1).max(200).default(20),
+  EXTRACTION_MAX_TASKS_PER_USER_PER_DAY: z.coerce.number().int().min(1).max(200).default(50),
 });
 
 export type Env = z.infer<typeof envSchema>;
