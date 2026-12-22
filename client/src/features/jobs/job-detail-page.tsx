@@ -2,6 +2,7 @@ import { ArrowLeft, SearchX } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
+import { LinkedText } from '@/components/shared/linked-text'
 import { PageHeader } from '@/components/shared/page-header'
 import { VisibilityBadge } from '@/components/shared/visibility-badge'
 import { Button } from '@/components/ui/button'
@@ -106,7 +107,9 @@ export function JobDetailPage() {
             About this job
           </h2>
           {data.description ? (
-            <p className="max-w-prose leading-relaxed whitespace-pre-wrap break-words">{data.description}</p>
+            <p className="max-w-prose leading-relaxed whitespace-pre-wrap break-words">
+              <LinkedText text={data.description} />
+            </p>
           ) : (
             <p className="text-muted-foreground">{NO_DESCRIPTION}</p>
           )}
