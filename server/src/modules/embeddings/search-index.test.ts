@@ -64,6 +64,7 @@ const JOB_INPUT: CreateJobInput = {
   internshipDuration: null,
   skills: ['Node.js'],
   closingDate: null,
+  department: null,
   visibility: 'PUBLIC',
   communityIds: [],
 };

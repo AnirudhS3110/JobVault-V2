@@ -1,3 +1,9 @@
+import { DEPARTMENT_CODES, DEPARTMENT_LABELS } from '../departments.js';
+
+const DEPARTMENT_OPTIONS = DEPARTMENT_CODES.map(
+  (code) => `${code} (${DEPARTMENT_LABELS[code]})`,
+).join(', ');
+
 const INSTRUCTIONS = `You read one web page and fill in a job form from it.
 
 STEP 1. Decide what the page shows (pageKind).
@@ -19,6 +25,7 @@ FIELDS
 - company: the employer that is hiring, not the job board that shows the posting.
 - locations: every place, one per item, such as "Bengaluru". Include "Remote" or "Hybrid" when stated.
 - employmentType: for example "Full-time", "Part-time", "Internship" or "Contract", in the page's words. Only when the page states the type for this job. Do not use "Job", a site category, or a heading about employee benefits such as "Full-Time Employees".
+- department: choose the one department from this fixed list that best fits the job: ${DEPARTMENT_OPTIONS}. This is the only field chosen by judgement instead of copied from the page; pick the closest match, and return null when the page does not make it clear.
 - experience: the shortest phrase that states the experience asked for, such as "3+ years", "0-2 years" or "Freshers". Not the age of the company. Not a degree, course, qualification or what the candidate is studying; if the page only states one of those, leave it empty. When the page states years of experience, return that rather than a broad level word such as "Mid".
 - salary: the pay or stipend with its currency and period, such as "₹15,000 /month" or "8-12 LPA". Not funding or revenue.
 - internshipDuration: only for internships, such as "6 months".

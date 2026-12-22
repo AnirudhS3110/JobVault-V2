@@ -39,6 +39,7 @@ const NO_FIELDS: JobReading['fields'] = {
   company: null,
   location: null,
   employmentType: null,
+  department: null,
   experience: null,
   salary: null,
   internshipDuration: null,

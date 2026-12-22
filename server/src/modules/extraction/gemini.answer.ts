@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { departmentSchema, type DepartmentCode } from '../departments.js';
 import { extractedJobDataSchema, type ExtractedJobData } from './extraction.data.js';
 import { isDateStated, isStated } from './gemini.grounding.js';
 
@@ -19,6 +20,7 @@ export type CheckedFields = Pick<
   | 'experience'
   | 'salary'
   | 'internshipDuration'
+  | 'department'
   | 'skills'
   | 'closingDate'
 >;
@@ -43,6 +45,7 @@ const requestedAnswer = z.object({
   company: nullableText,
   locations: z.array(z.string()),
   employmentType: nullableText,
+  department: departmentSchema.nullable(),
   experience: nullableText,
   salary: nullableText,
   internshipDuration: nullableText,
@@ -127,11 +130,25 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     return skills.slice(0, MAX_SKILLS);
   }
 
+  function checkDepartment(value: unknown): DepartmentCode | null {
+    if (isBlank(value)) {
+      return null;
+    }
+    const fitting = departmentSchema.safeParse(value);
+    if (fitting.success) {
+      return fitting.data;
+    }
+    dropped.add('department');
+    return null;
+  }
+
   const fields: CheckedFields = {
     title: check('title', LIMITS.title, answer.title),
     company: check('company', LIMITS.company, answer.company),
     location: joinPlaces(checkList('location', LIMITS.location, answer.locations)),
     employmentType: check('employmentType', LIMITS.employmentType, answer.employmentType),
+    // The one field chosen by judgement: it is not copied from the page, but must be a known code.
+    department: checkDepartment(answer.department),
     experience: check('experience', LIMITS.experience, answer.experience),
     salary: check('salary', LIMITS.salary, answer.salary),
     internshipDuration: check('internshipDuration', LIMITS.internshipDuration, answer.internshipDuration),

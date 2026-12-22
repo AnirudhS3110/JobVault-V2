@@ -15,7 +15,7 @@ import {
 } from './applications.service.js';
 
 const listQuery = { page: 1, limit: 50 };
-const exploreQuery = { q: undefined, page: 1, limit: 20 };
+const exploreQuery = { q: undefined, page: 1, limit: 20, openOnly: false, sort: 'newest' as const };
 
 let alice: string;
 let bob: string;

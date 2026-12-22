@@ -68,7 +68,8 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/auth/me` | session | Current user |
 | POST | `/auth/logout` | public | Sign out |
 | POST | `/jobs` | session | Create a job |
-| GET | `/jobs` | session | Explore PUBLIC jobs |
+| GET | `/jobs` | session | Explore PUBLIC jobs (search, filters, sort) |
+| GET | `/jobs/filters` | session | Filter options and counts for Explore |
 | GET | `/jobs/mine` | session | My Contributions |
 | GET | `/jobs/:id` | session | One visible job |
 | PATCH | `/jobs/:id` | session, creator | Edit a job (including visibility) |
@@ -210,6 +211,7 @@ The job object:
   "internshipDuration": null,
   "skills": ["Node.js", "MongoDB"],
   "closingDate": "2027-01-31T00:00:00.000Z",
+  "department": "SOFTWARE_ENGINEERING",
   "visibility": "PUBLIC",
   "communities": [],
   "createdBy": { "name": "Jane Doe", "profilePicture": "https://lh3.googleusercontent.com/..." },
@@ -220,7 +222,8 @@ The job object:
 }
 ```
 
-- Optional fields (`description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`) are `null` when absent.
+- Optional fields (`description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`, `department`) are `null` when absent.
+- `department` is one of the fixed codes below, or `null`. Departments are filtered directly; the internal `facets` object derived from the free-text fields is never returned by any endpoint.
 - `createdBy` holds the creator's display name and picture only (`profilePicture` may be `null`). It is `null` if the creator's account no longer exists. Email, Google id, user id and `deletedAt` are never returned.
 - `communities` is `[{ id, name }]` for a `COMMUNITY` job, otherwise `[]`. The creator sees all of them; anyone else sees only the ones they are a member of.
 - `isOwner` is `true` when the caller created the job; use it to show Edit/Delete.
@@ -239,6 +242,7 @@ The job object:
 | `employmentType`, `internshipDuration` | optional; at most 100 chars; free text |
 | `skills` | optional array, at most 30 items, each 1–50 chars; duplicates (case-insensitive) are dropped. Default `[]` |
 | `closingDate` | optional; `YYYY-MM-DD` or ISO 8601 datetime with offset, or `null`. Past dates are allowed |
+| `department` | optional; one of `SOFTWARE_ENGINEERING`, `DATA_AI`, `IT_INFRASTRUCTURE`, `CYBER_SECURITY`, `QUALITY_ASSURANCE`, `HARDWARE_CORE_ENGINEERING`, `PRODUCT_MANAGEMENT`, `DESIGN`, `MARKETING`, `SALES`, `CUSTOMER_SUPPORT`, `FINANCE`, `HUMAN_RESOURCES`, `OPERATIONS`, `CONSULTING`, `LEGAL`, `HEALTHCARE`, `EDUCATION`, `OTHER`, or `null` / `""` for none. The server sends codes only; the client owns the labels |
 | `visibility` | `PUBLIC`, `PRIVATE` or `COMMUNITY`. **Defaults to `PRIVATE` on create** if omitted |
 | `communityIds` | 1-10 community ids with `COMMUNITY`; absent or `[]` otherwise. On update, send it together with `visibility: "COMMUNITY"`; it replaces the whole list. Any other `visibility` clears it |
 
@@ -258,9 +262,63 @@ List responses share this shape:
 }
 ```
 
-Query parameters: `page` (integer >= 1, default 1), `limit` (integer 1–50, default 20), `q` (search text, at most 100 chars; blank is ignored). Invalid values return `400 VALIDATION_ERROR`. Unknown query parameters are ignored (for example `visibility` on `GET /api/jobs` has no effect: Explore only ever returns PUBLIC jobs). A page beyond the last returns an empty `jobs` array. Results are newest first (`createdAt` descending, then id).
+Query parameters (all job list endpoints): `page` (integer >= 1, default 1), `limit` (integer 1–50, default 20), `q` (search text, at most 100 chars; blank is ignored). Invalid values return `400 VALIDATION_ERROR`. Unknown query parameters are ignored (for example `visibility` on `GET /api/jobs` has no effect: Explore only ever returns PUBLIC jobs). A page beyond the last returns an empty `jobs` array. Results are newest first (`createdAt` descending, then id) unless Explore's `sort` is given.
 
 **Search (`q`).** The text is split on whitespace (first 5 terms). Every term must appear, case-insensitively and as a substring, in at least one of `title`, `company`, `location`, `skills` or `description`. Characters such as `+`, `(` and `.` are matched literally.
+
+**Explore filters (`GET /api/jobs` only).** List parameters repeat the key (`department=DESIGN&department=SALES`), at most 20 values each, duplicates ignored; every list value is trimmed where free text and matched case-insensitively for `location` and `skill`. Invalid values return `400 VALIDATION_ERROR`. Values inside one list are OR; different parameters are AND. A job without the fact does not match while that filter is on.
+
+| Parameter | Values | Matches |
+|---|---|---|
+| `department` (list) | department codes above | job's `department` |
+| `workMode` (list) | `REMOTE`, `HYBRID`, `ONSITE` | derived from location/employment type |
+| `location` (list) | city name as returned by `/jobs/filters`, 1–80 chars | derived cities, case-insensitively |
+| `experience` (one) | whole years 0–50 | the person's own years: `min <= x` and (no max or `max >= x`) |
+| `jobType` (list) | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` | derived job types |
+| `salary` (list) | `0-3`, `3-6`, `6-10`, `10-15`, `15-25`, `25-50`, `50+` (lakh rupees a year) | `min < high` and (`max > low` or `min >= low`) |
+| `stipend` (list) | `UNPAID`, `0-10`, `10-20`, `20-30`, `30+` (thousand rupees a month) | same band rule; a stipend of 0 matches only `UNPAID` |
+| `duration` (list) | whole months `1`–`12` | an option within the job's internship duration range |
+| `skill` (list) | skill name, 1–50 chars, case-insensitive | job skills |
+| `postedWithin` (one) | `1`, `7`, `30` days | jobs created within that many days |
+| `openOnly` (one) | `true` or `false` (default `false`) | `closingDate` is `null` or today/later (UTC) |
+| `sort` (one) | `newest` (default) or `closing` | `closing`: upcoming closing dates soonest first, then jobs without one, then closed jobs; ties newest first, then `_id` descending |
+
+Values are validated with Zod; `$` operators and regular-expression characters in values are treated as plain data and cannot alter the query.
+
+#### `GET /api/jobs` — Explore
+
+`PUBLIC`, non-deleted jobs from all users, newest first (or by closing date with `sort=closing`). Query: `q`, `page`, `limit` and the Explore filters above. Never returns `PRIVATE` or `COMMUNITY` jobs, including the caller's own (use `/mine` for those). Community pages keep the old query contract (`q`, `page`, `limit` only) and ignore the extra parameters.
+
+#### `GET /api/jobs/filters`
+
+Requires a session. Takes the same query as `GET /api/jobs`; `page`, `limit` and `sort` have no effect. Counts only `PUBLIC`, non-deleted jobs.
+
+```json
+{
+  "success": true,
+  "data": {
+    "filters": {
+      "department": [{ "value": "SOFTWARE_ENGINEERING", "count": 90 }],
+      "workMode": [],
+      "location": [{ "value": "Bengaluru", "count": 12 }],
+      "experience": { "count": 34 },
+      "jobType": [],
+      "salary": [],
+      "stipend": [],
+      "duration": [{ "value": "6", "count": 3 }],
+      "skill": [{ "value": "React", "count": 8 }],
+      "postedWithin": [{ "value": "7", "count": 20 }],
+      "openOnly": { "count": 80 }
+    }
+  }
+}
+```
+
+- Every value is a string. Each section's counts apply every other filter and `q`, but not the section's own choice.
+- Options with count 0 are left out, except chosen options, which are always returned (count 0 if need be).
+- `department`, `location`, `skill`: highest count first, then by name; `location` and `skill` at most 50, plus chosen ones. The others follow the order of the table above (`workMode` REMOTE/HYBRID/ONSITE; `jobType` FULL_TIME/PART_TIME/INTERNSHIP/CONTRACT; `salary`/`stipend` as listed; `duration` 1–12; `postedWithin` 1/7/30).
+- `experience.count`: jobs that state experience. `openOnly.count`: jobs still open. `postedWithin` counts are cumulative (a job within 1 day also counts for 7 and 30).
+- `skill` values use one original spelling for skills differing only in case; filtering by `skill` is case-insensitive.
 
 #### `POST /api/jobs`
 
@@ -383,6 +441,7 @@ The task object (never contains the user id or raw page content):
     "internshipDuration": null,
     "skills": ["Node.js"],
     "closingDate": null,
+    "department": null,
     "usedAi": false,
     "aiModel": null
   },
@@ -395,7 +454,7 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
-- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states.
+- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `department` is a department code chosen by Gemini from the fixed list, or `null` when unclear, and is `null` for a job read without Gemini. Drafter data stored before `department` existed still reads and confirms (missing `department` means `null`). `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states. `department` is the one exception to the copy-from-the-page rule: it is chosen by judgement from the fixed list.
 - `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry. Show it as it is, above the manual form.
 - `jobId` is `null` until the task is confirmed.
 - `expiresAt` is 24 hours after creation, fixed.
@@ -449,7 +508,7 @@ Errors, sent as ordinary JSON before the stream starts: `400 VALIDATION_ERROR` (
 
 #### `POST /api/extractions/:id/confirm`
 
-The user's explicit confirmation. Body: the reviewed job fields, using the same rules as `POST /api/jobs` except that **`title`, `company` and `visibility` are required** (there is no default: nothing is published by accident) and **`sourceUrl` cannot be sent** (it is the task's URL). Requires a `COMPLETED` task of the caller. Creates the Job through the existing Jobs service and responds `201` with `{ "data": { "job": { ... } } }`. Confirming the same task again returns `200` with the same job and creates nothing.
+The user's explicit confirmation. Body: the reviewed job fields, using the same rules as `POST /api/jobs` except that **`title`, `company` and `visibility` are required** (there is no default: nothing is published by accident) and **`sourceUrl` cannot be sent** (it is the task's URL). `department` is optional (code or `null`, default `null`). Requires a `COMPLETED` task of the caller. Creates the Job through the existing Jobs service and responds `201` with `{ "data": { "job": { ... } } }`. Confirming the same task again returns `200` with the same job and creates nothing.
 
 Errors: `400 VALIDATION_ERROR`; `404 NOT_FOUND` (missing, expired or not the caller's); `409 EXTRACTION_NOT_COMPLETED` (still queued, processing or failed); `409 EXTRACTION_ALREADY_CONFIRMED` (the confirmed job has since been deleted).
 

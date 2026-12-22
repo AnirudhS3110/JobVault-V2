@@ -64,6 +64,7 @@ A job opportunity may contain:
 - Job URL
 - Location
 - Employment type
+- Department (fixed code or none)
 - Experience requirements
 - Salary or stipend
 - Internship duration
@@ -138,6 +139,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 
 - Communities (section 4.1, built).
 - Job matching with resume upload (section 4.2, in progress).
+- Explore filters and sorting (section 4.3, built).
 - Skill-gap analysis.
 - Notifications.
 - Expired job detection.
@@ -181,6 +183,15 @@ Ranks the jobs a user can see by how well the user meets each job's stated requi
 - **Own Gemini key:** resume reading and matching need the user's own key. Preferences can be filled in without one.
 - **Privacy:** preferences, resume and matches are visible only to their owner, who can delete them. The resume is stored encrypted.
 
+### 4.3 Explore filters and sorting
+
+Explore lets people narrow PUBLIC jobs without opening each one. Job facts stay free text as the page stated them; the server derives comparable internal values on every write and never exposes them (section AE of `docs/DECISIONS.md`).
+
+- **Filters:** department, work mode, experience, location, job type, salary band, stipend band, internship duration, skills, date posted, and hide-closed.
+- **Counts:** a filter panel endpoint returns option counts that apply every other active filter and the search term, but not the section's own choice. Chosen options remain visible with count 0.
+- **Sorting:** newest first (default) or closing soonest, then jobs without a closing date, then closed jobs.
+- **Not included:** role category, education, company type, industry, ratings, logos, adverts, currency conversion, filters on community pages or My Contributions.
+
 ## 5. V3 — Future Scope
 
 - Employer accounts.
@@ -194,7 +205,6 @@ Ranks the jobs a user can see by how well the user meets each job's stated requi
 - Resume parsing.
 - Personalized AI recommendations.
 - Real-time WebSocket updates (extraction progress is pushed with Server-Sent Events).
-- Advanced job filtering.
 - Complex analytics.
 
 ## 7. Product Principles

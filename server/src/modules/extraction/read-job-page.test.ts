@@ -22,6 +22,7 @@ const NO_FIELDS: JobReading['fields'] = {
   company: null,
   location: null,
   employmentType: null,
+  department: null,
   experience: null,
   salary: null,
   internshipDuration: null,
@@ -73,6 +74,7 @@ describe('buildDraft', () => {
       description: 'From the site.',
       location: 'Pune',
       closingDate: '2027-03-31',
+      department: null,
       applicationUrl: null,
       usedAi: true,
       aiModel: 'the-model',
@@ -95,6 +97,13 @@ describe('buildDraft', () => {
     expect(buildDraft(page({ jobData }), unused)).toMatchObject({ usedAi: false, aiModel: null });
     expect(buildDraft(page({ jobData }), null)).toMatchObject({ usedAi: false, aiModel: null });
     expect(buildDraft(page(), reading())).toMatchObject({ usedAi: false, aiModel: null });
+  });
+
+  it('uses the department Gemini chose and leaves a plain job without Gemini null', () => {
+    expect(
+      buildDraft(page({ jobData: { ...NO_JOB_DATA, title: 'Backend Engineer' } }), reading({ fields: { department: 'DATA_AI' } })),
+    ).toMatchObject({ department: 'DATA_AI', usedAi: true });
+    expect(buildDraft(page({ jobData: { ...NO_JOB_DATA, title: 'Backend Engineer' } }), null).department).toBeNull();
   });
 
   const describedBy = (

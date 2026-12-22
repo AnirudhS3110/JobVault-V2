@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMPTY_EXTRACTED_DATA, extractedJobDataSchema } from './extraction.data.js';
 import {
   confirmExtractionSchema,
   extractionIdParamsSchema,
@@ -49,5 +50,39 @@ describe('confirmExtractionSchema', () => {
   it('rejects an unknown visibility and unknown fields', () => {
     expect(confirmExtractionSchema.safeParse({ ...valid, visibility: 'FRIENDS' }).success).toBe(false);
     expect(confirmExtractionSchema.safeParse({ ...valid, createdBy: 'x' }).success).toBe(false);
+  });
+
+  it('accepts a department code or null and rejects an unknown one', () => {
+    expect(confirmExtractionSchema.parse({ ...valid, department: 'DESIGN' }).department).toBe('DESIGN');
+    expect(confirmExtractionSchema.parse(valid).department).toBeNull();
+    expect(confirmExtractionSchema.safeParse({ ...valid, department: 'ENGINEERING' }).success).toBe(false);
+  });
+});
+
+describe('extractedJobDataSchema department', () => {
+  const base = {
+    title: 'Engineer',
+    company: 'Acme',
+    description: null,
+    applicationUrl: null,
+    location: null,
+    employmentType: null,
+    experience: null,
+    salary: null,
+    internshipDuration: null,
+    skills: [],
+    closingDate: null,
+    usedAi: false,
+    aiModel: null,
+  };
+
+  it('reads a stored draft saved before department existed as null', () => {
+    expect(extractedJobDataSchema.parse(base).department).toBeNull();
+    expect(EMPTY_EXTRACTED_DATA.department).toBeNull();
+  });
+
+  it('accepts a code and rejects an unknown one', () => {
+    expect(extractedJobDataSchema.parse({ ...base, department: 'MARKETING' }).department).toBe('MARKETING');
+    expect(extractedJobDataSchema.safeParse({ ...base, department: 'ENGINEERING' }).success).toBe(false);
   });
 });

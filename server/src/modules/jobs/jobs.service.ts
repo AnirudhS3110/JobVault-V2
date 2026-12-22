@@ -10,16 +10,17 @@ import {
   reportSearchIndexFailure,
 } from '../embeddings/search-index.js';
 import { toJobContent, type JobContent } from '../matching/matching.content.js';
+import type { DepartmentCode } from './job-departments.js';
+import { deriveJobFacets } from './job-facets.js';
+import { buildExploreJobFilter, buildJobFilters, buildSearchFilter, type JobFiltersResult } from './job-filters.js';
 import { Job, type IJob, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
   CreateJobInput,
+  ExploreJobsQuery,
   ExploreQuery,
   MyJobsQuery,
   UpdateJobInput,
 } from './jobs.validation.js';
-
-const MAX_SEARCH_TERMS = 5;
-const SEARCH_FIELDS = ['title', 'company', 'location', 'skills', 'description'] as const;
 
 type LeanJob = IJob & { _id: Types.ObjectId };
 type JobFilter = QueryFilter<IJob>;
@@ -55,6 +56,7 @@ export interface JobView {
   internshipDuration: string | null;
   skills: string[];
   closingDate: Date | null;
+  department: DepartmentCode | null;
   visibility: JobVisibility;
   /** Where the job is shared: all of them for its creator, for others only the ones they are in. */
   communities: JobCommunity[];
@@ -173,6 +175,7 @@ async function toJobViews(
       internshipDuration: job.internshipDuration,
       skills: job.skills,
       closingDate: job.closingDate,
+      department: job.department ?? null,
       visibility: job.visibility,
       communities: communities.get(job._id.toString()) ?? [],
       createdBy: creators.get(creatorId) ?? null,
@@ -194,23 +197,57 @@ async function toDetailView(job: LeanJob, viewerId: string): Promise<JobView> {
 
 // --- search and pagination -------------------------------------------------------------------
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const CLOSING_SORT_PIPELINE_PROJECTION = {
+  description: 0,
+  _closingDate: 0,
+  _closingGroup: 0,
+  _upcomingDate: 0,
+  _closedDate: 0,
+} as const;
 
-/** Every term must appear (case-insensitive substring) in at least one searchable field. */
-function buildSearchFilter(q: string | undefined): JobFilter {
-  const terms = (q ?? '').split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TERMS);
-  if (terms.length === 0) {
-    return {};
-  }
-
-  return {
-    $and: terms.map((term) => {
-      const pattern = new RegExp(escapeRegExp(term), 'i');
-      return { $or: SEARCH_FIELDS.map((field) => ({ [field]: pattern })) };
-    }),
-  };
+/** Upcoming closing dates soonest first, then jobs without one, then closed jobs (newest closed first). */
+async function listJobsByClosing(
+  filter: JobFilter,
+  now: Date,
+  page: number,
+  limit: number,
+): Promise<LeanJob[]> {
+  const start = utcStartOfDay(now);
+  return Job.aggregate<LeanJob>([
+    { $match: filter },
+    { $addFields: { _closingDate: { $ifNull: ['$closingDate', null] } } },
+    {
+      $addFields: {
+        _closingGroup: {
+          $switch: {
+            branches: [
+              { case: { $eq: ['$_closingDate', null] }, then: 1 },
+              { case: { $gte: ['$_closingDate', start] }, then: 0 },
+            ],
+            default: 2,
+          },
+        },
+      },
+    },
+    {
+      $addFields: {
+        _upcomingDate: { $cond: [{ $eq: ['$_closingGroup', 0] }, '$_closingDate', null] },
+        _closedDate: { $cond: [{ $eq: ['$_closingGroup', 2] }, '$_closingDate', null] },
+      },
+    },
+    {
+      $sort: {
+        _closingGroup: 1,
+        _upcomingDate: 1,
+        _closedDate: -1,
+        createdAt: -1,
+        _id: -1,
+      },
+    },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
+    { $project: CLOSING_SORT_PIPELINE_PROJECTION },
+  ]);
 }
 
 async function listJobs(
@@ -218,14 +255,18 @@ async function listJobs(
   viewerId: string,
   page: number,
   limit: number,
+  options: { sort?: 'newest' | 'closing'; now?: Date } = {},
 ): Promise<JobListResult> {
+  const now = options.now ?? new Date();
   const [jobs, total] = await Promise.all([
-    Job.find(filter)
-      .select('-description')
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean<LeanJob[]>(),
+    options.sort === 'closing'
+      ? listJobsByClosing(filter, now, page, limit)
+      : Job.find(filter)
+          .select('-description')
+          .sort({ createdAt: -1, _id: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean<LeanJob[]>(),
     Job.countDocuments(filter),
   ]);
 
@@ -256,6 +297,7 @@ export async function createJob(
     ...input,
     communityIds: input.communityIds.map((id) => new Types.ObjectId(id)),
     createdBy: userId,
+    facets: deriveJobFacets(input),
     ...(options.id && { _id: options.id }),
   });
   const stored = job.toObject<LeanJob>();
@@ -263,12 +305,23 @@ export async function createJob(
   return toDetailView(stored, userId);
 }
 
-/** Explore: PUBLIC, not deleted, newest first. PRIVATE and COMMUNITY jobs can never appear here. */
-export async function listExploreJobs(userId: string, query: ExploreQuery): Promise<JobListResult> {
-  const filter: JobFilter = {
-    $and: [{ visibility: 'PUBLIC', deletedAt: null }, buildSearchFilter(query.q)],
-  };
-  return listJobs(filter, userId, query.page, query.limit);
+/** Explore: PUBLIC, not deleted, with the filter panel's filters and sort. */
+export async function listExploreJobs(
+  userId: string,
+  query: ExploreJobsQuery,
+  options: { now?: Date } = {},
+): Promise<JobListResult> {
+  const now = options.now ?? new Date();
+  const filter = buildExploreJobFilter(query, now);
+  return listJobs(filter, userId, query.page, query.limit, { sort: query.sort, now });
+}
+
+/** Filter options and counts for Explore's filter panel. */
+export async function getJobFilters(
+  query: ExploreJobsQuery,
+  options: { now?: Date } = {},
+): Promise<JobFiltersResult> {
+  return buildJobFilters(query, options);
 }
 
 /** The jobs of one community, newest first. The caller must already be known to be a member of it. */
@@ -443,7 +496,19 @@ export async function resolveTrackedJobs(
   return result;
 }
 
-type OwnedJob = Pick<LeanJob, '_id' | 'createdBy' | 'communityIds'>;
+type OwnedJob = Pick<
+  LeanJob,
+  | '_id'
+  | 'createdBy'
+  | 'communityIds'
+  | 'title'
+  | 'location'
+  | 'employmentType'
+  | 'experience'
+  | 'salary'
+  | 'internshipDuration'
+  | 'skills'
+>;
 
 /**
  * The job, if it exists and the user created it. A non-creator gets 403 for a job they can see and
@@ -452,7 +517,7 @@ type OwnedJob = Pick<LeanJob, '_id' | 'createdBy' | 'communityIds'>;
 async function requireCreator(userId: string, jobId: string): Promise<OwnedJob> {
   const job = await Job.findOne(
     { _id: jobId, deletedAt: null, ...(await visibleTo(userId)) },
-    'createdBy communityIds',
+    'createdBy communityIds title location employmentType experience salary internshipDuration skills',
   ).lean<OwnedJob>();
 
   if (!job) {
@@ -478,8 +543,19 @@ export async function updateJob(
   await assertCanShare(userId, (communityIds ?? []).filter((id) => !current.has(id)));
 
   // Validation sends the two together: any other visibility empties the list.
+  const facetSourceFields = [
+    'title',
+    'location',
+    'employmentType',
+    'experience',
+    'salary',
+    'internshipDuration',
+    'skills',
+  ] as const;
+  const changesSource = facetSourceFields.some((field) => field in fields);
   const changes = {
     ...fields,
+    ...(changesSource && { facets: deriveJobFacets({ ...job, ...fields }) }),
     ...(fields.visibility && {
       communityIds: (communityIds ?? []).map((id) => new Types.ObjectId(id)),
     }),

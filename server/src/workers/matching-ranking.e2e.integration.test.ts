@@ -74,6 +74,7 @@ function jobInput(overrides: Partial<CreateJobInput>): CreateJobInput {
     internshipDuration: null,
     skills: ['Kubernetes', 'Express'],
     closingDate: null,
+    department: null,
     visibility: 'PUBLIC',
     communityIds: [],
     ...overrides,

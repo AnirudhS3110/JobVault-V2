@@ -4,6 +4,7 @@ import {
   createJob,
   deleteJob,
   getJob,
+  getJobFilters,
   listExploreJobs,
   listMyJobs,
   updateJob,
@@ -11,7 +12,7 @@ import {
 import {
   createJobSchema,
   deleteJobQuerySchema,
-  exploreQuerySchema,
+  exploreJobsQuerySchema,
   jobIdParamsSchema,
   myJobsQuerySchema,
   updateJobSchema,
@@ -31,8 +32,14 @@ export const createJobHandler: RequestHandler = async (req, res) => {
 };
 
 export const exploreJobsHandler: RequestHandler = async (req, res) => {
-  const data = await listExploreJobs(currentUserId(req), exploreQuerySchema.parse(req.query));
+  const data = await listExploreJobs(currentUserId(req), exploreJobsQuerySchema.parse(req.query));
   res.status(200).json({ success: true, data });
+};
+
+export const jobFiltersHandler: RequestHandler = async (req, res) => {
+  currentUserId(req);
+  const filters = await getJobFilters(exploreJobsQuerySchema.parse(req.query));
+  res.status(200).json({ success: true, data: { filters } });
 };
 
 export const myJobsHandler: RequestHandler = async (req, res) => {

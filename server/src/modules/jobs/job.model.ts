@@ -1,4 +1,6 @@
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
+import { DEPARTMENT_CODES, type DepartmentCode } from './job-departments.js';
+import type { JobFacets } from './job-facets.js';
 
 export const JOB_VISIBILITIES = ['PUBLIC', 'PRIVATE', 'COMMUNITY'] as const;
 export type JobVisibility = (typeof JOB_VISIBILITIES)[number];
@@ -6,6 +8,24 @@ export type JobVisibility = (typeof JOB_VISIBILITIES)[number];
 /** Why a creator deleted a job. Set together with `deletedAt` and never changed afterwards. */
 export const JOB_DELETION_REASONS = ['FAKE_OR_MISLEADING', 'REMOVED_BY_CREATOR'] as const;
 export type JobDeletionReason = (typeof JOB_DELETION_REASONS)[number];
+
+const jobFacetsSchema = new Schema<JobFacets>(
+  {
+    workModes: { type: [String], default: [] },
+    cities: { type: [String], default: [] },
+    experienceMin: { type: Number, default: null },
+    experienceMax: { type: Number, default: null },
+    jobTypes: { type: [String], default: [] },
+    salaryMin: { type: Number, default: null },
+    salaryMax: { type: Number, default: null },
+    stipendMin: { type: Number, default: null },
+    stipendMax: { type: Number, default: null },
+    durationMin: { type: Number, default: null },
+    durationMax: { type: Number, default: null },
+    skillKeys: { type: [String], default: [] },
+  },
+  { _id: false },
+);
 
 export interface IJob {
   title: string;
@@ -20,6 +40,9 @@ export interface IJob {
   internshipDuration: string | null;
   skills: string[];
   closingDate: Date | null;
+  department: DepartmentCode | null;
+  /** Derived from the free-text facts above; internal, never returned by the API. */
+  facets?: JobFacets;
   visibility: JobVisibility;
   /** Where a COMMUNITY job is shared. Not empty exactly when `visibility` is COMMUNITY. */
   communityIds: Types.ObjectId[];
@@ -46,6 +69,8 @@ const jobSchema = new Schema<IJob>(
     internshipDuration: { type: String, default: null },
     skills: { type: [String], default: [] },
     closingDate: { type: Date, default: null },
+    department: { type: String, enum: DEPARTMENT_CODES, default: null },
+    facets: { type: jobFacetsSchema },
     visibility: { type: String, enum: JOB_VISIBILITIES, required: true },
     communityIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Community' }], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },

@@ -72,6 +72,7 @@ describe('authentication', () => {
   it.each([
     ['post', '/api/jobs'],
     ['get', '/api/jobs'],
+    ['get', '/api/jobs/filters'],
     ['get', '/api/jobs/mine'],
     ['get', '/api/jobs/665f1c2e9b1e8a0012345678'],
     ['patch', '/api/jobs/665f1c2e9b1e8a0012345678'],
@@ -325,6 +326,236 @@ describe('PATCH /api/jobs/:id validation', () => {
     expect((await alice.patch(`/api/jobs/${id}`).send({})).status).toBe(400);
     expect((await alice.patch(`/api/jobs/${id}`).send({ createdBy: 'x' })).status).toBe(400);
     expect((await alice.patch(`/api/jobs/${id}`).send({ deletedAt: null })).status).toBe(400);
+  });
+});
+
+describe('department field', () => {
+  it('saves a department on create and update and clears it with null', async () => {
+    const created = await alice.post('/api/jobs').send({ ...validJob, department: 'DESIGN' });
+    expect(created.status).toBe(201);
+    const job = (created.body as JobBody).data.job;
+    expect(job.department).toBe('DESIGN');
+    expect((await Job.findById(job.id))?.department).toBe('DESIGN');
+
+    const updated = await alice.patch(`/api/jobs/${job.id}`).send({ department: 'DATA_AI' });
+    expect(updated.status).toBe(200);
+    expect((updated.body as JobBody).data.job.department).toBe('DATA_AI');
+
+    const cleared = await alice.patch(`/api/jobs/${job.id}`).send({ department: null });
+    expect((cleared.body as JobBody).data.job.department).toBeNull();
+  });
+
+  it('rejects an unknown department on create and update', async () => {
+    expect((await alice.post('/api/jobs').send({ ...validJob, department: 'ENGINEERING' })).status).toBe(400);
+    const id = await createAs(alice);
+    const res = await alice.patch(`/api/jobs/${id}`).send({ department: 'ENGINEERING' });
+    expect(res.status).toBe(400);
+    expect((res.body as ErrorBody).error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('Explore filters and GET /api/jobs/filters', () => {
+  interface FiltersBody {
+    success: true;
+    data: {
+      filters: Record<string, { value: string; count: number }[] | { count: number }>;
+    };
+  }
+
+  async function seedExplore(): Promise<{
+    frontendId: string;
+    internId: string;
+    closedId: string;
+    privateId: string;
+    deletedId: string;
+    communityId: string;
+  }> {
+    const frontendId = await createAs(alice, {
+      ...validJob,
+      title: 'Frontend Developer',
+      location: 'Remote, Bengaluru',
+      employmentType: 'Full-time',
+      experience: '0-2 years',
+      salary: '₹6L / yr',
+      department: 'DESIGN',
+      skills: ['React', 'C++'],
+      closingDate: '2099-01-01',
+    });
+    const internId = await createAs(alice, {
+      ...validJob,
+      title: 'Data Intern',
+      location: 'Pune, Maharashtra, India',
+      employmentType: 'Internship',
+      internshipDuration: '6 months',
+      salary: '₹15,000/month',
+      department: 'DATA_AI',
+      skills: ['react', 'SQL'],
+      closingDate: null,
+    });
+    const closedId = await createAs(alice, {
+      ...validJob,
+      title: 'Closed Design',
+      location: 'Bengaluru',
+      employmentType: 'Full-time',
+      department: 'DESIGN',
+      closingDate: '2000-01-02',
+    });
+    const privateId = await createAs(alice, {
+      ...validJob,
+      title: 'Private Design',
+      location: 'Bengaluru',
+      employmentType: 'Full-time',
+      department: 'DESIGN',
+      skills: ['React'],
+      visibility: 'PRIVATE',
+    });
+    const deletedId = await createAs(alice, {
+      ...validJob,
+      title: 'Deleted Design',
+      location: 'Bengaluru',
+      department: 'DESIGN',
+      skills: ['React'],
+    });
+    await alice.delete(`/api/jobs/${deletedId}`);
+    const aliceUser = await User.findOne({ email: 'alice@example.com' });
+    const community = await Job.create({
+      title: 'Community Design',
+      company: 'Acme',
+      sourceUrl: 'https://example.com/community',
+      visibility: 'COMMUNITY',
+      communityIds: [],
+      createdBy: aliceUser!._id,
+      location: 'Bengaluru',
+      department: 'DESIGN',
+      skills: ['React'],
+    });
+    return { frontendId, internId, closedId, privateId, deletedId, communityId: community.id };
+  }
+
+  it('filters Explore by repeated lists, work mode, skill, location and openOnly', async () => {
+    const ids = await seedExplore();
+
+    const all = (await bob.get('/api/jobs')).body as ListBody;
+    expect(all.data.jobs.map((job) => job.id).sort()).toEqual(
+      [ids.frontendId, ids.internId, ids.closedId].sort(),
+    );
+    expect(JSON.stringify(all)).not.toContain('"facets"');
+    expect(JSON.stringify(all)).not.toContain('skillKeys');
+
+    const remoteDesign = (await bob.get('/api/jobs').query('department=DESIGN&department=DATA_AI&workMode=REMOTE'))
+      .body as ListBody;
+    expect(remoteDesign.data.jobs.map((job) => job.id)).toEqual([ids.frontendId]);
+
+    const bothDepartments = (await bob.get('/api/jobs').query('department=DESIGN&department=DATA_AI'))
+      .body as ListBody;
+    expect(bothDepartments.data.jobs.map((job) => job.id).sort()).toEqual(
+      [ids.frontendId, ids.internId, ids.closedId].sort(),
+    );
+
+    const open = (await bob.get('/api/jobs').query({ openOnly: 'true' })).body as ListBody;
+    expect(open.data.jobs.map((job) => job.id).sort()).toEqual([ids.frontendId, ids.internId].sort());
+
+    const regexLocation = (await bob.get('/api/jobs').query({ location: '.*' })).body as ListBody;
+    expect(regexLocation.data.jobs).toEqual([]);
+
+    const cpp = (await bob.get('/api/jobs').query({ skill: 'C++' })).body as ListBody;
+    expect(cpp.data.jobs.map((job) => job.id)).toEqual([ids.frontendId]);
+
+    const react = (await bob.get('/api/jobs').query({ skill: 'REACT' })).body as ListBody;
+    expect(react.data.jobs.map((job) => job.id).sort()).toEqual([ids.frontendId, ids.internId].sort());
+  });
+
+  it('answers GET /api/jobs/filters with counts that exclude private, community and deleted jobs', async () => {
+    const ids = await seedExplore();
+
+    const res = await bob.get('/api/jobs/filters');
+
+    expect(res.status).toBe(200);
+    const { filters } = (res.body as FiltersBody).data;
+    expect(filters.department).toEqual([
+      { value: 'DESIGN', count: 2 },
+      { value: 'DATA_AI', count: 1 },
+    ]);
+    expect(filters.location).toEqual([
+      { value: 'Bengaluru', count: 2 },
+      { value: 'Pune', count: 1 },
+    ]);
+    expect(filters.experience).toEqual({ count: 1 });
+    expect(filters.jobType).toEqual([
+      { value: 'FULL_TIME', count: 2 },
+      { value: 'INTERNSHIP', count: 1 },
+    ]);
+    expect(filters.salary).toEqual([{ value: '6-10', count: 1 }]);
+    expect(filters.stipend).toEqual([{ value: '10-20', count: 1 }]);
+    expect(filters.duration).toEqual([{ value: '6', count: 1 }]);
+    expect(filters.skill).toEqual([
+      { value: 'React', count: 2 },
+      { value: 'C++', count: 1 },
+      { value: 'SQL', count: 1 },
+    ]);
+    expect(filters.postedWithin).toEqual([
+      { value: '1', count: 3 },
+      { value: '7', count: 3 },
+      { value: '30', count: 3 },
+    ]);
+    expect(filters.openOnly).toEqual({ count: 2 });
+    expect(JSON.stringify(res.body)).not.toContain('"facets"');
+    expect(JSON.stringify(res.body)).not.toContain('skillKeys');
+    expect(JSON.stringify(res.body)).not.toContain(ids.privateId);
+    expect(JSON.stringify(res.body)).not.toContain(ids.communityId);
+  });
+
+  it('returns chosen options with count 0 and includes the department on job responses', async () => {
+    await seedExplore();
+
+    const res = await bob.get('/api/jobs/filters').query({
+      department: 'OTHER',
+      location: 'Nowhere',
+      skill: 'Missing',
+    });
+
+    expect(res.status).toBe(200);
+    const { filters } = (res.body as FiltersBody).data;
+    expect(filters.department).toContainEqual({ value: 'OTHER', count: 0 });
+    expect(filters.location).toContainEqual({ value: 'Nowhere', count: 0 });
+    expect(filters.skill).toContainEqual({ value: 'Missing', count: 0 });
+
+    const list = (await bob.get('/api/jobs')).body as ListBody;
+    expect(list.data.jobs[0]).toHaveProperty('department');
+  });
+
+  it('rejects invalid filter values and more than 20 values with 400', async () => {
+    expect((await bob.get('/api/jobs').query({ department: 'FRIENDS' })).status).toBe(400);
+    expect((await bob.get('/api/jobs/filters').query({ salary: '2-5' })).status).toBe(400);
+    const overLimit = Array.from({ length: 21 }, () => 'department=DESIGN').join('&');
+    expect((await bob.get(`/api/jobs?${overLimit}`)).status).toBe(400);
+    expect((await bob.get(`/api/jobs?skill=${'x'.repeat(51)}`)).status).toBe(400);
+    expect((await bob.get('/api/jobs').query({ sort: 'oldest' })).status).toBe(400);
+    expect((await bob.get('/api/jobs').query({ experience: '51' })).status).toBe(400);
+  });
+
+  it('lists and counts a job stored without facets, returning department null', async () => {
+    const aliceUser = await User.findOne({ email: 'alice@example.com' });
+    const inserted = await Job.collection.insertOne({
+      title: 'Old job',
+      company: 'Old Co',
+      sourceUrl: 'https://example.com/old',
+      visibility: 'PUBLIC',
+      createdBy: aliceUser!._id,
+      skills: ['React'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const list = (await bob.get('/api/jobs')).body as ListBody;
+    const job = list.data.jobs.find((item) => item.id === inserted.insertedId.toString());
+    expect(job).toMatchObject({ title: 'Old job', department: null });
+    expect(JSON.stringify(list)).not.toContain('"facets"');
+
+    const filters = await bob.get('/api/jobs/filters');
+    expect(filters.status).toBe(200);
+    expect((filters.body as FiltersBody).data.filters.department).toEqual([]);
+    expect((filters.body as FiltersBody).data.filters.openOnly).toEqual({ count: 1 });
   });
 });
 

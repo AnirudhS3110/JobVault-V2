@@ -1,8 +1,19 @@
 import { z } from 'zod';
 import { JOB_DELETION_REASONS, JOB_VISIBILITIES, type JobVisibility } from './job.model.js';
+import { departmentFieldSchema, departmentSchema } from './job-departments.js';
+import { JOB_TYPES, WORK_MODES } from './job-facets.js';
 
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
+
+export const SALARY_BANDS = ['0-3', '3-6', '6-10', '10-15', '15-25', '25-50', '50+'] as const;
+export type SalaryBand = (typeof SALARY_BANDS)[number];
+
+export const STIPEND_BANDS = ['UNPAID', '0-10', '10-20', '20-30', '30+'] as const;
+export type StipendBand = (typeof STIPEND_BANDS)[number];
+
+export const DURATION_MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const;
+const MAX_FILTER_VALUES = 20;
 
 const MAX_URL_LENGTH = 2048;
 const MAX_SKILLS = 30;
@@ -86,6 +97,7 @@ const jobFields = {
   closingDate: nullableDateField,
   visibility: z.enum(JOB_VISIBILITIES),
   communityIds: communityIdsField,
+  department: departmentFieldSchema,
 };
 
 /**
@@ -127,6 +139,7 @@ export const createJobBaseSchema = z.strictObject({
   // Never publish by accident: omitting visibility keeps the job private.
   visibility: jobFields.visibility.default('PRIVATE'),
   communityIds: jobFields.communityIds.default([]),
+  department: jobFields.department.default(null),
 });
 
 export const createJobSchema = createJobBaseSchema.superRefine(checkCommunities);
@@ -147,6 +160,7 @@ export const updateJobSchema = z
     closingDate: jobFields.closingDate.optional(),
     visibility: jobFields.visibility.optional(),
     communityIds: jobFields.communityIds.optional(),
+    department: jobFields.department.optional(),
   })
   .refine((input) => Object.keys(input).length > 0, 'At least one field is required')
   .superRefine(checkCommunities);
@@ -174,6 +188,72 @@ const pagination = {
 
 export const exploreQuerySchema = z.object({ q: searchTerm, ...pagination });
 
+function listParam<T extends z.ZodType>(
+  item: T,
+  dedupeKey: (value: z.output<T>) => string = (value) => String(value),
+) {
+  return z
+    .preprocess(
+      (value) => {
+        if (typeof value === 'string') {
+          return [value];
+        }
+        return value;
+      },
+      z
+        .array(item)
+        .min(1)
+        .max(MAX_FILTER_VALUES)
+        .transform((values) => {
+          const seen = new Set<string>();
+          return values.filter((value) => {
+            const key = dedupeKey(value);
+            if (seen.has(key)) {
+              return false;
+            }
+            seen.add(key);
+            return true;
+          });
+        }),
+    )
+    .optional();
+}
+
+const locationFilter = z.string().trim().min(1).max(80);
+const skillFilter = z.string().trim().min(1).max(50);
+const durationFilter = z.enum(DURATION_MONTHS).transform(Number);
+const experienceFilter = z
+  .string()
+  .regex(/^\d{1,2}$/, 'Expected whole years')
+  .transform(Number)
+  .refine((value) => value >= 0 && value <= 50, 'Expected 0 to 50 years');
+const postedWithinFilter = z.enum(['1', '7', '30']).transform((value) =>
+  value === '1' ? 1 : value === '7' ? 7 : 30,
+);
+const openOnlyFilter = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+const sortFilter = z.enum(['newest', 'closing']).default('newest');
+
+/** Explore's query: the old search and paging parameters plus the filter panel's parameters. */
+export const exploreJobsQuerySchema = z.object({
+  q: searchTerm,
+  ...pagination,
+  department: listParam(departmentSchema),
+  workMode: listParam(z.enum(WORK_MODES)),
+  location: listParam(locationFilter, (value) => value.toLowerCase()),
+  experience: experienceFilter.optional(),
+  jobType: listParam(z.enum(JOB_TYPES)),
+  salary: listParam(z.enum(SALARY_BANDS)),
+  stipend: listParam(z.enum(STIPEND_BANDS)),
+  duration: listParam(durationFilter),
+  skill: listParam(skillFilter, (value) => value.toLowerCase()),
+  postedWithin: postedWithinFilter.optional(),
+  openOnly: openOnlyFilter,
+  sort: sortFilter,
+});
+
 export const myJobsQuerySchema = z.object({
   q: searchTerm,
   visibility: z.enum(JOB_VISIBILITIES).optional(),
@@ -183,5 +263,6 @@ export const myJobsQuerySchema = z.object({
 export type CreateJobInput = z.infer<typeof createJobSchema>;
 export type UpdateJobInput = z.infer<typeof updateJobSchema>;
 export type ExploreQuery = z.infer<typeof exploreQuerySchema>;
+export type ExploreJobsQuery = z.infer<typeof exploreJobsQuerySchema>;
 export type MyJobsQuery = z.infer<typeof myJobsQuerySchema>;
 export type DeleteJobQuery = z.infer<typeof deleteJobQuerySchema>;

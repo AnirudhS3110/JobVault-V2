@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { departmentFieldSchema } from '../departments.js';
 
 const text = (maxLength: number) => z.string().trim().min(1).max(maxLength).nullable();
 
@@ -20,6 +21,7 @@ export const extractedJobDataSchema = z.strictObject({
   skills: z.array(z.string().trim().min(1).max(50)).max(30),
   /** `YYYY-MM-DD`. */
   closingDate: z.iso.date().nullable(),
+  department: departmentFieldSchema.default(null),
   /** Whether a language model filled in any value. */
   usedAi: z.boolean(),
   aiModel: z.string().max(100).nullable(),
@@ -39,6 +41,7 @@ export const EMPTY_EXTRACTED_DATA: ExtractedJobData = {
   internshipDuration: null,
   skills: [],
   closingDate: null,
+  department: null,
   usedAi: false,
   aiModel: null,
 };

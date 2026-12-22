@@ -12,9 +12,9 @@ import {
   listMyJobs,
   updateJob,
 } from './jobs.service.js';
-import { createJobSchema } from './jobs.validation.js';
+import { createJobSchema, type ExploreJobsQuery } from './jobs.validation.js';
 
-const query = { q: undefined, page: 1, limit: 20 };
+const query: ExploreJobsQuery = { q: undefined, page: 1, limit: 20, openOnly: false, sort: 'newest' };
 
 let alice: string;
 let bob: string;
@@ -94,6 +94,37 @@ describe('createJob', () => {
     expect(JSON.stringify(view)).not.toContain('alice@example.com');
     expect(JSON.stringify(view)).not.toContain('google-alice');
     expect(view).toHaveProperty('description');
+    expect(view).not.toHaveProperty('facets');
+    expect(view.department).toBeNull();
+  });
+
+  it('derives facets on create', async () => {
+    const view = await createJob(
+      alice,
+      newJob({
+        department: 'DATA_AI',
+        location: 'Remote, Bengaluru',
+        employmentType: 'Full-time',
+        experience: '2 years',
+        salary: '₹ 6 LPA',
+        skills: ['React', 'Node.js'],
+      }),
+    );
+
+    const stored = await Job.findById(view.id);
+    expect(view.department).toBe('DATA_AI');
+    expect(stored?.facets).toMatchObject({
+      workModes: ['REMOTE'],
+      cities: ['Bengaluru'],
+      experienceMin: 2,
+      experienceMax: null,
+      jobTypes: ['FULL_TIME'],
+      salaryMin: 600000,
+      salaryMax: 600000,
+      stipendMin: null,
+      stipendMax: null,
+      skillKeys: ['react', 'node.js'],
+    });
   });
 });
 
@@ -171,6 +202,56 @@ describe('listExploreJobs', () => {
     const { jobs } = await listExploreJobs(alice, query);
 
     expect(jobs[0]?.createdBy).toBeNull();
+  });
+
+  it('sorts closing soonest, then no closing date, then closed jobs, ties newest first', async () => {
+    const now = new Date('2026-12-22T12:00:00.000Z');
+    const at = (offsetDays: number, hours = 0) =>
+      new Date(now.getTime() + offsetDays * 24 * 3600_000 + hours * 3600_000);
+    const sameClosing = at(5);
+    const sameCreated = at(-10);
+    const tieA = await seed(alice, {
+      title: 'tie-a',
+      closingDate: sameClosing,
+      createdAt: sameCreated,
+    });
+    const tieB = await seed(alice, {
+      title: 'tie-b',
+      closingDate: sameClosing,
+      createdAt: sameCreated,
+    });
+    await seed(alice, { title: 'near', closingDate: at(1), createdAt: at(-10) });
+    await seed(alice, { title: 'far', closingDate: at(10), createdAt: at(-20) });
+    await seed(alice, { title: 'nodate', closingDate: null, createdAt: at(-5) });
+    await seed(alice, {
+      title: 'closed-tie-new',
+      closingDate: at(-2),
+      createdAt: at(-1),
+    });
+    await seed(alice, {
+      title: 'closed-older',
+      closingDate: at(-2),
+      createdAt: at(-30),
+    });
+    await seed(alice, {
+      title: 'closed-oldest',
+      closingDate: at(-5),
+      createdAt: at(-1),
+    });
+    const [newerTie, olderTie] = tieB.id > tieA.id ? ['tie-b', 'tie-a'] : ['tie-a', 'tie-b'];
+
+    const { jobs } = await listExploreJobs(alice, { ...query, sort: 'closing' }, { now });
+
+    expect(jobs.map((job) => job.title)).toEqual([
+      'near',
+      newerTie,
+      olderTie,
+      'far',
+      'nodate',
+      'closed-tie-new',
+      'closed-older',
+      'closed-oldest',
+    ]);
   });
 });
 
@@ -329,6 +410,48 @@ describe('updateJob', () => {
     expect(view.visibility).toBe('PRIVATE');
     expect((await listExploreJobs(bob, query)).jobs).toHaveLength(0);
     await expectAppError(getJob(bob, job.id), 404, 'NOT_FOUND');
+  });
+
+  it('re-derives facets when a source field changes and clears them when facts are cleared', async () => {
+    const job = await seed(alice, {
+      title: 'Backend Engineer',
+      location: 'Remote, Bengaluru',
+      employmentType: 'Full-time',
+      experience: '2 years',
+      salary: '₹ 6 LPA',
+      skills: ['React'],
+    });
+
+    await updateJob(alice, job.id, { location: 'Pune', skills: [] });
+    let stored = await Job.findById(job.id);
+    expect(stored?.facets).toMatchObject({
+      workModes: [],
+      cities: ['Pune'],
+      skillKeys: [],
+      experienceMin: 2,
+      salaryMin: 600000,
+    });
+
+    await updateJob(alice, job.id, {
+      experience: null,
+      salary: null,
+      employmentType: null,
+      internshipDuration: null,
+    });
+    stored = await Job.findById(job.id);
+    expect(stored?.facets).toMatchObject({
+      experienceMin: null,
+      experienceMax: null,
+      salaryMin: null,
+      salaryMax: null,
+      jobTypes: [],
+      durationMin: null,
+      durationMax: null,
+    });
+
+    await updateJob(alice, job.id, { location: null });
+    stored = await Job.findById(job.id);
+    expect(stored?.facets).toMatchObject({ cities: [], workModes: [] });
   });
 
   it('never changes the creator or deletion state', async () => {

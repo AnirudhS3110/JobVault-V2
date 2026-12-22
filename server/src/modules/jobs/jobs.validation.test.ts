@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createJobSchema,
   deleteJobQuerySchema,
+  exploreJobsQuerySchema,
   exploreQuerySchema,
   jobIdParamsSchema,
   myJobsQuerySchema,
@@ -29,6 +30,7 @@ describe('createJobSchema', () => {
       skills: [],
       closingDate: null,
       visibility: 'PRIVATE',
+      department: null,
     });
   });
 
@@ -135,6 +137,13 @@ describe('createJobSchema', () => {
       expect(createJobSchema.safeParse({ ...minimal, [field]: 'x' }).success).toBe(false);
     },
   );
+
+  it('accepts a department code, null or empty string and rejects an unknown one', () => {
+    expect(createJobSchema.parse({ ...minimal, department: 'DESIGN' }).department).toBe('DESIGN');
+    expect(createJobSchema.parse({ ...minimal, department: null }).department).toBeNull();
+    expect(createJobSchema.parse({ ...minimal, department: '' }).department).toBeNull();
+    expect(createJobSchema.safeParse({ ...minimal, department: 'ENGINEERING' }).success).toBe(false);
+  });
 });
 
 describe('updateJobSchema', () => {
@@ -168,6 +177,13 @@ describe('updateJobSchema', () => {
   it('rejects server-controlled fields', () => {
     expect(updateJobSchema.safeParse({ createdBy: '665f1c2e9b1e8a0012345678' }).success).toBe(false);
     expect(updateJobSchema.safeParse({ deletedAt: null }).success).toBe(false);
+  });
+
+  it('accepts and clears department', () => {
+    expect(updateJobSchema.parse({ department: 'DATA_AI' })).toEqual({ department: 'DATA_AI' });
+    expect(updateJobSchema.parse({ department: null })).toEqual({ department: null });
+    expect(updateJobSchema.parse({ department: '' })).toEqual({ department: null });
+    expect(updateJobSchema.safeParse({ department: 'DATA' }).success).toBe(false);
   });
 });
 
@@ -230,5 +246,94 @@ describe('list query schemas', () => {
   it('accepts a visibility filter on my jobs and rejects an unknown one', () => {
     expect(myJobsQuerySchema.parse({ visibility: 'PRIVATE' }).visibility).toBe('PRIVATE');
     expect(myJobsQuerySchema.safeParse({ visibility: 'FRIENDS' }).success).toBe(false);
+  });
+});
+
+describe('exploreJobsQuerySchema', () => {
+  it('applies defaults', () => {
+    expect(exploreJobsQuerySchema.parse({})).toEqual({
+      q: undefined,
+      page: 1,
+      limit: 20,
+      openOnly: false,
+      sort: 'newest',
+    });
+  });
+
+  it('accepts repeated values, single values and deduplicates them', () => {
+    const parsed = exploreJobsQuerySchema.parse({
+      department: ['DESIGN', 'SALES', 'DESIGN'],
+      workMode: 'REMOTE',
+      location: ['Pune', 'pune'],
+      skill: ['React', 'react', 'C++'],
+      duration: ['6', '6', '12'],
+      experience: '3',
+      postedWithin: '7',
+      openOnly: 'true',
+      sort: 'closing',
+      salary: ['3-6', '6-10'],
+      stipend: ['UNPAID'],
+      jobType: ['FULL_TIME'],
+    });
+
+    expect(parsed).toMatchObject({
+      department: ['DESIGN', 'SALES'],
+      workMode: ['REMOTE'],
+      location: ['Pune'],
+      skill: ['React', 'C++'],
+      duration: [6, 12],
+      experience: 3,
+      postedWithin: 7,
+      openOnly: true,
+      sort: 'closing',
+      salary: ['3-6', '6-10'],
+      stipend: ['UNPAID'],
+      jobType: ['FULL_TIME'],
+    });
+  });
+
+  it.each([
+    { department: 'ENGINEERING' },
+    { department: 'design' },
+    { workMode: 'ONSITE ' },
+    { workMode: 'ON_SITE' },
+    { location: '' },
+    { location: 'x'.repeat(81) },
+    { skill: '' },
+    { skill: 'x'.repeat(51) },
+    { jobType: 'FREELANCE' },
+    { salary: '2-5' },
+    { stipend: '0-5' },
+    { duration: '0' },
+    { duration: '13' },
+    { duration: '6.5' },
+    { experience: '51' },
+    { experience: '-1' },
+    { experience: '1.5' },
+    { postedWithin: '3' },
+    { openOnly: 'TRUE' },
+    { sort: 'oldest' },
+  ])('rejects invalid values %j', (query) => {
+    expect(exploreJobsQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it('rejects more than 20 values in one list and repeated single parameters', () => {
+    expect(
+      exploreJobsQuerySchema.safeParse({
+        department: Array.from({ length: 21 }, () => 'DESIGN'),
+      }).success,
+    ).toBe(false);
+    expect(exploreJobsQuerySchema.safeParse({ skill: Array.from({ length: 20 }, () => 'React') }).success).toBe(true);
+    expect(exploreJobsQuerySchema.safeParse({ experience: ['1', '2'] }).success).toBe(false);
+    expect(exploreJobsQuerySchema.safeParse({ postedWithin: ['1', '7'] }).success).toBe(false);
+    expect(exploreJobsQuerySchema.safeParse({ openOnly: ['true', 'false'] }).success).toBe(false);
+    expect(exploreJobsQuerySchema.safeParse({ sort: ['newest', 'closing'] }).success).toBe(false);
+  });
+
+  it('ignores unknown keys', () => {
+    expect(exploreJobsQuerySchema.parse({ visibility: 'PRIVATE', foo: 'bar' })).toMatchObject({
+      page: 1,
+      limit: 20,
+    });
   });
 });

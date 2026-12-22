@@ -5,6 +5,7 @@ import {
   deleteJobHandler,
   exploreJobsHandler,
   getJobHandler,
+  jobFiltersHandler,
   myJobsHandler,
   updateJobHandler,
 } from './jobs.controller.js';
@@ -15,7 +16,8 @@ jobsRouter.use(requireAuth);
 
 jobsRouter.post('/', createJobHandler);
 jobsRouter.get('/', exploreJobsHandler);
-// Must be registered before '/:id' so "mine" is not parsed as a job id.
+// Must be registered before '/:id' so "mine" and "filters" are not parsed as a job id.
+jobsRouter.get('/filters', jobFiltersHandler);
 jobsRouter.get('/mine', myJobsHandler);
 jobsRouter.get('/:id', getJobHandler);
 jobsRouter.patch('/:id', updateJobHandler);

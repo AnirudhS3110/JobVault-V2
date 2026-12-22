@@ -18,6 +18,7 @@ const GOOD = {
   company: 'Acme Corp',
   locations: ['Chennai, India'],
   employmentType: 'Full-time',
+  department: null,
   experience: null,
   salary: null,
   internshipDuration: null,
@@ -97,6 +98,7 @@ describe('successful extraction', () => {
           company: 'Acme Corp',
           location: 'Chennai, India',
           employmentType: 'Full-time',
+          department: null,
           experience: null,
           salary: null,
           internshipDuration: null,
@@ -253,6 +255,23 @@ describe('checkAnswer', () => {
   it.each(['ONE_JOB', 'JOB_LIST', 'NO_JOB'])('passes the page kind %s on', (pageKind) => {
     expect(check({ pageKind }).pageKind).toBe(pageKind);
   });
+
+  it('keeps a department chosen by judgement without requiring it on the page', () => {
+    const result = check({ department: 'SOFTWARE_ENGINEERING' });
+
+    expect(result.fields.department).toBe('SOFTWARE_ENGINEERING');
+    expect(result.dropped).toEqual([]);
+  });
+
+  it('drops an unknown department and keeps a blank one null', () => {
+    const unknown = check({ department: 'ENGINEERING' });
+    expect(unknown.fields.department).toBeNull();
+    expect(unknown.dropped).toEqual(['department']);
+
+    const blank = check({ department: '   ' });
+    expect(blank.fields.department).toBeNull();
+    expect(blank.dropped).toEqual([]);
+  });
 });
 
 describe('buildPrompt', () => {
@@ -279,6 +298,16 @@ describe('buildPrompt', () => {
       "- descriptionFirstLine, descriptionLastLine: the numbers of the first and the last line of the job's own description. It includes everything about the job and the employer: responsibilities, requirements, benefits and how to apply. Leave out menus, share buttons, similar jobs, the apply form and the footer.",
     );
     expect(prompt).not.toContain('descriptionStart');
+  });
+
+  it('asks for a department from the fixed list by judgement, or null when unclear', () => {
+    const prompt = buildPrompt(PAGE);
+
+    expect(prompt).toContain('department: choose the one department from this fixed list');
+    expect(prompt).toContain('SOFTWARE_ENGINEERING');
+    expect(prompt).toContain('OTHER (Other)');
+    expect(prompt).toContain('chosen by judgement instead of copied from the page');
+    expect(prompt).toContain('return null when the page does not make it clear');
   });
 
   it.each([

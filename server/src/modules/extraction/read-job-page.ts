@@ -87,6 +87,7 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
     for (const field of EXTRACTED_FIELDS_FOR_AI) {
       draft[field] ??= fields[field];
     }
+    draft.department ??= fields.department;
     draft.experience = fields.experience ?? draft.experience;
     draft.salary = fields.salary ?? draft.salary;
     if (siteLocation !== null && fields.location !== null) {

@@ -92,6 +92,7 @@ const extracted = {
   internshipDuration: null,
   skills: ['Node.js'],
   closingDate: null,
+  department: null,
   usedAi: false,
   aiModel: null,
 };
@@ -435,7 +436,25 @@ describe('GET /api/extractions/:id', () => {
     const { task } = ((await alice.get(`/api/extractions/${id}`)).body as TaskBody).data;
 
     expect(task).toMatchObject({ status: 'COMPLETED', stage: 'COMPLETED', error: null });
-    expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', salary: null, usedAi: false });
+    expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', salary: null, department: null, usedAi: false });
+  });
+
+  it('still reads a task stored before department was added', async () => {
+    const id = await submitOk(alice);
+    const withoutDepartment: Record<string, unknown> = { ...extracted };
+    delete withoutDepartment.department;
+    await ExtractionTask.updateOne(
+      { _id: id },
+      { $set: { status: 'COMPLETED', stage: 'COMPLETED', extractedData: withoutDepartment } },
+    );
+
+    const res = await alice.get(`/api/extractions/${id}`);
+
+    expect(res.status).toBe(200);
+    const { task } = (res.body as TaskBody).data;
+    expect(task.status).toBe('COMPLETED');
+    expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', company: 'Acme' });
+    expect(task.extractedData).not.toHaveProperty('department');
   });
 
   it('returns the failure as a code and a safe message', async () => {
@@ -517,6 +536,7 @@ describe('POST /api/extractions/:id/confirm', () => {
       sourceUrl: JOB_URL,
       visibility: 'PUBLIC',
       location: 'Remote',
+      department: null,
       isOwner: true,
     });
     expect(await Job.countDocuments()).toBe(1);
@@ -538,6 +558,40 @@ describe('POST /api/extractions/:id/confirm', () => {
     expect(await Job.countDocuments()).toBe(0);
   });
 
+  it('saves the reviewed department and rejects an unknown one', async () => {
+    const withDepartment = await completedTask();
+    const res = await alice
+      .post(`/api/extractions/${withDepartment}/confirm`)
+      .send({ ...reviewed, department: 'DATA_AI' });
+
+    expect(res.status).toBe(201);
+    expect((res.body as JobBody).data.job.department).toBe('DATA_AI');
+    expect((await Job.findById((res.body as JobBody).data.job.id))?.department).toBe('DATA_AI');
+
+    const invalid = await completedTask();
+    const bad = await alice
+      .post(`/api/extractions/${invalid}/confirm`)
+      .send({ ...reviewed, department: 'ENGINEERING' });
+
+    expect(bad.status).toBe(400);
+    expect(await Job.countDocuments({ title: 'Backend Engineer' })).toBe(1);
+  });
+
+  it('confirms a task stored before department existed without a department', async () => {
+    const id = await submitOk(alice);
+    const withoutDepartment: Record<string, unknown> = { ...extracted };
+    delete withoutDepartment.department;
+    await ExtractionTask.updateOne(
+      { _id: id },
+      { $set: { status: 'COMPLETED', stage: 'COMPLETED', extractedData: withoutDepartment } },
+    );
+
+    const res = await alice.post(`/api/extractions/${id}/confirm`).send(reviewed);
+
+    expect(res.status).toBe(201);
+    expect((res.body as JobBody).data.job.department).toBeNull();
+  });
+
   it.each([
     ['sourceUrl', { sourceUrl: 'https://evil.example/' }],
     ['createdBy', { createdBy: new mongoose.Types.ObjectId().toString() }],
@@ -555,6 +609,7 @@ describe('POST /api/extractions/:id/confirm', () => {
     ['without a title', { company: 'Acme', visibility: 'PRIVATE' }],
     ['without a company', { title: 'Backend Engineer', visibility: 'PRIVATE' }],
     ['with an invalid visibility', { ...reviewed, visibility: 'FRIENDS' }],
+    ['with an unknown department', { ...reviewed, department: 'ENGINEERING' }],
     ['for a community without naming one', { ...reviewed, visibility: 'COMMUNITY' }],
   ])('rejects a confirmation %s', async (_label, body) => {
     const id = await completedTask();
