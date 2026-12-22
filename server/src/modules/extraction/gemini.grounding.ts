@@ -1,3 +1,5 @@
+import { contactEmailSchema, phoneDigits } from '../jobs/job-contacts.js';
+
 /**
  * Decides whether a posting's text explicitly states a value the model returned
  * (docs/DECISIONS.md AA6). Both checks are exact: a value that is only similar, implied or part of
@@ -7,17 +9,19 @@
 /** Styled letters and digits, such as 𝐅, ℎ or Ｆ, that posts use for emphasis. */
 const STYLED_CHARACTER = /[\u2100-\u214F\uFF01-\uFF5E\u{1D400}-\u{1D7FF}]/gu;
 
+function withPlainCharacters(text: string): string {
+  return text.normalize('NFC').replace(STYLED_CHARACTER, (character) => {
+    const plain = character.normalize('NFKC');
+    return [...plain].length === 1 ? plain : character;
+  });
+}
+
 /**
  * Text for comparison only. NFKC is applied to styled characters that stand for exactly one plain
  * one. Normalizing everything would change what the text says: "₹50¹" would become "₹501".
  */
-function comparable(text: string): string {
-  return text
-    .normalize('NFC')
-    .replace(STYLED_CHARACTER, (character) => {
-      const plain = character.normalize('NFKC');
-      return [...plain].length === 1 ? plain : character;
-    })
+export function comparable(text: string): string {
+  return withPlainCharacters(text)
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
@@ -47,6 +51,43 @@ function isWholeMatch(before: string, value: string, after: string): boolean {
     return false;
   }
   return !(/\d$/.test(value) && NUMBER_CONTINUES.test(after));
+}
+
+/** Not an email character for splitting a page into whole-email runs; one simple class only. */
+const NOT_EMAIL_CHAR = /[^\p{L}\p{N}._%+'@-]+/u;
+
+/** Every whole email on the page, comparing styled letters and case through `comparable`. */
+export function wholeEmailsIn(text: string): Set<string> {
+  const emails = new Set<string>();
+  for (const run of comparable(text).split(NOT_EMAIL_CHAR)) {
+    if (!run.includes('@')) {
+      continue;
+    }
+    const candidate = run.replace(/^[.'-]+/, '').replace(/[.'_-]+$/, '');
+    const parsed = contactEmailSchema.safeParse(candidate);
+    if (parsed.success) {
+      emails.add(parsed.data);
+    }
+  }
+  return emails;
+}
+
+const PHONE_SEPARATOR = '[ \\u00A0().\\-]{0,3}';
+
+/**
+ * True when the phone's digits appear on one line, separated by at most three allowed characters.
+ * Styled digits, such as 𝟗𝟖, count as plain ones.
+ */
+export function isPhoneStated(phone: string, text: string): boolean {
+  const digits = phoneDigits(phone);
+  if (digits.length === 0) {
+    return false;
+  }
+  const pattern = new RegExp(
+    `(?<![0-9])${[...digits].join(PHONE_SEPARATOR)}(?![0-9])`,
+    'u',
+  );
+  return text.split('\n').some((line) => pattern.test(withPlainCharacters(line)));
 }
 
 /** True when `text` contains `value` as whole words and whole numbers, ignoring case and spacing. */

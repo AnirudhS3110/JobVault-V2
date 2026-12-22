@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { departmentSchema, type DepartmentCode } from '../departments.js';
+import {
+  contactEmailSchema,
+  contactPhoneSchema,
+  MAX_CONTACT_EMAILS,
+  MAX_CONTACT_PHONES,
+  phoneDigits,
+} from '../jobs/job-contacts.js';
 import { extractedJobDataSchema, type ExtractedJobData } from './extraction.data.js';
-import { isDateStated, isStated } from './gemini.grounding.js';
+import { comparable, isDateStated, isPhoneStated, isStated, wholeEmailsIn } from './gemini.grounding.js';
 import { addressesIn, toWebAddress, withoutLinkLines } from './page-links.js';
 
 /**
@@ -23,6 +30,8 @@ export type CheckedFields = Pick<
   | 'internshipDuration'
   | 'department'
   | 'applicationUrl'
+  | 'contactEmails'
+  | 'contactPhones'
   | 'skills'
   | 'closingDate'
 >;
@@ -54,6 +63,8 @@ const requestedAnswer = z.object({
   skills: z.array(z.string()),
   closingDate: z.iso.date().nullable(),
   applicationUrl: nullableText,
+  contactEmails: z.array(z.string()),
+  contactPhones: z.array(z.string()),
   descriptionFirstLine: z.number().int().nullable(),
   descriptionLastLine: z.number().int().nullable(),
 });
@@ -159,6 +170,77 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     return null;
   }
 
+  const pageEmails = wholeEmailsIn(content);
+
+  function listValues(field: string, values: unknown): unknown[] | null {
+    if (Array.isArray(values)) {
+      return values as unknown[];
+    }
+    if (!isBlank(values)) {
+      dropped.add(field);
+    }
+    return null;
+  }
+
+  function checkContactEmails(values: unknown): string[] {
+    const list = listValues('contactEmails', values);
+    if (list === null) {
+      return [];
+    }
+    const seen = new Set<string>();
+    const emails: string[] = [];
+    for (const value of list) {
+      if (isBlank(value)) {
+        continue;
+      }
+      const fitting = contactEmailSchema.safeParse(value);
+      if (!fitting.success || !pageEmails.has(comparable(fitting.data))) {
+        dropped.add('contactEmails');
+        continue;
+      }
+      if (seen.has(fitting.data)) {
+        continue;
+      }
+      seen.add(fitting.data);
+      emails.push(fitting.data);
+    }
+    if (emails.length > MAX_CONTACT_EMAILS) {
+      dropped.add('contactEmails');
+      return emails.slice(0, MAX_CONTACT_EMAILS);
+    }
+    return emails;
+  }
+
+  function checkContactPhones(values: unknown): string[] {
+    const list = listValues('contactPhones', values);
+    if (list === null) {
+      return [];
+    }
+    const seen = new Set<string>();
+    const phones: string[] = [];
+    for (const value of list) {
+      if (isBlank(value)) {
+        continue;
+      }
+      const fitting = contactPhoneSchema.safeParse(value);
+      if (!fitting.success || !isPhoneStated(fitting.data, content)) {
+        dropped.add('contactPhones');
+        continue;
+      }
+      const key = phoneDigits(fitting.data);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      phones.push(fitting.data);
+    }
+    if (phones.length > MAX_CONTACT_PHONES) {
+      dropped.add('contactPhones');
+      return phones.slice(0, MAX_CONTACT_PHONES);
+    }
+    return phones;
+  }
+
   const fields: CheckedFields = {
     title: check('title', LIMITS.title, answer.title),
     company: check('company', LIMITS.company, answer.company),
@@ -172,6 +254,8 @@ export function checkAnswer(raw: unknown, content: string): Omit<JobReading, 'mo
     skills: firstSkills(checkList('skills', LIMITS.skills.element, answer.skills)),
     closingDate: check('closingDate', LIMITS.closingDate, answer.closingDate, isDateStated),
     applicationUrl: checkApplicationUrl(answer.applicationUrl),
+    contactEmails: checkContactEmails(answer.contactEmails),
+    contactPhones: checkContactPhones(answer.contactPhones),
   };
 
   const first = answer.descriptionFirstLine;

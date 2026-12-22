@@ -44,6 +44,8 @@ export interface IJob {
   salary: string | null;
   internshipDuration: string | null;
   skills: string[];
+  contactEmails: string[];
+  contactPhones: string[];
   closingDate: Date | null;
   department: DepartmentCode | null;
   /** Derived from the free-text facts above; internal, never returned by the API. */
@@ -83,6 +85,8 @@ const jobSchema = new Schema<IJob>(
     salary: { type: String, default: null },
     internshipDuration: { type: String, default: null },
     skills: { type: [String], default: [] },
+    contactEmails: { type: [String], default: [] },
+    contactPhones: { type: [String], default: [] },
     closingDate: { type: Date, default: null },
     department: { type: String, enum: DEPARTMENT_CODES, default: null },
     facets: { type: jobFacetsSchema },

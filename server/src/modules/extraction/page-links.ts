@@ -1,4 +1,6 @@
 import type { CheerioAPI } from 'cheerio';
+import { contactEmailSchema, contactPhoneSchema, phoneDigits } from '../jobs/job-contacts.js';
+import { isPhoneStated, wholeEmailsIn } from './gemini.grounding.js';
 
 /**
  * The web addresses of a page, for finding where to apply. Page text loses the address behind words
@@ -8,6 +10,7 @@ import type { CheerioAPI } from 'cheerio';
 
 const LINK_LINE = 'Link: ';
 const MAX_LINKS = 8;
+const MAX_CONTACT_LINKS = 5;
 const MAX_LINK_CHARS = 600;
 const MAX_LABEL_CHARS = 80;
 
@@ -94,6 +97,77 @@ export function applyLinkLines(
     seen.add(address);
     lines.push(`${LINK_LINE}${label || '(no text)'} -> ${address}`);
     if (lines.length === MAX_LINKS) {
+      break;
+    }
+  }
+  return lines;
+}
+
+/** The value before the query, percent-decoded; null when the escape is malformed. */
+function decodedBeforeQuery(raw: string): string | null {
+  const queryAt = raw.indexOf('?');
+  const withoutQuery = queryAt === -1 ? raw : raw.slice(0, queryAt);
+  try {
+    return decodeURIComponent(withoutQuery).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One line for each hidden mailto: or tel: link whose address the text does not show, at most five
+ * in all. The address is decoded without its query, and a malformed escape is skipped.
+ */
+export function contactLinkLines(
+  $: CheerioAPI,
+  links: readonly PageElement[],
+  visibleText: string,
+): string[] {
+  const shownEmails = wholeEmailsIn(visibleText);
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const link of links) {
+    const href = $(link).attr('href')?.trim() ?? '';
+    const scheme = /^(mailto|tel):/i.exec(href);
+    if (scheme === null) {
+      continue;
+    }
+    const decoded = decodedBeforeQuery(href.slice(scheme[0].length));
+    if (decoded === null) {
+      continue;
+    }
+    const label = $(link).text().replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL_CHARS) || '(no text)';
+    let key: string;
+    let line: string;
+    if (scheme[1]?.toLowerCase() === 'mailto') {
+      const parsed = contactEmailSchema.safeParse(decoded);
+      if (!parsed.success) {
+        continue;
+      }
+      const email = parsed.data;
+      if (shownEmails.has(email)) {
+        continue;
+      }
+      key = `email:${email}`;
+      line = `${LINK_LINE}${label} -> mailto:${email}`;
+    } else {
+      const parsed = contactPhoneSchema.safeParse(decoded);
+      if (!parsed.success) {
+        continue;
+      }
+      const phone = parsed.data;
+      if (isPhoneStated(phone, visibleText)) {
+        continue;
+      }
+      key = `phone:${phoneDigits(phone)}`;
+      line = `${LINK_LINE}${label} -> tel:${phone}`;
+    }
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    lines.push(line);
+    if (lines.length === MAX_CONTACT_LINKS) {
       break;
     }
   }

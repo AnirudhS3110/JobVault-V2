@@ -7,7 +7,10 @@ import { clean, htmlToText } from './page-text.js';
  * publish it with small errors, so those are repaired. A value that is not stated is null; nothing
  * is guessed.
  */
-export type SiteJobData = Omit<ExtractedJobData, 'applicationUrl' | 'usedAi' | 'aiModel' | 'department'>;
+export type SiteJobData = Omit<
+  ExtractedJobData,
+  'applicationUrl' | 'usedAi' | 'aiModel' | 'department' | 'contactEmails' | 'contactPhones'
+>;
 
 type JsonObject = Record<string, unknown>;
 

@@ -25,6 +25,8 @@ const GOOD = {
   skills: ['Node.js', 'MongoDB'],
   closingDate: '2027-03-31',
   applicationUrl: null,
+  contactEmails: [],
+  contactPhones: [],
   descriptionFirstLine: null,
   descriptionLastLine: null,
 };
@@ -106,6 +108,8 @@ describe('successful extraction', () => {
           skills: ['Node.js', 'MongoDB'],
           closingDate: '2027-03-31',
           applicationUrl: null,
+          contactEmails: [],
+          contactPhones: [],
         },
         description: null,
         model: 'primary-model',
@@ -274,6 +278,132 @@ describe('checkAnswer', () => {
     expect(blank.fields.department).toBeNull();
     expect(blank.dropped).toEqual([]);
   });
+
+  describe('contact emails and phones', () => {
+    it('keeps stated emails and phones, normalized and without duplicates', () => {
+      const content = `${PAGE}\nWrite HR@Acme.example or hr@acme.example.\nCall +91 (98765)-43210.`;
+      const { fields, dropped } = check(
+        {
+          contactEmails: [' HR@Acme.example ', 'hr@acme.example'],
+          contactPhones: ['+91 98765 43210', '+91 (98765) 43210'],
+        },
+        content,
+      );
+
+      expect(fields.contactEmails).toEqual(['hr@acme.example']);
+      expect(fields.contactPhones).toEqual(['+91 98765 43210']);
+      expect(dropped).toEqual([]);
+    });
+
+    it('accepts an email written with styled letters on the page', () => {
+      const { fields, dropped } = check({ contactEmails: ['hr@acme.example'] }, `${PAGE}\nContact 𝐇𝐑@acme.example`);
+
+      expect(fields.contactEmails).toEqual(['hr@acme.example']);
+      expect(dropped).toEqual([]);
+    });
+
+    it.each([
+      ['a page with only chr@acme.example', 'Contact chr@acme.example'],
+      ['a page with only hr@acme.example.au', 'Contact hr@acme.example.au'],
+      ['a page that does not have it', 'Contact jobs@acme.example'],
+    ])('drops an email that is not a whole email on %s', (_name, content) => {
+      expect(check({ contactEmails: ['hr@acme.example'] }, `${PAGE}\n${content}`)).toMatchObject({
+        fields: { contactEmails: [] },
+        dropped: ['contactEmails'],
+      });
+    });
+
+    it.each([
+      ['spaces', 'Call 98765 43210.', '9876543210', '9876543210'],
+      ['brackets', 'Call (98765) 43210.', '9876543210', '9876543210'],
+      ['dashes', 'Call 98765-43210.', '9876543210', '9876543210'],
+      ['brackets with a country code', 'Call +91 (98765) 43210.', '+91 98765 43210', '+91 98765 43210'],
+    ])('keeps a phone split by %s', (_name, content, candidate, expected) => {
+      expect(check({ contactPhones: [candidate] }, content).fields.contactPhones).toEqual([expected]);
+    });
+
+    it('drops a phone with an added country code or too many separators', () => {
+      const addedCountryCode = check(
+        { contactPhones: ['+91 98765 43210'] },
+        `${PAGE}\nCall 98765 43210.`,
+      );
+      const tooManySpaces = check({ contactPhones: ['9876543210'] }, `${PAGE}\nCall 98765    43210.`);
+
+      expect(addedCountryCode).toMatchObject({ fields: { contactPhones: [] }, dropped: ['contactPhones'] });
+      expect(tooManySpaces).toMatchObject({ fields: { contactPhones: [] }, dropped: ['contactPhones'] });
+    });
+
+    it('drops phone digits that are only part of a longer number', () => {
+      expect(check({ contactPhones: ['9876543210'] }, 'Ref 19876543210').fields.contactPhones).toEqual([]);
+      expect(check({ contactPhones: ['9876543210'] }, 'Ref 98765432109').fields.contactPhones).toEqual([]);
+    });
+
+    it('keeps an email that is only behind a mailto: link line', () => {
+      const result = checkAnswer(
+        { pageKind: 'ONE_JOB', contactEmails: ['hr@acme.example'] },
+        'Link: Email HR -> mailto:hr@acme.example',
+      );
+
+      expect(result).toMatchObject({ fields: { contactEmails: ['hr@acme.example'] }, dropped: [] });
+    });
+
+    it('drops invalid items by value and keeps the good ones', () => {
+      const content = `${PAGE}\nContact hr@acme.example or call 98765 43210.`;
+      const { fields, dropped } = check(
+        {
+          contactEmails: ['not-an-email', 'hr@acme.example', 'bad'],
+          contactPhones: ['123', '98765 43210'],
+        },
+        content,
+      );
+
+      expect(fields.contactEmails).toEqual(['hr@acme.example']);
+      expect(fields.contactPhones).toEqual(['98765 43210']);
+      expect(dropped).toEqual(['contactEmails', 'contactPhones']);
+    });
+
+    it('keeps the other fields when a contact field has the wrong type', () => {
+      const content = `${PAGE}\nCall 98765 43210.`;
+      const { fields, dropped } = check({
+        title: 'Backend Engineer',
+        company: 'Acme Corp',
+        contactEmails: 'hr@acme.example',
+        contactPhones: '98765 43210',
+      }, content);
+
+      expect(fields).toMatchObject({
+        title: 'Backend Engineer',
+        company: 'Acme Corp',
+        contactEmails: [],
+        contactPhones: [],
+      });
+      expect(dropped).toEqual(['contactEmails', 'contactPhones']);
+    });
+
+    it('keeps at most the first five emails and phones', () => {
+      const emails = Array.from({ length: 6 }, (_item, index) => `hr${index}@acme.example`);
+      const phones = Array.from({ length: 6 }, (_item, index) => `98765${String(10000 + index)}`);
+      const content = `${PAGE}\n${emails.join('\n')}\n${phones.join('\n')}`;
+      const { fields, dropped } = check({ contactEmails: emails, contactPhones: phones }, content);
+
+      expect(fields.contactEmails).toEqual(emails.slice(0, 5));
+      expect(fields.contactPhones).toEqual(phones.slice(0, 5));
+      expect(dropped).toEqual(['contactEmails', 'contactPhones']);
+    });
+
+    it('checks a long hostile page quickly', () => {
+      const hostile = `${'a'.repeat(200_000)} ${'a.'.repeat(100_000)} ${'@'.repeat(10_000)} ${'1 '.repeat(100_000)}`;
+      const started = Date.now();
+      const result = checkAnswer(
+        { pageKind: 'ONE_JOB', contactEmails: ['hr@acme.example'], contactPhones: ['9876543210'] },
+        hostile,
+      );
+
+      expect(result.fields.contactEmails).toEqual([]);
+      expect(result.fields.contactPhones).toEqual([]);
+      expect(Date.now() - started).toBeLessThan(4000);
+    }, 15_000);
+  });
 });
 
 describe('buildPrompt', () => {
@@ -310,6 +440,19 @@ describe('buildPrompt', () => {
     expect(prompt).toContain('OTHER (Other)');
     expect(prompt).toContain('chosen by judgement instead of copied from the page');
     expect(prompt).toContain('return null when the page does not make it clear');
+  });
+
+  it('asks for the contact emails and phones from the page', () => {
+    const prompt = buildPrompt(PAGE);
+
+    expect(prompt).toContain('contactEmails');
+    expect(prompt).toContain('contactPhones');
+    expect(prompt).toMatch(/WhatsApp/i);
+    expect(prompt).toMatch(/customer support/i);
+    expect(prompt).toContain('job ID');
+    expect(prompt).toMatch(/country code/i);
+    expect(prompt).toContain('mailto:');
+    expect(prompt).toContain('tel:');
   });
 
   it.each([

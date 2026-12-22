@@ -74,6 +74,20 @@ describe('content shape', () => {
     expect(preferences).toEqual(preferencesSource);
   });
 
+  it('never sends contact emails or phone numbers to matching', () => {
+    const job = {
+      ...jobSource,
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    };
+    const content = toJobContent(job);
+
+    expect(JSON.stringify(content)).not.toContain('hr@acme.example');
+    expect(JSON.stringify(content)).not.toContain('98765');
+    expect(Object.keys(content)).not.toContain('contactEmails');
+    expect(Object.keys(content)).not.toContain('contactPhones');
+  });
+
   it('cuts job descriptions to 6000 characters, and nothing else', () => {
     expect(MAX_JOB_DESCRIPTION_CHARS).toBe(6000);
     const long = 'a'.repeat(6000) + 'TRAILING-MARKER';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { departmentFieldSchema } from '../departments.js';
+import { contactEmailsField, contactPhonesField } from '../jobs/job-contacts.js';
 
 const text = (maxLength: number) => z.string().trim().min(1).max(maxLength).nullable();
 
@@ -19,6 +20,8 @@ export const extractedJobDataSchema = z.strictObject({
   salary: text(200),
   internshipDuration: text(100),
   skills: z.array(z.string().trim().min(1).max(50)).max(30),
+  contactEmails: contactEmailsField.default([]),
+  contactPhones: contactPhonesField.default([]),
   /** `YYYY-MM-DD`. */
   closingDate: z.iso.date().nullable(),
   department: departmentFieldSchema.default(null),
@@ -40,6 +43,8 @@ export const EMPTY_EXTRACTED_DATA: ExtractedJobData = {
   salary: null,
   internshipDuration: null,
   skills: [],
+  contactEmails: [],
+  contactPhones: [],
   closingDate: null,
   department: null,
   usedAi: false,

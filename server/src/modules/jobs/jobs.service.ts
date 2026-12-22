@@ -55,6 +55,8 @@ export interface JobView {
   salary: string | null;
   internshipDuration: string | null;
   skills: string[];
+  contactEmails: string[];
+  contactPhones: string[];
   closingDate: Date | null;
   department: DepartmentCode | null;
   visibility: JobVisibility;
@@ -88,11 +90,11 @@ export interface CommunityJobListResult {
  * The one visibility rule: PUBLIC, created by the viewer, or shared in a community the viewer
  * belongs to. Every read of a job by id goes through it.
  */
-async function visibleTo(viewerId: string): Promise<JobFilter> {
+export async function visibleTo(viewerId: string): Promise<JobFilter> {
   return {
     $or: [
       { visibility: 'PUBLIC' },
-      { createdBy: viewerId },
+      { createdBy: new Types.ObjectId(viewerId) },
       { visibility: 'COMMUNITY', communityIds: { $in: await activeCommunityIds(viewerId) } },
     ],
   };
@@ -130,9 +132,16 @@ async function loadApplicationSummaries(
   );
 }
 
-/** The communities to name on each job, keyed by job id. No query when no job is in a community. */
-async function loadCommunities(
-  jobs: LeanJob[],
+export interface JobCommunitySource {
+  id: string;
+  createdBy: string;
+  visibility: JobVisibility;
+  communityIds: readonly Types.ObjectId[];
+}
+
+/** The communities to name on each job, following the Job object's visibility rule. */
+export async function loadJobCommunities(
+  jobs: readonly JobCommunitySource[],
   viewerId: string,
 ): Promise<Map<string, JobCommunity[]>> {
   const shared = jobs.filter((job) => job.visibility === 'COMMUNITY');
@@ -148,13 +157,29 @@ async function loadCommunities(
 
   return new Map(
     shared.map((job) => {
-      const isCreator = job.createdBy.toString() === viewerId;
+      const isCreator = job.createdBy === viewerId;
       const visible = job.communityIds.map(String).flatMap((id) => {
         const name = names.get(id);
         return name !== undefined && (isCreator || myIds.has(id)) ? [{ id, name }] : [];
       });
-      return [job._id.toString(), visible];
+      return [job.id, visible];
     }),
+  );
+}
+
+/** The communities to name on each job, keyed by job id. No query when no job is in a community. */
+async function loadCommunities(
+  jobs: LeanJob[],
+  viewerId: string,
+): Promise<Map<string, JobCommunity[]>> {
+  return loadJobCommunities(
+    jobs.map((job) => ({
+      id: job._id.toString(),
+      createdBy: job.createdBy.toString(),
+      visibility: job.visibility,
+      communityIds: job.communityIds ?? [],
+    })),
+    viewerId,
   );
 }
 
@@ -184,6 +209,8 @@ async function toJobViews(
       salary: job.salary,
       internshipDuration: job.internshipDuration,
       skills: job.skills,
+      contactEmails: job.contactEmails ?? [],
+      contactPhones: job.contactPhones ?? [],
       closingDate: job.closingDate,
       department: job.department ?? null,
       visibility: job.visibility,

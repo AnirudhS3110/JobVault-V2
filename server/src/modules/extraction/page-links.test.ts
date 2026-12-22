@@ -21,7 +21,38 @@ describe('links that may be the way to apply', () => {
     expect(text.split('\n').filter((line) => line.startsWith('Link:'))).toEqual([
       'Link: here -> https://forms.gle/AbC',
       'Link: Apply now -> https://acme.com/apply/1?x=1&y=2',
+      'Link: Apply by email -> mailto:hr@acme.com',
     ]);
+  });
+
+  it('gives mailto: and tel: links without the query, decoded safely, at most five', () => {
+    const text = content(
+      '<a href="mailto:hr%40acme.com?subject=Apply%20now">Email HR</a>' +
+        '<a href="tel:+91%2098765%2043210?text=Hi">Call HR</a>' +
+        '<a href="mailto:broken%ZZ@acme.com">Broken</a>' +
+        Array.from({ length: 6 }, (_item, index) => `<a href="mailto:hr${index}@acme.com">Email ${index}</a>`).join(''),
+    );
+    const lines = text.split('\n').filter((line) => line.startsWith('Link:'));
+
+    expect(lines).toContain('Link: Email HR -> mailto:hr@acme.com');
+    expect(lines).toContain('Link: Call HR -> tel:+91 98765 43210');
+    expect(text).not.toContain('subject=');
+    expect(text).not.toContain('text=Hi');
+    expect(lines.join('\n')).not.toContain('Broken');
+    expect(lines.filter((line) => line.includes('mailto:')).length).toBeLessThanOrEqual(5);
+    expect(lines).toHaveLength(5);
+  });
+
+  it('skips a hidden address that the text already shows', () => {
+    const text = 'Write to hr@acme.com or call +91 98765 43210.';
+    const page = content(
+      '<p>Write to hr@acme.com or call +91 98765 43210.</p>' +
+        '<a href="mailto:hr@acme.com">Email HR</a>' +
+        '<a href="tel:+919876543210">Call HR</a>',
+    );
+
+    expect(page).toContain(text);
+    expect(page).not.toContain('Link:');
   });
 
   it('does not repeat an address the text already shows', () => {
@@ -50,6 +81,8 @@ describe('the application link Gemini answers', () => {
     ['https://acme.com/apply', 'Apply at https://acme.com/apply?id=7'],
     ['javascript:alert(1)', 'javascript:alert(1)'],
     ['https://acme.com@evil.com/', 'https://acme.com@evil.com/'],
+    ['mailto:hr@acme.com', 'Link: Email HR -> mailto:hr@acme.com'],
+    ['tel:+919876543210', 'Link: Call HR -> tel:+91 98765 43210'],
     [42, 'Apply at https://acme.com/apply'],
   ])('drops %s', (answer, text) => {
     expect(found(answer, text)).toEqual({ url: null, dropped: ['applicationUrl'] });
@@ -62,5 +95,14 @@ describe('the application link Gemini answers', () => {
   it('never lets a word inside an address support another field', () => {
     const { fields } = checkAnswer({ pageKind: 'ONE_JOB', locations: ['remote'] }, 'Link: here -> https://acme.com/remote');
     expect(fields.location).toBeNull();
+  });
+
+  it('never lets a word inside a hidden contact link support another field', () => {
+    const { fields } = checkAnswer(
+      { pageKind: 'ONE_JOB', locations: ['remote'], skills: ['acme'] },
+      'Link: Email remote -> mailto:remote@acme.com',
+    );
+    expect(fields.location).toBeNull();
+    expect(fields.skills).toEqual([]);
   });
 });

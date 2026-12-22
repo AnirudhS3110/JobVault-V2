@@ -100,6 +100,12 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
     if (draft.skills.length === 0 && fields.skills.length > 0) {
       draft.skills = fields.skills;
     }
+    if (fields.contactEmails.length > 0) {
+      draft.contactEmails = fields.contactEmails;
+    }
+    if (fields.contactPhones.length > 0) {
+      draft.contactPhones = fields.contactPhones;
+    }
     draft.description ??= description && copyDescription(page, description);
 
     const keys = Object.keys(draft) as (keyof ExtractedJobData)[];

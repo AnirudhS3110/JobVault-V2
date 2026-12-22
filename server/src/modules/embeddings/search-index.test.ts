@@ -67,6 +67,8 @@ const JOB_INPUT: CreateJobInput = {
   department: null,
   visibility: 'PUBLIC',
   communityIds: [],
+  contactEmails: [],
+  contactPhones: [],
 };
 
 async function createTestJob(overrides: Partial<CreateJobInput> = {}) {
@@ -118,6 +120,25 @@ describe('search texts', () => {
     expect(type).toBeGreaterThan(skills);
     expect(location).toBeGreaterThan(type);
     expect(descriptionAt).toBeGreaterThan(location);
+  });
+
+  it('never sends contact emails or phone numbers to embeddings', () => {
+    const job = {
+      _id: new Types.ObjectId(),
+      title: 'Backend Engineer',
+      skills: ['Node.js'],
+      employmentType: 'Full-time',
+      location: 'Remote',
+      description: 'Build APIs',
+      visibility: 'PUBLIC',
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    };
+
+    const text = buildJobSearchText(job);
+
+    expect(text).not.toContain('hr@acme.example');
+    expect(text).not.toContain('98765');
   });
 
   it('builds preferences text in the documented order and cuts it to 2000 characters', () => {

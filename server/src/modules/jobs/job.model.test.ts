@@ -32,6 +32,8 @@ describe('Job model', () => {
     expect(job.closingDate).toBeNull();
     expect(job.deletedAt).toBeNull();
     expect(job.skills).toEqual([]);
+    expect(job.contactEmails).toEqual([]);
+    expect(job.contactPhones).toEqual([]);
     expect(job.createdAt).toBeInstanceOf(Date);
   });
 

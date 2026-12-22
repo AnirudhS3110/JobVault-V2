@@ -93,6 +93,8 @@ const extracted = {
   skills: ['Node.js'],
   closingDate: null,
   department: null,
+  contactEmails: [],
+  contactPhones: [],
   usedAi: false,
   aiModel: null,
 };
@@ -439,10 +441,12 @@ describe('GET /api/extractions/:id', () => {
     expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', salary: null, department: null, usedAi: false });
   });
 
-  it('still reads a task stored before department was added', async () => {
+  it('still reads a task stored before department and contacts were added', async () => {
     const id = await submitOk(alice);
     const withoutDepartment: Record<string, unknown> = { ...extracted };
     delete withoutDepartment.department;
+    delete withoutDepartment.contactEmails;
+    delete withoutDepartment.contactPhones;
     await ExtractionTask.updateOne(
       { _id: id },
       { $set: { status: 'COMPLETED', stage: 'COMPLETED', extractedData: withoutDepartment } },
@@ -455,6 +459,8 @@ describe('GET /api/extractions/:id', () => {
     expect(task.status).toBe('COMPLETED');
     expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', company: 'Acme' });
     expect(task.extractedData).not.toHaveProperty('department');
+    expect(task.extractedData).not.toHaveProperty('contactEmails');
+    expect(task.extractedData).not.toHaveProperty('contactPhones');
   });
 
   it('returns the failure as a code and a safe message', async () => {
@@ -543,6 +549,26 @@ describe('POST /api/extractions/:id/confirm', () => {
     const stored = await ExtractionTask.findById(id);
     expect(stored?.jobId?.toString()).toBe(job.id);
     expect(((await alice.get(`/api/extractions/${id}`)).body as TaskBody).data.task.jobId).toBe(job.id);
+  });
+
+  it('saves reviewed contacts on confirm, defaulting them to empty lists', async () => {
+    const withContacts = await completedTask();
+    const created = await alice.post(`/api/extractions/${withContacts}/confirm`).send({
+      ...reviewed,
+      contactEmails: [' HR@Acme.example '],
+      contactPhones: [' +91 98765  43210 '],
+    });
+
+    expect(created.status).toBe(201);
+    expect((created.body as JobBody).data.job).toMatchObject({
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    });
+
+    const without = await completedTask();
+    const plain = await alice.post(`/api/extractions/${without}/confirm`).send(reviewed);
+    expect(plain.status).toBe(201);
+    expect((plain.body as JobBody).data.job).toMatchObject({ contactEmails: [], contactPhones: [] });
   });
 
   it('requires visibility explicitly: there is no default', async () => {

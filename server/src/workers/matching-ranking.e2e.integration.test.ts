@@ -77,6 +77,8 @@ function jobInput(overrides: Partial<CreateJobInput>): CreateJobInput {
     department: null,
     visibility: 'PUBLIC',
     communityIds: [],
+    contactEmails: [],
+    contactPhones: [],
     ...overrides,
   };
 }

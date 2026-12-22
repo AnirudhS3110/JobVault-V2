@@ -46,6 +46,8 @@ const NO_FIELDS: JobReading['fields'] = {
   skills: [],
   closingDate: null,
   applicationUrl: null,
+  contactEmails: [],
+  contactPhones: [],
 };
 /** A reading by the model: one job, with only the given values. */
 const answer = (fields: Partial<JobReading['fields']> = {}, changes: Partial<JobReading> = {}): JobReadResult => ({
@@ -214,7 +216,14 @@ describe('boundary: the worker never creates or reads Jobs', () => {
     for (const file of files) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
-      expect(imports.filter((line) => /modules\/(jobs|applications)|\.\.\/(jobs|applications)\//.test(line)), file).toEqual([]);
+      expect(
+        imports.filter(
+          (line) =>
+            /modules\/(jobs|applications)|\.\.\/(jobs|applications)\//.test(line) &&
+            !/\.\.\/jobs\/job-contacts\.js['"]/.test(line),
+        ),
+        file,
+      ).toEqual([]);
     }
   });
 });
@@ -463,6 +472,29 @@ describe("reading with the owner's Gemini key", () => {
 
     expect(r.events.at(-1)).toMatchObject({ stage: 'COMPLETED', outcome: 'ai', dropped: ['company', 'skills'] });
     expect(JSON.stringify(r.events)).not.toContain('Pune');
+  });
+
+  it('stores contact lists in the draft and never logs a contact', async () => {
+    const page = html(
+      '<main><h1>Platform Engineer</h1><p>Write hr@acme.example or call 98765 43210.</p></main>',
+    );
+    const id = await newTask();
+    const r = rig({
+      page: { html: page, finalUrl: URL_OK, status: 200 },
+      aiResult: answer({
+        contactEmails: ['hr@acme.example'],
+        contactPhones: ['98765 43210'],
+      }),
+    });
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).extractedData).toMatchObject({
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['98765 43210'],
+    });
+    expect(JSON.stringify(r.events)).not.toContain('hr@acme.example');
+    expect(JSON.stringify(r.events)).not.toContain('98765');
   });
 
   it('uses only what the page states, whatever the model answers', async () => {

@@ -86,3 +86,65 @@ describe('extractedJobDataSchema department', () => {
     expect(extractedJobDataSchema.safeParse({ ...base, department: 'ENGINEERING' }).success).toBe(false);
   });
 });
+
+describe('extractedJobDataSchema contacts', () => {
+  const base = {
+    title: 'Engineer',
+    company: 'Acme',
+    description: null,
+    applicationUrl: null,
+    location: null,
+    employmentType: null,
+    experience: null,
+    salary: null,
+    internshipDuration: null,
+    skills: [],
+    closingDate: null,
+    department: null,
+    usedAi: false,
+    aiModel: null,
+  };
+
+  it('reads a stored draft saved before contacts existed as empty lists', () => {
+    const parsed = extractedJobDataSchema.parse(base);
+    expect(parsed.contactEmails).toEqual([]);
+    expect(parsed.contactPhones).toEqual([]);
+    expect(EMPTY_EXTRACTED_DATA.contactEmails).toEqual([]);
+    expect(EMPTY_EXTRACTED_DATA.contactPhones).toEqual([]);
+  });
+
+  it('accepts normalized contact lists and rejects invalid values', () => {
+    const parsed = extractedJobDataSchema.parse({
+      ...base,
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    });
+    expect(parsed.contactEmails).toEqual(['hr@acme.example']);
+    expect(parsed.contactPhones).toEqual(['+91 98765 43210']);
+    expect(extractedJobDataSchema.safeParse({ ...base, contactEmails: ['bad'] }).success).toBe(false);
+    expect(extractedJobDataSchema.safeParse({ ...base, contactPhones: ['123'] }).success).toBe(false);
+  });
+});
+
+describe('confirmExtractionSchema contacts', () => {
+  const valid = { title: 'Engineer', company: 'Acme', visibility: 'PRIVATE' };
+
+  it('defaults contacts to empty lists and accepts reviewed contacts', () => {
+    expect(confirmExtractionSchema.parse(valid)).toMatchObject({ contactEmails: [], contactPhones: [] });
+    expect(
+      confirmExtractionSchema.parse({
+        ...valid,
+        contactEmails: [' HR@Acme.example '],
+        contactPhones: [' +91 98765  43210 '],
+      }),
+    ).toMatchObject({
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+    });
+  });
+
+  it('rejects invalid contacts', () => {
+    expect(confirmExtractionSchema.safeParse({ ...valid, contactEmails: ['bad'] }).success).toBe(false);
+    expect(confirmExtractionSchema.safeParse({ ...valid, contactPhones: ['123'] }).success).toBe(false);
+  });
+});

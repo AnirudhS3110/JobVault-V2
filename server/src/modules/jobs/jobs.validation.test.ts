@@ -31,6 +31,89 @@ describe('createJobSchema', () => {
       closingDate: null,
       visibility: 'PRIVATE',
       department: null,
+      contactEmails: [],
+      contactPhones: [],
+    });
+  });
+
+  describe('contact fields', () => {
+    it('accepts valid emails and phones, trims them and removes duplicates', () => {
+      const parsed = createJobSchema.parse({
+        ...minimal,
+        contactEmails: [' HR@Acme.example ', 'hr@acme.example', 'jobs@acme.example'],
+        contactPhones: [
+          ' +91 98765   43210 ',
+          '+91 98765 43210',
+          '(044) 4567-8901',
+          '044.4567.8901',
+        ],
+      });
+
+      expect(parsed.contactEmails).toEqual(['hr@acme.example', 'jobs@acme.example']);
+      expect(parsed.contactPhones).toEqual(['+91 98765 43210', '(044) 4567-8901']);
+    });
+
+    it('accepts empty lists and enforces at most five emails and five phones', () => {
+      const empty = createJobSchema.parse({ ...minimal, contactEmails: [], contactPhones: [] });
+      expect(empty.contactEmails).toEqual([]);
+      expect(empty.contactPhones).toEqual([]);
+
+      const fiveEmails = Array.from({ length: 5 }, (_item, index) => `hr${index}@acme.example`);
+      const fivePhones = Array.from({ length: 5 }, (_item, index) => `987654321${index}`);
+      expect(createJobSchema.safeParse({ ...minimal, contactEmails: fiveEmails, contactPhones: fivePhones }).success).toBe(true);
+
+      const sixEmails = Array.from({ length: 6 }, (_item, index) => `hr${index}@acme.example`);
+      const sixPhones = Array.from({ length: 6 }, (_item, index) => `987654321${index}`);
+      expect(createJobSchema.safeParse({ ...minimal, contactEmails: sixEmails }).success).toBe(false);
+      expect(createJobSchema.safeParse({ ...minimal, contactPhones: sixPhones }).success).toBe(false);
+    });
+
+    it.each(['', '   ', 'not-an-email', 'a@', '@acme.example', 'hr@acme', 'hr @acme.example', `${'a'.repeat(250)}@acme.example`])(
+      'rejects the invalid email %j',
+      (email) => {
+        expect(createJobSchema.safeParse({ ...minimal, contactEmails: [email] }).success).toBe(false);
+      },
+    );
+
+    it('accepts an email of 254 characters and rejects one longer', () => {
+      const domain = `@${'a'.repeat(60)}.example`;
+      const local254 = 'a'.repeat(254 - domain.length);
+      const tooLong = 'a'.repeat(255 - domain.length);
+
+      expect(createJobSchema.safeParse({ ...minimal, contactEmails: [`${local254}${domain}`] }).success).toBe(true);
+      expect(createJobSchema.safeParse({ ...minimal, contactEmails: [`${tooLong}${domain}`] }).success).toBe(false);
+    });
+
+    it.each([
+      '123456',
+      '1234567890123456',
+      '98765abc10',
+      '98765/43210',
+      '91+98765 43210',
+      '+91+98765 43210',
+      '98765_43210',
+      `${'123456789012345'}${'.'.repeat(16)}`,
+    ])('rejects the invalid phone %j', (phone) => {
+      expect(createJobSchema.safeParse({ ...minimal, contactPhones: [phone] }).success).toBe(false);
+    });
+
+    it('collapses inner whitespace and accepts a phone of exactly 30 characters', () => {
+      const phone = `+91\t98765\u00a0 43210`;
+      expect(createJobSchema.parse({ ...minimal, contactPhones: [phone] }).contactPhones).toEqual(['+91 98765 43210']);
+
+      const thirty = `+1 ${'1234567890'}${' '.repeat(30 - 3 - 10)}`;
+      expect(thirty).toHaveLength(30);
+      expect(createJobSchema.safeParse({ ...minimal, contactPhones: [thirty] }).success).toBe(true);
+    });
+
+    it('replaces the whole list on update and allows clearing with an empty list', () => {
+      expect(updateJobSchema.parse({ contactEmails: ['hr@acme.example'], contactPhones: [] })).toEqual({
+        contactEmails: ['hr@acme.example'],
+        contactPhones: [],
+      });
+      expect(updateJobSchema.parse({ title: 'New title' }).contactEmails).toBeUndefined();
+      expect(updateJobSchema.safeParse({ contactEmails: ['bad'] }).success).toBe(false);
+      expect(updateJobSchema.safeParse({ contactPhones: ['123'] }).success).toBe(false);
     });
   });
 

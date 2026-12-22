@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { JOB_DELETION_REASONS, JOB_VISIBILITIES, type JobVisibility } from './job.model.js';
 import { departmentFieldSchema, departmentSchema } from './job-departments.js';
 import { JOB_TYPES, WORK_MODES } from './job-facets.js';
+import { contactEmailsField, contactPhonesField } from './job-contacts.js';
 
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
@@ -94,6 +95,8 @@ const jobFields = {
   salary: nullableText(200),
   internshipDuration: nullableText(100),
   skills: skillsField,
+  contactEmails: contactEmailsField,
+  contactPhones: contactPhonesField,
   closingDate: nullableDateField,
   visibility: z.enum(JOB_VISIBILITIES),
   communityIds: communityIdsField,
@@ -135,6 +138,8 @@ export const createJobBaseSchema = z.strictObject({
   salary: jobFields.salary.default(null),
   internshipDuration: jobFields.internshipDuration.default(null),
   skills: jobFields.skills.default([]),
+  contactEmails: jobFields.contactEmails.default([]),
+  contactPhones: jobFields.contactPhones.default([]),
   closingDate: jobFields.closingDate.default(null),
   // Never publish by accident: omitting visibility keeps the job private.
   visibility: jobFields.visibility.default('PRIVATE'),
@@ -157,6 +162,8 @@ export const updateJobSchema = z
     salary: jobFields.salary.optional(),
     internshipDuration: jobFields.internshipDuration.optional(),
     skills: jobFields.skills.optional(),
+    contactEmails: jobFields.contactEmails.optional(),
+    contactPhones: jobFields.contactPhones.optional(),
     closingDate: jobFields.closingDate.optional(),
     visibility: jobFields.visibility.optional(),
     communityIds: jobFields.communityIds.optional(),

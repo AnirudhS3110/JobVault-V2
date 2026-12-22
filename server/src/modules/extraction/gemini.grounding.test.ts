@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDateStated, isStated } from './gemini.grounding.js';
+import { isDateStated, isPhoneStated, isStated, wholeEmailsIn } from './gemini.grounding.js';
 
 describe('isStated', () => {
   it.each([
@@ -83,4 +83,20 @@ describe('isDateStated', () => {
       expect(isDateStated('2027-01-20', text)).toBe(false);
     },
   );
+});
+
+describe('contacts on a page', () => {
+  it('finds a phone number written with styled digits, as LinkedIn posts do', () => {
+    expect(isPhoneStated('+91 98765 43210', 'Call\nWhatsApp: +𝟗𝟏 𝟗𝟖𝟕𝟔𝟓 𝟒𝟑𝟐𝟏𝟎')).toBe(true);
+    expect(isPhoneStated('98765 43210', 'Ref 198765 43210')).toBe(false);
+    expect(isPhoneStated('9876543210', '98765\n43210')).toBe(false);
+  });
+
+  it('finds an email next to dashes, quotes and markdown', () => {
+    expect([...wholeEmailsIn("-hr@acme.example- 'jobs@acme.example' _cv@acme.example_")]).toEqual([
+      'hr@acme.example',
+      'jobs@acme.example',
+      '_cv@acme.example',
+    ]);
+  });
 });

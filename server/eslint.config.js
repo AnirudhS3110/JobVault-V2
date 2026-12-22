@@ -66,7 +66,15 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['**/modules/jobs/**', '**/modules/applications/**', '**/jobs/**', '**/applications/**'],
+              group: [
+                '**/modules/jobs/**',
+                '**/modules/applications/**',
+                '**/jobs/**',
+                '**/applications/**',
+                // Pure schemas and normalising helpers only: no Job model or service.
+                '!**/jobs/job-contacts.js',
+                '!**/modules/jobs/job-contacts.js',
+              ],
               message: 'The extraction worker must not use Jobs or Applications (docs/DECISIONS.md J3).',
             },
           ],

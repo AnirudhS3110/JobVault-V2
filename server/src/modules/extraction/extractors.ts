@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { CheerioAPI } from 'cheerio';
 import { findSiteJobData, type SiteJobData } from './job-data.js';
-import { applyLinkLines } from './page-links.js';
+import { applyLinkLines, contactLinkLines } from './page-links.js';
 import { clean, readVisiblePage, type Heading } from './page-text.js';
 
 /** What a page says, collected for the language model and for the checks on its answer. */
@@ -98,6 +98,7 @@ export function extractFromHtml(html: string, pageUrl?: string): PageExtraction 
     ...(site === null ? [] : [`Site: ${site}`]),
     ...headingTexts.map((heading) => `Heading: ${heading}`),
     ...applyLinkLines($, links, visibleText, pageUrl),
+    ...contactLinkLines($, links, visibleText),
   ];
   return { jobData, ...buildPageContent(facts, jobData, visibleText), visibleText };
 }

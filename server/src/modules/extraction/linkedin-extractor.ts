@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import { buildPageContent, MAX_HTML_CHARS, MAX_PAGE_TEXT_CHARS, type PageExtraction } from './extractors.js';
 import type { SiteJobData } from './job-data.js';
-import { applyLinkLines } from './page-links.js';
+import { applyLinkLines, contactLinkLines } from './page-links.js';
 import { clean, htmlToText } from './page-text.js';
 
 /**
@@ -24,8 +24,10 @@ export function extractFromLinkedIn(html: string): PageExtraction | null {
   const block = (selector: string): string | null =>
     htmlToText($(selector).first().html() ?? '').slice(0, MAX_PAGE_TEXT_CHARS) || null;
 
-  const linksIn = (selector: string, shown: string): string[] =>
-    applyLinkLines($, $(selector).first().find('a[href]').toArray(), shown);
+  const linksIn = (selector: string, shown: string): string[] => {
+    const links = $(selector).first().find('a[href]').toArray();
+    return [...applyLinkLines($, links, shown), ...contactLinkLines($, links, shown)];
+  };
 
   const title = text(JOB_TITLE, 200);
   if (title) {

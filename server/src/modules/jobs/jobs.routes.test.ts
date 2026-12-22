@@ -354,6 +354,82 @@ describe('department field', () => {
   });
 });
 
+describe('contact fields', () => {
+  it('saves normalized contacts on create, replaces them on update and clears them with []', async () => {
+    const created = await alice.post('/api/jobs').send({
+      ...validJob,
+      contactEmails: [' HR@Acme.example ', 'hr@acme.example'],
+      contactPhones: [' +91 98765  43210 ', '+91 98765 43210'],
+    });
+    expect(created.status).toBe(201);
+    const job = (created.body as JobBody).data.job;
+    expect(job.contactEmails).toEqual(['hr@acme.example']);
+    expect(job.contactPhones).toEqual(['+91 98765 43210']);
+
+    const replaced = await alice.patch(`/api/jobs/${job.id}`).send({
+      contactEmails: ['jobs@acme.example'],
+      contactPhones: ['(044) 4567-8901'],
+    });
+    expect(replaced.status).toBe(200);
+    expect((replaced.body as JobBody).data.job).toMatchObject({
+      contactEmails: ['jobs@acme.example'],
+      contactPhones: ['(044) 4567-8901'],
+    });
+
+    const cleared = await alice.patch(`/api/jobs/${job.id}`).send({ contactEmails: [], contactPhones: [] });
+    expect(cleared.status).toBe(200);
+    expect((cleared.body as JobBody).data.job).toMatchObject({ contactEmails: [], contactPhones: [] });
+    const stored = await Job.findById(job.id);
+    expect(stored?.contactEmails).toEqual([]);
+    expect(stored?.contactPhones).toEqual([]);
+  });
+
+  it('rejects invalid contacts with 400 VALIDATION_ERROR and does not save them', async () => {
+    const badEmail = await alice.post('/api/jobs').send({ ...validJob, contactEmails: ['not-an-email'] });
+    const badPhone = await alice.post('/api/jobs').send({ ...validJob, contactPhones: ['123'] });
+
+    expect(badEmail.status).toBe(400);
+    expect((badEmail.body as ErrorBody).error.code).toBe('VALIDATION_ERROR');
+    expect((badPhone.body as ErrorBody).error.code).toBe('VALIDATION_ERROR');
+    expect(await Job.countDocuments()).toBe(0);
+  });
+
+  it('returns [] for contacts on a job stored before they existed', async () => {
+    const aliceUser = await User.findOne({ email: 'alice@example.com' });
+    const inserted = await Job.collection.insertOne({
+      title: 'Old job',
+      company: 'Old Co',
+      sourceUrl: 'https://example.com/old',
+      visibility: 'PUBLIC',
+      createdBy: aliceUser!._id,
+      skills: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const id = inserted.insertedId.toString();
+
+    const detail = await bob.get(`/api/jobs/${id}`);
+    const list = await bob.get('/api/jobs');
+
+    expect(detail.status).toBe(200);
+    expect((detail.body as JobBody).data.job).toMatchObject({ contactEmails: [], contactPhones: [] });
+    const listed = (list.body as ListBody).data.jobs.find((job) => job.id === id);
+    expect(listed).toMatchObject({ contactEmails: [], contactPhones: [] });
+  });
+
+  it('does not find a job by keyword search on its contacts', async () => {
+    await createAs(alice, {
+      ...validJob,
+      title: 'Backend Engineer',
+      contactEmails: ['secret-recruiter@acme.example'],
+      contactPhones: ['98765 43210'],
+    });
+
+    expect(((await bob.get('/api/jobs').query({ q: 'secret-recruiter' })).body as ListBody).data.jobs).toEqual([]);
+    expect(((await bob.get('/api/jobs').query({ q: '98765' })).body as ListBody).data.jobs).toEqual([]);
+  });
+});
+
 describe('Explore filters and GET /api/jobs/filters', () => {
   interface FiltersBody {
     success: true;

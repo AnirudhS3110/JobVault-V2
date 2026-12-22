@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractFromHtml, looksLikeAccessBarrier } from './extractors.js';
+import { checkAnswer } from './gemini.client.js';
 import { extractFromLinkedIn } from './linkedin-extractor.js';
 
 // The markup of real public pages (read on 2026-12-18), cut down and with invented content.
@@ -45,6 +46,28 @@ describe('extractFromLinkedIn', () => {
     expect(result?.jobData).toBeNull();
     expect(result?.visibleText).toMatch(/^We're #hiring a Backend Engineer\.\s+Apply by email\.$/);
     expect(result?.content).toBe(result?.visibleText);
+  });
+
+  it('reads contact emails and phones from a post, including a hidden mailto: address', () => {
+    const html = `<html><body>${signInForm}<article>
+      <p data-test-id="main-feed-activity-card__commentary">We are hiring a Backend Engineer.<br>
+      Email <a href="mailto:hr%40acme.example?subject=Role">HR</a> or call +91 98765 43210.</p></article></body></html>`;
+    const result = extractFromLinkedIn(html);
+    const reading = checkAnswer(
+      {
+        pageKind: 'ONE_JOB',
+        contactEmails: ['hr@acme.example'],
+        contactPhones: ['+91 98765 43210'],
+      },
+      result?.content ?? '',
+    );
+
+    expect(result?.content).toContain('Link: HR -> mailto:hr@acme.example');
+    expect(result?.content).toContain('+91 98765 43210');
+    expect(reading).toMatchObject({
+      fields: { contactEmails: ['hr@acme.example'], contactPhones: ['+91 98765 43210'] },
+      dropped: [],
+    });
   });
 
   it('returns null for a page that shows neither, such as the sign-in page', () => {

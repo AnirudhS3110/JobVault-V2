@@ -29,6 +29,8 @@ const NO_FIELDS: JobReading['fields'] = {
   skills: [],
   closingDate: null,
   applicationUrl: null,
+  contactEmails: [],
+  contactPhones: [],
 };
 
 type Changes = Partial<Omit<JobReading, 'fields'>> & { fields?: Partial<JobReading['fields']> };
@@ -77,6 +79,8 @@ describe('buildDraft', () => {
       closingDate: '2027-03-31',
       department: null,
       applicationUrl: null,
+      contactEmails: [],
+      contactPhones: [],
       usedAi: true,
       aiModel: 'the-model',
     });
@@ -86,9 +90,28 @@ describe('buildDraft', () => {
   it.each<[string, Changes]>([
     ['skills', { fields: { skills: ['Go'] } }],
     ['a closing date', { fields: { closingDate: '2027-03-31' } }],
+    ['contact emails', { fields: { contactEmails: ['hr@acme.example'] } }],
+    ['contact phones', { fields: { contactPhones: ['+91 98765 43210'] } }],
     ['the description lines', { description: { firstLine: 3, lastLine: 5 } }],
   ])('says that Gemini helped when it gave only %s', (_name, changes) => {
     expect(buildDraft(page(), reading(changes))).toMatchObject({ usedAi: true, aiModel: 'the-model' });
+  });
+
+  it('copies the contact lists when non-empty and leaves them empty without Gemini or site data', () => {
+    const withContacts = buildDraft(
+      page(),
+      reading({ fields: { contactEmails: ['hr@acme.example'], contactPhones: ['+91 98765 43210'] } }),
+    );
+    expect(withContacts).toMatchObject({
+      contactEmails: ['hr@acme.example'],
+      contactPhones: ['+91 98765 43210'],
+      usedAi: true,
+    });
+    expect(buildDraft(page({ visibleText: 'hr@acme.example +91 98765 43210' }), null)).toMatchObject({
+      contactEmails: [],
+      contactPhones: [],
+      usedAi: false,
+    });
   });
 
   it('does not say that Gemini helped when it added nothing', () => {
@@ -302,6 +325,19 @@ describe('readJobPage', () => {
 
     expect(extract.mock.calls[0]?.[0]).toContain('Link: Apply here -> https://acme.com/apply/1');
     expect(outcome).toMatchObject({ ok: true, data: { applicationUrl: 'https://acme.com/apply/1' } });
+  });
+
+  it('shows Gemini a hidden contact address and copies the contact Gemini returns', async () => {
+    const { ai, extract } = gemini(answer({ fields: { title: 'Backend Engineer', contactEmails: ['hr@acme.example'] } }));
+    const withMailto = html(`<main><h1>Backend Engineer</h1><p>${LONG}</p><a href="mailto:hr@acme.example">Email HR</a></main>`);
+
+    const outcome = await readJobPage({ html: withMailto, url: 'https://acme.com/jobs/1', isLinkedIn: false, ai });
+
+    expect(extract.mock.calls[0]?.[0]).toContain('Link: Email HR -> mailto:hr@acme.example');
+    expect(outcome).toMatchObject({
+      ok: true,
+      data: { contactEmails: ['hr@acme.example'], contactPhones: [], usedAi: true },
+    });
   });
 
   it('shows Gemini the content of the page', async () => {
