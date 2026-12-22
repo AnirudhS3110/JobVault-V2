@@ -1368,3 +1368,30 @@ Design: `docs/superpowers/specs/2026-12-22-hr-contacts-design.md`, approved by t
 ### AG5. One rule for a valid contact
 - **Source:** Assistant.
 - **Detail:** `jobs/job-contacts.ts` holds pure functions used by both the Jobs validation and the extraction. The ESLint boundary of J3 allows that one file only.
+
+## AH. JobVault as a phone app (2026-12-22)
+
+Design: `docs/superpowers/specs/2026-12-22-mobile-app-design.md`, approved by the user. Below 1024 px this replaces the top-bar menu button and drawer of O5.
+
+### AH1. Three round buttons instead of a drawer
+- **Source:** User.
+- **Detail:** Add job bottom right, Profile bottom left, the menu directly above Profile. The menu opens seven round links with their names beside them; phones on their side get two columns. The buttons hide while the on-screen keyboard is open. Theme and Sign out are now on the profile page too, because the user menu is in the sidebar only.
+
+### AH2. An installable web app, not a store app
+- **Source:** User (asked for a web app that LinkedIn can share to); the method is Assistant, approved.
+- **Detail:** a manifest with a `share_target`. Browsers on iPhone do not support it, so the link box has "Paste link", which works everywhere the clipboard can be read.
+- **Not included:** a service worker and offline use. Chromium does not need one to install an app, and cached pages could be out of date.
+
+### AH3. A shared link is filled in, never started
+- **Source:** User (extracts when the person clicks); the security reason is Assistant.
+- **Reason:** any website can open `/share` or `/jobs/new?link=`. Starting by itself would let it spend the person's Gemini key and daily limit.
+- **Detail:** only a plain http(s) address within the length limit is accepted. Signed out, it is kept in `sessionStorage` until sign-in, like an invite (AB8); the most recent of the two wins.
+
+### AH4. The tracker is cards below 768 px
+- **Source:** Assistant, approved.
+- **Detail:** same rows, selection and actions as the table; a "Sort by" select replaces the column headers.
+
+### How it was checked
+- 1,242 client tests, type check, lint and build pass. Chromium at 360, 390 and 820 px in light and dark, 157 screens with a fake API: no sideways page scroll, no control under 24 px, none stuck under the round buttons at the end of a page.
+- In the same browser: sharing signed in and signed out, a share without a link, and pasting. Nothing was sent to the extraction API before the button was pressed. The browser's only objection to installing was the private window of the test.
+- **Not checked:** a real phone, sharing from the LinkedIn app, Safari, and Google sign-in inside the installed app. These need an HTTPS deployment.
