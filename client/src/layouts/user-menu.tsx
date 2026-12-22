@@ -16,9 +16,10 @@ import {
 import { useAuthenticatedUser } from '@/features/auth/use-auth'
 import { useLogout } from '@/features/auth/use-logout'
 import { isTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 
 /** The signed-in user at the foot of the sidebar: the profile page, the theme choice and Sign out. */
-export function UserMenu() {
+export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const user = useAuthenticatedUser()
   const { theme, setTheme } = useTheme()
   const logout = useLogout()
@@ -29,13 +30,25 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg p-2 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent">
+      <DropdownMenuTrigger
+        title={collapsed ? user.name : undefined}
+        className={cn(
+          'flex w-full items-center rounded-lg text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent',
+          collapsed ? 'justify-center p-1.5' : 'gap-3 p-2',
+        )}
+      >
         <UserAvatar name={user.name} picture={user.profilePicture} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{user.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-        </span>
-        <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        {collapsed ? (
+          <span className="sr-only">{user.name}</span>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{user.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+            </span>
+            <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side="top"

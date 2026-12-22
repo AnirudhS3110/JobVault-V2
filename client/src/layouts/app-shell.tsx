@@ -5,6 +5,7 @@ import { CrashScreen } from '@/components/shared/crash-screen'
 import { ErrorBoundary } from '@/components/shared/error-boundary'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { readStoredSidebar, storeSidebar, type SidebarMode } from '@/lib/sidebar'
 import { cn } from '@/lib/utils'
 import { SidebarContent } from '@/layouts/sidebar-content'
 import { SkipLink } from '@/layouts/skip-link'
@@ -22,6 +23,13 @@ export function AppShell() {
   const { pathname } = useLocation()
   const wideRoute = isWideRoute(useMatches())
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sidebar, setSidebar] = useState<SidebarMode>(() => readStoredSidebar())
+  const collapsed = sidebar === 'collapsed'
+  const toggleSidebar = () => {
+    const next: SidebarMode = collapsed ? 'expanded' : 'collapsed'
+    setSidebar(next)
+    storeSidebar(next)
+  }
 
   // A drawer left open while the window grows must not come back when it shrinks again. State is adjusted
   // during render (React's pattern for reacting to a changed value) rather than in an effect.
@@ -64,8 +72,14 @@ export function AppShell() {
     return (
       <div className="flex min-h-svh">
         <SkipLink />
-        <aside className="sticky top-0 h-svh w-60 shrink-0 border-r border-sidebar-border">
-          <SidebarContent />
+        <aside
+          data-collapsed={collapsed ? 'true' : undefined}
+          className={cn(
+            'sticky top-0 z-20 h-svh shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out motion-reduce:transition-none',
+            collapsed ? 'w-16' : 'w-60',
+          )}
+        >
+          <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleSidebar} />
         </aside>
         {page}
       </div>
