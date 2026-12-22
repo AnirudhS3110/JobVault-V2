@@ -15,6 +15,7 @@ const NON_PUBLIC_IPV4_RANGES: ReadonlyArray<readonly [network: string, bits: num
   ['100.64.0.0', 10], // carrier-grade NAT
   ['127.0.0.0', 8], // loopback
   ['169.254.0.0', 16], // link-local, includes the cloud metadata address
+  ['168.63.129.16', 32], // Azure's internal platform service, which looks public
   ['172.16.0.0', 12], // private
   ['192.0.0.0', 24], // IETF protocol assignments
   ['192.0.2.0', 24], // documentation
