@@ -290,7 +290,7 @@ export function JobPreferencesForm({
                         )
                       }
                       onBlur={field.onBlur}
-                      className="size-4 accent-primary"
+                      className="size-4 shrink-0 accent-primary max-lg:size-6"
                     />
                     <span>{JOB_TYPE_LABELS[jobType]}</span>
                   </label>

@@ -166,9 +166,9 @@ function OptionList({ items, selected, type, radioName, onToggle }: OptionListPr
               aria-label={item.count === undefined ? item.label : `${item.label} (${item.count})`}
               checked={isChosen(selected, item.value)}
               onChange={(event) => onToggle(item.value, event.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-primary"
+              className="mt-0.5 size-4 shrink-0 accent-primary max-lg:mt-0 max-lg:size-6"
             />
-            <span className="min-w-0 flex-1 break-words text-foreground/90">{item.label}</span>
+            <span className="min-w-0 flex-1 break-words text-foreground/90 max-lg:leading-6">{item.label}</span>
             {item.count !== undefined && (
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">({item.count})</span>
             )}
@@ -180,7 +180,7 @@ function OptionList({ items, selected, type, radioName, onToggle }: OptionListPr
           type="button"
           aria-expanded={showAll}
           onClick={() => setShowAll((value) => !value)}
-          className="mt-2.5 rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-2.5 rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-lg:inline-flex max-lg:min-h-6 max-lg:items-center"
         >
           {showAll ? VIEW_LESS : VIEW_MORE}
         </button>
@@ -327,7 +327,7 @@ export function JobFilterPanel({
             type="button"
             disabled={applied === 0}
             onClick={onClearAll}
-            className="rounded-sm text-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+            className="rounded-sm text-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline max-lg:inline-flex max-lg:min-h-6 max-lg:items-center"
           >
             {CLEAR_ALL}
           </button>
@@ -351,7 +351,7 @@ export function JobFilterPanel({
                 aria-label={`${HIDE_CLOSED_JOBS} (${filters.openOnly.count})`}
                 checked={Boolean(params.openOnly)}
                 onChange={(event) => onOpenOnly(event.target.checked)}
-                className="size-4 shrink-0 accent-primary"
+                className="size-4 shrink-0 accent-primary max-lg:size-6"
               />
               <span className="min-w-0 flex-1">{HIDE_CLOSED_JOBS}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">({filters.openOnly.count})</span>

@@ -22,6 +22,15 @@ export const PASTE_A_LINK = 'Paste a link instead'
 export const LINKS_UNAVAILABLE = 'Reading links is not available on this server. Enter the job by hand.'
 export const LOADING_KEY_LABEL = 'Checking for your Gemini key'
 
+// A link shared from another app
+export const NOTHING_USABLE_SHARED = 'Nothing usable was shared'
+export const NOTHING_USABLE_SHARED_BODY = 'The shared text had no web link. Paste the job link here, or enter it by hand.'
+
+// Pasting from the clipboard
+export const PASTE_LINK = 'Paste link'
+export const PASTE_NO_LINK = 'No job link was found on the clipboard.'
+export const PASTE_REFUSED = "Couldn't read the clipboard. Paste the link here instead."
+
 // Starting a task fails
 export const LIMIT_TITLE = "You've reached the limit for reading links"
 export const LIMIT_BODY = 'There is a limit on how many links can be read at once and per day. Wait for the ones in progress to finish, or enter the job by hand.'

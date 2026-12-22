@@ -133,7 +133,7 @@ export function ExplorePage() {
               aria-label={SORT_BY_LABEL}
               value={params.sort ?? 'newest'}
               onChange={(event) => setSort(event.target.value === 'closing' ? 'closing' : 'newest')}
-              className="h-8 rounded-lg border border-border bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-8 rounded-lg border border-border bg-card px-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
             >
               <option value="newest">{SORT_LABELS.newest}</option>
               <option value="closing">{SORT_LABELS.closing}</option>

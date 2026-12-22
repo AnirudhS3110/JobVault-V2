@@ -10,14 +10,13 @@ import { Wordmark } from '@/layouts/wordmark'
 import { cn } from '@/lib/utils'
 
 interface SidebarContentProps {
-  onNavigate?: () => void
-  /** Icons only on wide screens. The drawer never folds. */
+  /** Icons only on wide screens. */
   collapsed?: boolean
   onToggleCollapsed?: () => void
 }
 
-/** Wordmark, navigation and user menu. Rendered in the fixed sidebar on wide screens and in the drawer on narrow ones. */
-export function SidebarContent({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarContentProps) {
+/** Wordmark, navigation and user menu in the fixed sidebar on wide screens. */
+export function SidebarContent({ collapsed = false, onToggleCollapsed }: SidebarContentProps) {
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const newJobs = useNewJobs()
   const newJobCount = newJobs.isError ? 0 : (newJobs.data?.total ?? 0)
@@ -50,7 +49,6 @@ export function SidebarContent({ onNavigate, collapsed = false, onToggleCollapse
                 <NavLink
                   to={to}
                   end={end}
-                  onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
                       'relative flex min-h-11 items-center rounded-lg text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:min-h-9',

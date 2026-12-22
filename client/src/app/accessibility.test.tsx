@@ -83,15 +83,15 @@ describe('automated accessibility checks (structure, names, roles, ARIA; not col
     await expectNoAxeViolations()
   }, SLOW)
 
-  it('finds nothing in the open navigation drawer on a phone', async () => {
+  it('finds nothing in the open phone navigation', async () => {
     setViewport(390)
     server.use(meSignedIn())
     renderApp('/profile')
     await screen.findByRole('heading', { level: 1, name: 'Profile' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    expect(within(drawer).getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
 
     await expectNoAxeViolations()
   }, SLOW)

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIDEBAR_STORAGE_KEY } from '@/lib/sidebar'
 import { THEME_STORAGE_KEY } from '@/lib/theme'
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
-import { setViewport } from '@/test/browser-stubs'
+import { setKeyboardOpen, setViewport } from '@/test/browser-stubs'
 import { dashboardOk } from '@/test/dashboard-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
@@ -33,6 +33,7 @@ describe('desktop shell', () => {
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument()
   })
 
   it('lists only routes that exist', async () => {
@@ -71,18 +72,22 @@ describe('desktop shell', () => {
 describe.each([
   ['phone', PHONE],
   ['tablet', TABLET],
-])('%s shell (drawer)', (_name, width) => {
-  it('has a menu button and no navigation until it is opened', async () => {
+])('%s shell (mobile navigation)', (_name, width) => {
+  it('has the three fixed actions and no navigation until the menu is opened', async () => {
     setViewport(width)
     server.use(meSignedIn())
     renderApp('/')
     await dashboardHeading()
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    expect(openNavigation()).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add job' })).toHaveAttribute('href', '/jobs/new')
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile')
+    const menu = openNavigation()
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).toHaveAttribute('aria-controls', 'mobile-navigation')
   })
 
-  it('opens the drawer with the navigation and the user menu inside it', async () => {
+  it('opens Main directly after the menu button with the seven pages in order and the current one marked', async () => {
     setViewport(width)
     server.use(meSignedIn())
     renderApp('/')
@@ -90,11 +95,30 @@ describe.each([
 
     await userEvent.click(openNavigation())
 
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    expect(within(drawer).getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
-    expect(within(drawer).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(drawer).getByRole('button', { name: /Jane Doe/ })).toBeInTheDocument()
+    const close = screen.getByRole('button', { name: 'Close navigation' })
+    expect(close).toHaveAttribute('aria-expanded', 'true')
+    const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
+    expect(close.nextElementSibling).toBe(nav)
+    expect(nav).toHaveAttribute('id', 'mobile-navigation')
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/explore', '/for-you', '/communities', '/contacts', '/tracker', '/contributions'])
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Explore' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('closes with the X button and goes back to the open name', async () => {
+    setViewport(width)
+    server.use(meSignedIn())
+    renderApp('/')
+    await dashboardHeading()
+    await userEvent.click(openNavigation())
+    await screen.findByRole('navigation', { name: 'Main' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close navigation' }))
+
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(openNavigation()).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('closes on Escape and gives focus back to the menu button', async () => {
@@ -103,25 +127,98 @@ describe.each([
     renderApp('/')
     await dashboardHeading()
     await userEvent.click(openNavigation())
-    await screen.findByRole('dialog', { name: 'Navigation' })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    within(nav).getByRole('link', { name: 'Explore' }).focus()
 
     await userEvent.keyboard('{Escape}')
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
     expect(openNavigation()).toHaveFocus()
   })
 
-  it('closes after following a link', async () => {
+  it('closes after following a link and leaves focus on the new page heading', async () => {
     setViewport(width)
     server.use(meSignedIn())
     const { router } = renderApp('/no/such/page')
     await screen.findByRole('heading', { level: 1, name: 'Page not found' })
     await userEvent.click(openNavigation())
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Dashboard' }))
+    await userEvent.click(within(nav).getByRole('link', { name: 'Dashboard' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const heading = await dashboardHeading()
     expect(router.state.location.pathname).toBe('/')
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    // Nothing may pull focus back to the menu button after the route change has focused the heading.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(heading).toHaveFocus()
+  })
+
+  it('closes after choosing the current page and gives focus back to the menu button', async () => {
+    setViewport(width)
+    server.use(meSignedIn())
+    const { router } = renderApp('/')
+    await dashboardHeading()
+    await userEvent.click(openNavigation())
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+
+    await userEvent.click(within(nav).getByRole('link', { name: 'Dashboard' }))
+
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe('/')
+    expect(openNavigation()).toHaveFocus()
+  })
+
+  it('closes on a tap outside with the backdrop', async () => {
+    setViewport(width)
+    server.use(meSignedIn())
+    renderApp('/')
+    await dashboardHeading()
+    await userEvent.click(openNavigation())
+    await screen.findByRole('navigation', { name: 'Main' })
+
+    const backdrop = document.querySelector('[data-mobile-nav-backdrop]')
+    expect(backdrop).not.toBeNull()
+    await userEvent.click(backdrop as HTMLElement)
+
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    expect(openNavigation()).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('mobile actions', () => {
+  it('hides Add job on the Add job page itself', async () => {
+    setViewport(PHONE)
+    server.use(meSignedIn())
+    renderApp('/jobs/new')
+    await screen.findByRole('heading', { level: 1, name: /^Add .*job$/i })
+
+    expect(screen.queryByRole('link', { name: 'Add job' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument()
+    expect(openNavigation()).toBeInTheDocument()
+  })
+
+  it('hides all three actions while the on-screen keyboard is open, and brings them back with the menu shut', async () => {
+    setViewport(PHONE)
+    server.use(meSignedIn())
+    renderApp('/')
+    await dashboardHeading()
+    await userEvent.click(openNavigation())
+    await screen.findByRole('navigation', { name: 'Main' })
+
+    act(() => setKeyboardOpen(true))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add job' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+
+    act(() => setKeyboardOpen(false))
+
+    expect(await screen.findByRole('button', { name: 'Open navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add job' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
 })
 
@@ -195,38 +292,41 @@ describe('sidebar folding', () => {
     setItem.mockRestore()
   })
 
-  it('never folds the drawer below 1024 px', async () => {
+  it('never shows sidebar folding below 1024 px', async () => {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, 'collapsed')
     setViewport(TABLET)
     server.use(meSignedIn())
     renderApp('/')
     await dashboardHeading()
 
+    expect(screen.queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument()
     await userEvent.click(openNavigation())
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    expect(within(drawer).queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument()
-    const dashboard = within(drawer).getByRole('link', { name: 'Dashboard' })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument()
+    const dashboard = within(nav).getByRole('link', { name: 'Dashboard' })
     expect(dashboard).toHaveTextContent('Dashboard')
-    expect(within(drawer).getByRole('button', { name: /Jane Doe/ })).toHaveTextContent('jane@example.com')
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument()
   })
 })
 
 describe('resizing', () => {
-  it('swaps the drawer for the sidebar when the window grows, and does not bring the drawer back', async () => {
+  it('swaps the phone menu for the sidebar when the window grows, and does not bring the menu back', async () => {
     setViewport(TABLET)
     server.use(meSignedIn())
     renderApp('/')
     await dashboardHeading()
     await userEvent.click(openNavigation())
-    await screen.findByRole('dialog', { name: 'Navigation' })
+    await screen.findByRole('navigation', { name: 'Main' })
 
     act(() => setViewport(DESKTOP))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close navigation' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
 
     act(() => setViewport(TABLET))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(openNavigation()).toHaveAttribute('aria-expanded', 'false')
   })
 })
 

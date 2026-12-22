@@ -309,7 +309,7 @@ export function JobForm({
             key={option.value}
             className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
           >
-            <input type="radio" value={option.value} className="mt-1 size-4 accent-primary" {...register('visibility')} />
+            <input type="radio" value={option.value} className="mt-1 size-4 shrink-0 accent-primary max-lg:size-6" {...register('visibility')} />
             <span className="flex flex-col gap-0.5">
               <span className="font-medium">{option.label}</span>
               <span className="text-sm text-muted-foreground">{option.help}</span>

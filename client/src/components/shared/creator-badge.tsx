@@ -23,13 +23,13 @@ export function CreatorBadge({ creator, className }: CreatorBadgeProps) {
   const picture = creator?.profilePicture && isHttpsUrl(creator.profilePicture) ? creator.profilePicture : null
 
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-2', className)}>
+    <span className={cn('inline-flex max-w-full min-w-0 items-center gap-2', className)}>
       <Avatar size="sm" aria-hidden="true">
         {/* Google's image host can refuse requests that carry a referrer, so none is sent. */}
         {picture && <AvatarImage src={picture} alt="" referrerPolicy="no-referrer" />}
         <AvatarFallback>{creator ? initials(name) : '?'}</AvatarFallback>
       </Avatar>
-      <span className="truncate">{name}</span>
+      <span className="min-w-0 truncate">{name}</span>
     </span>
   )
 }

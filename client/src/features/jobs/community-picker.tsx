@@ -64,7 +64,7 @@ export function CommunityPicker({ value, onChange, sharedIn, error }: CommunityP
             type="checkbox"
             checked={value.includes(id)}
             onChange={(event) => onChange(event.target.checked ? [...value, id] : value.filter((item) => item !== id))}
-            className="size-4 accent-primary"
+            className="size-4 shrink-0 accent-primary max-lg:size-6"
           />
           <span className="min-w-0 text-sm wrap-anywhere">{name}</span>
         </label>

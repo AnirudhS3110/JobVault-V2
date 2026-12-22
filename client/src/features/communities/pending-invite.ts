@@ -2,6 +2,8 @@
 // would lose it. The code is kept for this tab only, until they are signed in. Only invite links are kept, and only the
 // code is read back, so nothing stored here can send anyone anywhere else.
 
+import { nextPendingOrder, PENDING_ORDER_KEYS, readPendingOrder } from '@/lib/pending-order'
+
 const STORAGE_KEY = 'jobvault.pending-invite'
 
 /** 16 random bytes in base64url, as the server makes them. */
@@ -19,6 +21,7 @@ export function rememberInvite(pathname: string): void {
   if (code === undefined || !isInviteCode(code)) return
   try {
     window.sessionStorage.setItem(STORAGE_KEY, code)
+    window.sessionStorage.setItem(PENDING_ORDER_KEYS.invite, String(nextPendingOrder()))
   } catch {
     // Storage is blocked: the person can open the link again after signing in.
   }
@@ -33,9 +36,15 @@ export function pendingInvite(): string | null {
   }
 }
 
+/** When the pending invite was stored, for choosing between it and a shared link. */
+export function pendingInviteOrder(): number {
+  return readPendingOrder('invite')
+}
+
 export function forgetInvite(): void {
   try {
     window.sessionStorage.removeItem(STORAGE_KEY)
+    window.sessionStorage.removeItem(PENDING_ORDER_KEYS.invite)
   } catch {
     // Nothing could have been stored either.
   }

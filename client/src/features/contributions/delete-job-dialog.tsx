@@ -118,7 +118,7 @@ export function DeleteJobDialog({ job, open, onOpenChange, onDeleted, returnFocu
               value={option.value}
               checked={choice === option.value}
               onChange={() => setChoice(option.value)}
-              className="mt-1 size-4 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-primary max-lg:size-6"
             />
             <span className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">{option.label}</span>

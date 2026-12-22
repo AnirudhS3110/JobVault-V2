@@ -28,8 +28,10 @@ import {
 } from '@/features/applications/applications-copy'
 import { ApplicationSheet } from '@/features/applications/application-sheet'
 import { RemoveApplicationDialog } from '@/features/applications/remove-application-dialog'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { TrackerCards } from '@/features/applications/tracker-cards'
 import { TrackerStageBar, type StageTotals } from '@/features/applications/tracker-stage-bar'
-import { TrackerTable } from '@/features/applications/tracker-table'
+import { TrackerTable, type TrackerListProps } from '@/features/applications/tracker-table'
 import { TrackerToolbar } from '@/features/applications/tracker-toolbar'
 import { filterRows, flattenLanes, sortRows, type RecordsByStatus, type SortState } from '@/features/applications/tracker-rows'
 import { useMoveApplications, useRemoveApplications } from '@/features/applications/use-bulk-tracker-actions'
@@ -40,6 +42,8 @@ import { useTrackerSelection } from '@/features/applications/use-tracker-selecti
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/types/application-status'
 
 const SHEET_PARAM = 'application'
+/** Below Tailwind's `md`, the wide table is replaced by cards. */
+const CARDS_QUERY = '(max-width: 767px)'
 
 /**
  * The tracker: one row per job, with the seven statuses as a bar of counts that narrows the list. Changing a status
@@ -47,6 +51,7 @@ const SHEET_PARAM = 'application'
  * sheet over the list, addressed by `?application=<id>`.
  */
 export function TrackerPage() {
+  const isCards = useMediaQuery(CARDS_QUERY)
   const lanes = useTrackerLanes()
   const move = useMoveApplication()
   const { moveMany, isPending: movingMany } = useMoveApplications()
@@ -95,6 +100,16 @@ export function TrackerPage() {
   const rows = sortRows(filterRows(allRows, status, query), sort)
   const selection = useTrackerSelection(rows.map((row) => row.id))
   const selectedRows = rows.filter((row) => selection.isSelected(row.id))
+  const listProps: TrackerListProps = {
+    rows,
+    sort,
+    onSortChange: setSort,
+    selection,
+    movingIds,
+    landedId,
+    onMove: handleMove,
+    onRemove: requestRemove,
+  }
 
   // A status that could not be loaded has no count (never a false 0). While it loads it shows as none.
   const totals = Object.fromEntries(
@@ -183,17 +198,10 @@ export function TrackerPage() {
                 }
               />
             )
+          ) : isCards ? (
+            <TrackerCards {...listProps} />
           ) : (
-            <TrackerTable
-              rows={rows}
-              sort={sort}
-              onSortChange={setSort}
-              selection={selection}
-              movingIds={movingIds}
-              landedId={landedId}
-              onMove={handleMove}
-              onRemove={requestRemove}
-            />
+            <TrackerTable {...listProps} />
           )}
           <p role="status" className="sr-only">
             {!loading && jobsShown(rows.length)}

@@ -101,7 +101,7 @@ export function JobDetailPage() {
           </>
         }
       />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-labelledby="job-description" className="flex min-w-0 flex-col gap-5">
           <h2 id="job-description" className="text-lg font-semibold">
             About this job

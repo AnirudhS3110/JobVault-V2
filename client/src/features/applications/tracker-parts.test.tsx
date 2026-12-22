@@ -3,9 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { TrackedApplication } from '@/features/applications/application-schemas'
+import { COLUMN_LABELS } from '@/features/applications/applications-copy'
+import { TrackerCards } from '@/features/applications/tracker-cards'
 import { TrackerStageBar, type StageTotals } from '@/features/applications/tracker-stage-bar'
 import { TrackerTable } from '@/features/applications/tracker-table'
 import { TrackerToolbar } from '@/features/applications/tracker-toolbar'
+import { SORT_KEYS } from '@/features/applications/tracker-rows'
 import type { TrackerSelection } from '@/features/applications/use-tracker-selection'
 import { makeJob } from '@/test/jobs-handlers'
 
@@ -255,5 +258,79 @@ describe('TrackerTable', () => {
   it('has a scrolling region that the keyboard can reach', () => {
     renderTable([application('a')])
     expect(screen.getByRole('region', { name: 'Tracked jobs' })).toHaveAttribute('tabindex', '0')
+  })
+})
+
+describe('TrackerCards', () => {
+  const renderCards = (rows: TrackedApplication[], extra: Partial<Parameters<typeof TrackerCards>[0]> = {}) =>
+    render(
+      <MemoryRouter>
+        <TrackerCards
+          rows={rows}
+          sort={null}
+          onSortChange={() => undefined}
+          selection={selectionOf()}
+          movingIds={new Set()}
+          landedId={null}
+          onMove={() => undefined}
+          onRemove={() => undefined}
+          {...extra}
+        />
+      </MemoryRouter>,
+    )
+
+  it('shows a card per job with its facts and only the dates that exist', () => {
+    renderCards([
+      application('a', { appliedAt: null }, { title: 'Backend Engineer', company: 'Acme', salary: '$120k', location: 'Remote', closingDate: null }),
+    ])
+
+    const card = document.querySelector('[data-application="a"]') as HTMLElement
+    expect(card.tagName).toBe('LI')
+    expect(within(card).getByRole('checkbox', { name: 'Select Backend Engineer' })).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Backend Engineer' })).toHaveAttribute('href', expect.stringContaining('?application=a'))
+    expect(within(card).getByRole('button', { name: 'Change status of Backend Engineer' })).toBeInTheDocument()
+    for (const text of ['Acme', 'Remote', '$120k', 'Applied', 'Date saved', '1 Dec 2026']) {
+      expect(within(card).getByText(text)).toBeInTheDocument()
+    }
+    expect(within(card).queryByText('Deadline')).not.toBeInTheDocument()
+    expect(within(card).queryByText('Date applied')).not.toBeInTheDocument()
+    expect(within(card).queryByText('3 Dec 2026')).not.toBeInTheDocument()
+  })
+
+  it('shows closing and applied dates when present, and keeps the row state attributes', () => {
+    renderCards([application('a', {}, { title: 'Backend Engineer', closingDate: '2026-12-31T00:00:00.000Z' })], {
+      movingIds: new Set(['a']),
+      landedId: 'a',
+    })
+
+    const card = document.querySelector('[data-application="a"]') as HTMLElement
+    expect(card).toHaveAttribute('data-landed', 'true')
+    expect(card).toHaveAttribute('aria-busy', 'true')
+    expect(within(card).getByText('Deadline')).toBeInTheDocument()
+    expect(within(card).getByText('31 Dec 2026')).toBeInTheDocument()
+    expect(within(card).getByText('Date applied')).toBeInTheDocument()
+    expect(within(card).getByText('3 Dec 2026')).toBeInTheDocument()
+    expect(within(card).getByRole('checkbox', { name: 'Select Backend Engineer' })).toBeDisabled()
+    expect(within(card).getByRole('button', { name: 'Change status of Backend Engineer' })).toBeDisabled()
+  })
+
+  it('offers Default order and both directions for every sortable column', async () => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+    renderCards([application('a')], { onSortChange })
+
+    const select = screen.getByRole('combobox', { name: 'Sort by' })
+    expect(select).toHaveValue('')
+    const options = within(select).getAllByRole('option')
+    expect(options).toHaveLength(1 + SORT_KEYS.length * 2)
+    expect(options[0]).toHaveTextContent('Default order')
+    for (const key of SORT_KEYS) {
+      expect(options.some((option) => option.textContent?.includes(`${COLUMN_LABELS[key]} (`))).toBe(true)
+    }
+
+    await user.selectOptions(select, 'company:desc')
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'company', direction: 'desc' })
+    await user.selectOptions(select, '')
+    expect(onSortChange).toHaveBeenLastCalledWith(null)
   })
 })

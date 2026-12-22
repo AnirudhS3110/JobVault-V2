@@ -32,6 +32,7 @@ describe('the route table', () => {
   it('has every page, each loaded on demand and none imported up front', () => {
     expect(pageRoutes.map((route) => route.path ?? 'index')).toEqual([
       'login',
+      'share',
       'index',
       'explore',
       'for-you',

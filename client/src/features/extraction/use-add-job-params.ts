@@ -1,18 +1,19 @@
 import { useCallback } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
+import { usableSharedLink } from '@/features/extraction/shared-link'
 import { isPlainHttpUrl } from '@/features/jobs/job-form-schema'
 import { isJobId } from '@/features/jobs/jobs-api'
 
 /** What the Add job page shows, as the address says (docs/DECISIONS.md T). */
 export type AddJobView =
-  /** `/jobs/new`: the link form. */
-  | { kind: 'link' }
+  /** `/jobs/new`, or `/jobs/new?link=<url>`: the link form, with the shared link filled in when usable. */
+  | { kind: 'link'; link: string }
   /** `/jobs/new?task=<id>`: one extraction task, whatever state it is in. The id is not checked here. */
   | { kind: 'task'; id: string }
   /** `/jobs/new?mode=manual&url=<link>`: the form for a job typed in by hand, with the link filled in when it is usable. */
   | { kind: 'manual'; url: string }
 
-/** A task wins over manual mode; a `url` that is not a plain http(s) address is ignored. */
+/** A task wins over manual mode; a `url` or `link` that is not a plain http(s) address is ignored. */
 export function parseAddJobParams(params: URLSearchParams): AddJobView {
   const task = params.get('task')
   if (task) return { kind: 'task', id: task }
@@ -20,13 +21,18 @@ export function parseAddJobParams(params: URLSearchParams): AddJobView {
     const url = params.get('url') ?? ''
     return { kind: 'manual', url: isPlainHttpUrl(url) ? url : '' }
   }
-  return { kind: 'link' }
+  return { kind: 'link', link: usableSharedLink(params.get('link')) ?? '' }
 }
 
 /** The text a restricted-site refusal left for the manual form, read from the router state; anything else is ignored. */
 function noticeFrom(state: unknown): string | null {
   if (typeof state !== 'object' || state === null || !('notice' in state)) return null
   return typeof state.notice === 'string' && state.notice !== '' ? state.notice : null
+}
+
+/** Whether a share had no usable link (the `/share` page sent the person on with this state). */
+function shareFailedFrom(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'shareFailed' in state && state.shareFailed === true
 }
 
 /** `&community=<id>`: the community whose "Share a job" button led here, kept through every step until the job is added. */
@@ -59,5 +65,13 @@ export function useAddJobParams() {
     [setSearchParams, withCommunity],
   )
 
-  return { view, community, notice: view.kind === 'manual' ? noticeFrom(state) : null, openLink, openTask, openManual }
+  return {
+    view,
+    community,
+    notice: view.kind === 'manual' ? noticeFrom(state) : null,
+    shareFailed: view.kind === 'link' && shareFailedFrom(state),
+    openLink,
+    openTask,
+    openManual,
+  }
 }

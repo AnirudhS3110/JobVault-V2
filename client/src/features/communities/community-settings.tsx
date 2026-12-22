@@ -43,7 +43,7 @@ function SharingRule({ community }: { community: Community }) {
             value={policy}
             checked={current === policy}
             onChange={() => save.mutate(policy)}
-            className="mt-1 size-4 accent-primary"
+            className="mt-1 size-4 shrink-0 accent-primary max-lg:size-6"
           />
           <span className="flex flex-col gap-0.5">
             <span className="font-medium">{SHARING_OPTIONS[policy].label}</span>

@@ -283,6 +283,13 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 35%, transparent);
 }
 
+/* On phones and tablets the slider is a 24 px touch target; wider screens keep the compact 16 px height. */
+@media (max-width: 1023px) {
+  .explore-range {
+    height: 1.5rem;
+  }
+}
+
 /* No decorative motion for people who ask for less; Radix open/close transitions are shortened too. */
 @media (prefers-reduced-motion: reduce) {
   *,

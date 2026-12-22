@@ -1,10 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   ENTER_BY_HAND,
+  PASTE_LINK,
+  PASTE_NO_LINK,
+  PASTE_REFUSED,
   SIDE_DOOR_QUESTION,
   URL_HELP,
   URL_LABEL,
@@ -13,6 +17,7 @@ import {
   URL_SUBMITTING,
   URL_TOO_LONG,
 } from '@/features/extraction/extraction-copy'
+import { findSharedLink } from '@/features/extraction/shared-link'
 import { URL_INVALID } from '@/features/jobs/job-form-copy'
 import { JobFormField } from '@/features/jobs/job-form-field'
 import { isPlainHttpUrl } from '@/features/jobs/job-form-schema'
@@ -42,15 +47,36 @@ interface UrlFormProps {
  * sites can never be read (docs/PRD.md section 3.2).
  */
 export function UrlForm({ onSubmit, isSubmitting, serverError, defaultUrl = '', onEdit, onEnterByHand }: UrlFormProps) {
-  const { register, handleSubmit, getValues, formState } = useForm<UrlFormValues>({
+  const { register, handleSubmit, getValues, setValue, clearErrors, formState } = useForm<UrlFormValues>({
     resolver: zodResolver(urlFormSchema),
     defaultValues: { url: defaultUrl },
   })
+  const [pasteMessage, setPasteMessage] = useState<string | null>(null)
   const message = formState.errors.url?.message ?? serverError
+  const canPaste = typeof navigator.clipboard?.readText === 'function'
 
   const typedUrl = () => {
     const value = getValues('url').trim()
     return isPlainHttpUrl(value) ? value : ''
+  }
+
+  const pasteLink = async () => {
+    let text: string
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {
+      setPasteMessage(PASTE_REFUSED)
+      return
+    }
+    const link = findSharedLink({ text })
+    if (link === null) {
+      setPasteMessage(PASTE_NO_LINK)
+      return
+    }
+    setPasteMessage(null)
+    setValue('url', link, { shouldDirty: true, shouldTouch: true })
+    clearErrors('url')
+    onEdit?.(link)
   }
 
   return (
@@ -61,17 +87,35 @@ export function UrlForm({ onSubmit, isSubmitting, serverError, defaultUrl = '', 
         className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:p-6"
       >
         <JobFormField id="extraction-url" label={URL_LABEL} help={URL_HELP} error={message}>
-          <Input
-            id="extraction-url"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://"
-            aria-invalid={message ? true : undefined}
-            aria-describedby="extraction-url-help"
-            {...register('url', { onChange: (event: { target: { value: string } }) => onEdit?.(event.target.value) })}
-          />
+          <div className="flex flex-wrap gap-2">
+            <Input
+              id="extraction-url"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://"
+              className="min-w-0 flex-1 basis-56"
+              aria-invalid={message ? true : undefined}
+              aria-describedby="extraction-url-help"
+              {...register('url', {
+                onChange: (event: { target: { value: string } }) => {
+                  setPasteMessage(null)
+                  onEdit?.(event.target.value)
+                },
+              })}
+            />
+            {canPaste && (
+              <Button type="button" variant="outline" onClick={() => void pasteLink()}>
+                {PASTE_LINK}
+              </Button>
+            )}
+          </div>
         </JobFormField>
+        {pasteMessage && (
+          <p role="status" className="-mt-2 text-sm text-muted-foreground">
+            {pasteMessage}
+          </p>
+        )}
         <div>
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? URL_SUBMITTING : URL_SUBMIT}

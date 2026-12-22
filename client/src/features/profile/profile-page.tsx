@@ -4,7 +4,9 @@ import { PageHeader } from '@/components/shared/page-header'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { AiKeySection } from '@/features/ai-key/ai-key-section'
 import { useAuthenticatedUser } from '@/features/auth/use-auth'
+import { InstallAppSection } from '@/features/install/install-app-section'
 import { JobPreferencesSection } from '@/features/job-preferences/job-preferences-section'
+import { AppSettingsSection } from '@/features/profile/app-settings-section'
 import { MEMBER_SINCE, PROFILE_DESCRIPTION, PROFILE_TITLE, SOURCE_NOTE } from '@/features/profile/profile-copy'
 import { formatDate } from '@/lib/format-date'
 
@@ -83,6 +85,8 @@ export function ProfilePage() {
           <p className="mt-6 max-w-prose border-t pt-4 text-sm text-muted-foreground">{SOURCE_NOTE}</p>
         </div>
       </section>
+      <AppSettingsSection />
+      <InstallAppSection />
       <JobPreferencesSection />
       <AiKeySection />
     </>

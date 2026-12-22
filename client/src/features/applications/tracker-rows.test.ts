@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TrackedApplication } from '@/features/applications/application-schemas'
-import { filterRows, flattenLanes, nextSort, sortRows } from '@/features/applications/tracker-rows'
+import { SORT_KEYS, filterRows, flattenLanes, nextSort, sortFromSelectValue, sortRows, sortToSelectValue } from '@/features/applications/tracker-rows'
 import { makeJob } from '@/test/jobs-handlers'
 
 function row(id: string, overrides: Partial<TrackedApplication> = {}, job: Parameters<typeof makeJob>[0] | null = {}): TrackedApplication {
@@ -116,5 +116,25 @@ describe('nextSort', () => {
     expect(down).toEqual({ key: 'title', direction: 'desc' })
     expect(nextSort(down, 'title')).toBeNull()
     expect(nextSort(down, 'company')).toEqual({ key: 'company', direction: 'asc' })
+  })
+})
+
+describe('sort select values', () => {
+  it('round-trips every column in both directions', () => {
+    for (const key of SORT_KEYS) {
+      for (const direction of ['asc', 'desc'] as const) {
+        const sort = { key, direction }
+        expect(sortFromSelectValue(sortToSelectValue(sort))).toEqual(sort)
+      }
+    }
+  })
+
+  it('reads the default order and ignores anything unknown', () => {
+    expect(sortToSelectValue(null)).toBe('')
+    expect(sortFromSelectValue('')).toBeNull()
+    expect(sortFromSelectValue('nope:asc')).toBeNull()
+    expect(sortFromSelectValue('title:sideways')).toBeNull()
+    expect(sortFromSelectValue('title')).toBeNull()
+    expect(sortFromSelectValue('title:asc:extra')).toBeNull()
   })
 })

@@ -13,6 +13,33 @@ interface Viewport {
 const viewport: Viewport = { width: DEFAULT_WIDTH, prefersDark: false }
 const listeners = new Set<{ query: string; notify: () => void }>()
 
+/** jsdom does not implement visualViewport; this stands in for the phone keyboard height changes. */
+class VisualViewportStub extends EventTarget {
+  height: number
+  scale = 1
+
+  constructor(height: number) {
+    super()
+    this.height = height
+  }
+}
+
+const KEYBOARD_HEIGHT = 320
+let visualViewportStub: VisualViewportStub | null = null
+
+/** Pretends the phone's on-screen keyboard is open (or closed), telling both viewport listeners. */
+export function setKeyboardOpen(open: boolean): void {
+  if (!visualViewportStub) {
+    visualViewportStub = new VisualViewportStub(window.innerHeight)
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: visualViewportStub })
+  }
+  const baseHeight = window.innerHeight || 768
+  visualViewportStub.height = open ? Math.max(0, baseHeight - KEYBOARD_HEIGHT) : baseHeight
+  visualViewportStub.scale = 1
+  visualViewportStub.dispatchEvent(new Event('resize'))
+  window.dispatchEvent(new Event('resize'))
+}
+
 function matches(query: string): boolean {
   const min = /\(min-width:\s*(\d+)px\)/.exec(query)
   if (min?.[1]) return viewport.width >= Number(min[1])
@@ -65,6 +92,8 @@ export function resetBrowserStubs(): void {
   viewport.width = DEFAULT_WIDTH
   viewport.prefersDark = false
   listeners.clear()
+  visualViewportStub = null
+  Reflect.deleteProperty(window, 'visualViewport')
   window.localStorage.clear()
   document.documentElement.classList.remove('dark')
 }

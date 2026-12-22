@@ -7,16 +7,14 @@ import { applicationName, unavailableNotice } from '@/features/applications/appl
 import type { TrackedApplication } from '@/features/applications/application-schemas'
 import { COLUMN_LABELS, NO_VALUE, TABLE_LABEL, selectRowLabel } from '@/features/applications/applications-copy'
 import { StatusMenu } from '@/features/applications/status-menu'
-import { nextSort, type SortKey, type SortState } from '@/features/applications/tracker-rows'
+import { SORT_KEYS, nextSort, type SortKey, type SortState } from '@/features/applications/tracker-rows'
 import type { TrackerSelection } from '@/features/applications/use-tracker-selection'
 import { UnavailableJobNotice } from '@/features/applications/unavailable-job-notice'
 import { formatDate } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import type { ApplicationStatus } from '@/types/application-status'
 
-const COLUMNS: readonly SortKey[] = ['title', 'company', 'salary', 'location', 'status', 'savedAt', 'closingDate', 'appliedAt']
-
-interface TrackerTableProps {
+export interface TrackerListProps {
   rows: readonly TrackedApplication[]
   sort: SortState | null
   onSortChange: (sort: SortState | null) => void
@@ -27,6 +25,8 @@ interface TrackerTableProps {
   onMove: (application: TrackedApplication, status: ApplicationStatus) => void
   onRemove: (application: TrackedApplication, menuButton: HTMLElement | null) => void
 }
+
+type TrackerTableProps = TrackerListProps
 
 function SortHeader({ column, sort, onSortChange }: { column: SortKey; sort: SortState | null; onSortChange: (sort: SortState | null) => void }) {
   const active = sort?.key === column
@@ -130,7 +130,7 @@ function TrackerRow({
  */
 export function TrackerTable({ rows, sort, onSortChange, selection, movingIds, landedId, onMove, onRemove }: TrackerTableProps) {
   return (
-    <div role="region" aria-label={TABLE_LABEL} tabIndex={0} className="overflow-x-auto rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-ring">
+    <div role="region" aria-label={TABLE_LABEL} tabIndex={0} className="relative overflow-x-auto rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-ring">
       <table className="w-full min-w-[56rem] border-collapse text-sm">
         <caption className="sr-only">{TABLE_LABEL}</caption>
         <thead>
@@ -138,7 +138,7 @@ export function TrackerTable({ rows, sort, onSortChange, selection, movingIds, l
             <th scope="col" className="w-10 border-b bg-muted/40 px-3 py-2.5">
               <span className="sr-only">Select</span>
             </th>
-            {COLUMNS.map((column) => (
+            {SORT_KEYS.map((column) => (
               <SortHeader key={column} column={column} sort={sort} onSortChange={onSortChange} />
             ))}
             <th scope="col" className="w-12 border-b bg-muted/40 px-2 py-2.5">

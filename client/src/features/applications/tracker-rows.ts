@@ -84,3 +84,22 @@ export function nextSort(current: SortState | null, key: SortKey): SortState | n
   if (current?.key !== key) return { key, direction: 'asc' }
   return current.direction === 'asc' ? { key, direction: 'desc' } : null
 }
+
+/** The columns the tracker can be sorted by, in the order the table and the sort select show them. */
+export const SORT_KEYS: readonly SortKey[] = ['title', 'company', 'salary', 'location', 'status', 'savedAt', 'closingDate', 'appliedAt']
+
+function isSortKey(value: string): value is SortKey {
+  return (SORT_KEYS as readonly string[]).includes(value)
+}
+
+/** The value of the "Sort by" select for a sort state (`""` for the default order). */
+export function sortToSelectValue(sort: SortState | null): string {
+  return sort ? `${sort.key}:${sort.direction}` : ''
+}
+
+/** Reads the "Sort by" select's value; anything unknown falls back to the default order. */
+export function sortFromSelectValue(value: string): SortState | null {
+  const [key, direction, extra] = value.split(':')
+  if (extra !== undefined || !key || !isSortKey(key) || (direction !== 'asc' && direction !== 'desc')) return null
+  return { key, direction }
+}

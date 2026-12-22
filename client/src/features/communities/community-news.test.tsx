@@ -92,9 +92,10 @@ describe('new job counts in the shell', () => {
     expect(within(button).getByText('5')).toHaveAttribute('aria-hidden', 'true')
 
     await userEvent.click(button)
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(button).toHaveAccessibleName('Close navigation')
     await waitFor(
-      () => expect(within(drawer).getByRole('link', { name: /^Communities/ })).toHaveAccessibleName('Communities 5 new jobs'),
+      () => expect(within(nav).getByRole('link', { name: /^Communities/ })).toHaveAccessibleName('Communities 5 new jobs'),
       WAIT,
     )
   }, SLOW)

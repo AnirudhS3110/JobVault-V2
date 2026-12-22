@@ -1,6 +1,7 @@
 // The words of the tracker, in one place so the pages and their tests cannot drift apart.
 // The unit is "job" in the table; a stored record is a "tracker entry" only where it must be told apart from the job.
 
+import type { SortDirection, SortKey } from '@/features/applications/tracker-rows'
 import type { ApplicationStatus } from '@/types/application-status'
 import { APPLICATION_STATUS_LABELS } from '@/types/application-status'
 
@@ -106,6 +107,21 @@ export const COLUMN_LABELS = {
   closingDate: 'Deadline',
   appliedAt: 'Date applied',
 } as const
+
+export const SORT_BY_LABEL = 'Sort by'
+export const DEFAULT_SORT_LABEL = 'Default order'
+const SORT_DIRECTION_LABELS: Record<SortKey, Record<SortDirection, string>> = {
+  title: { asc: 'A–Z', desc: 'Z–A' },
+  company: { asc: 'A–Z', desc: 'Z–A' },
+  location: { asc: 'A–Z', desc: 'Z–A' },
+  salary: { asc: 'low to high', desc: 'high to low' },
+  status: { asc: 'Saved first', desc: 'Withdrawn first' },
+  savedAt: { asc: 'oldest first', desc: 'newest first' },
+  closingDate: { asc: 'soonest first', desc: 'latest first' },
+  appliedAt: { asc: 'oldest first', desc: 'newest first' },
+}
+export const sortOptionLabel = (key: SortKey, direction: SortDirection) =>
+  `${COLUMN_LABELS[key]} (${SORT_DIRECTION_LABELS[key][direction]})`
 
 // Several rows at once (Manage Selected): one message for all of them
 export const jobsCount =(count: number) => (count === 1 ? '1 job' : `${count} jobs`)

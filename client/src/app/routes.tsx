@@ -50,6 +50,8 @@ export const routes: RouteObject[] = [
       {
         element: <ProtectedRoute />,
         children: [
+          // Android's share sheet lands here; the page forwards a usable link to /jobs/new.
+          { path: 'share', handle: { title: 'Add job' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/extraction/share-page'), 'SharePage') },
           {
             element: <AppShell />,
             children: [

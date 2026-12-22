@@ -34,6 +34,7 @@ describe('the title of every route', () => {
     ['/contributions', 'My contributions – JobVault'],
     ['/contributions/665f1c2e9b1e8a0012345678/edit', 'Edit job – JobVault'],
     ['/login', 'Sign in – JobVault'],
+    ['/share', 'Add job – JobVault'],
     ['/no/such/page', 'Page not found – JobVault'],
     ['/dev/components', 'Components – JobVault'],
   ])('%s is titled %s', (path, title) => {

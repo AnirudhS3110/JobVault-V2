@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { SOURCE_NOTE } from '@/features/profile/profile-copy'
+import { THEME_STORAGE_KEY } from '@/lib/theme'
 import { meServerError, meSignedIn, meSignedOut, testUser } from '@/test/auth-handlers'
 import { setViewport } from '@/test/browser-stubs'
 import { dashboardOk } from '@/test/dashboard-handlers'
@@ -96,52 +97,53 @@ describe('reaching the profile page', () => {
     await waitFor(() => expect(menuButton).toHaveFocus())
   })
 
-  it('closes the drawer on a narrow screen when the menu inside it opens the profile', async () => {
+  it('opens the profile from the phone button and closes an open menu without taking focus from the heading', async () => {
     setViewport(390)
     server.use(meSignedIn())
-    renderApp('/')
+    const { router } = renderApp('/')
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    await userEvent.click(within(drawer).getByRole('button', { name: /Jane Doe/ }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Profile' }))
+    await screen.findByRole('navigation', { name: 'Main' })
+    await userEvent.click(screen.getByRole('link', { name: 'Profile' }))
 
     const heading = await profileHeading()
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument())
-    // Radix gives focus back to the menu button a moment after the drawer closes; the page heading must keep it.
+    expect(router.state.location.pathname).toBe('/profile')
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    // A changed route leaves focus on the heading; nothing pulls it back to the menu.
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(heading).toHaveFocus()
   })
 
-  it('keeps focus on the new page heading after a navigation link in the drawer too', async () => {
+  it('keeps focus on the new page heading after a navigation link in the phone menu', async () => {
     setViewport(390)
     server.use(meSignedIn())
     renderApp('/profile')
     await profileHeading()
 
     await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
-    await userEvent.click(within(drawer).getByRole('link', { name: 'Dashboard' }))
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    await userEvent.click(within(nav).getByRole('link', { name: 'Dashboard' }))
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(heading).toHaveFocus()
   })
 
-  it('gives focus back to the menu button when the drawer is closed without leaving the page', async () => {
+  it('gives focus back to the menu button when the phone menu is closed with Escape', async () => {
     setViewport(390)
     server.use(meSignedIn())
     renderApp('/profile')
     await profileHeading()
 
-    const opener = screen.getByRole('button', { name: 'Open navigation' })
-    await userEvent.click(opener)
-    await screen.findByRole('dialog', { name: 'Navigation' })
+    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    within(nav).getByRole('link', { name: 'Dashboard' }).focus()
     await userEvent.keyboard('{Escape}')
 
-    await waitFor(() => expect(opener).toHaveFocus())
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus()
   })
 
   it('is not in the main navigation', async () => {
@@ -151,6 +153,49 @@ describe('reaching the profile page', () => {
     await profileHeading()
 
     expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument()
+  })
+})
+
+describe('app settings', () => {
+  it('sits after the account card and offers the three themes as radios', async () => {
+    server.use(meSignedIn())
+    renderApp('/profile')
+    await profileHeading()
+
+    const account = screen.getByRole('region', { name: 'Jane Doe' })
+    const settings = screen.getByRole('region', { name: 'App settings' })
+    expect(account.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const group = within(settings).getByRole('group', { name: 'Theme' })
+    expect(within(group).getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual(['light', 'dark', 'system'])
+    expect(within(group).getByRole('radio', { name: 'System' })).toBeChecked()
+  })
+
+  it('changes the theme from the radios and remembers it', async () => {
+    server.use(meSignedIn())
+    renderApp('/profile')
+    await profileHeading()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    expect(document.documentElement).not.toHaveClass('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+  })
+
+  it('signs out from the profile page and returns to sign in', async () => {
+    server.use(
+      meSignedIn(),
+      http.post('*/api/auth/logout', () => HttpResponse.json({ success: true, data: { loggedOut: true } })),
+    )
+    const { router } = renderApp('/profile')
+    await profileHeading()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to JobVault' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
   })
 })
 

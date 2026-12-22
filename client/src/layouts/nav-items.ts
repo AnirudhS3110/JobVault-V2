@@ -22,3 +22,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'My contributions', to: '/contributions', icon: FolderOpen },
   { label: 'Add job', to: '/jobs/new', icon: Plus },
 ]
+
+/** The seven pages, without the Add job action: the phone menu lists these. */
+export const PAGE_NAV_ITEMS: readonly NavItem[] = NAV_ITEMS.filter((item) => item.to !== '/jobs/new')

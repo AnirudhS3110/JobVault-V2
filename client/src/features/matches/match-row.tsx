@@ -82,7 +82,7 @@ function Requirements({ requirements }: RequirementsProps) {
           type="button"
           variant="link"
           size="sm"
-          className="relative z-10 h-auto w-fit p-0"
+          className="relative z-10 h-auto w-fit p-0 max-lg:min-h-6"
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
