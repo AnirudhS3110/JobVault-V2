@@ -24,6 +24,7 @@ The Express API handles:
 - Job CRUD operations.
 - Job discovery and search.
 - Bookmarks and application tracking.
+- HR contacts by company (`modules/contacts`, `docs/DECISIONS.md` AG): an aggregation over the jobs the caller can see, with the Jobs service's own visibility rule.
 - Dashboard statistics (`modules/dashboard`, built: counts derived from the caller's own Application and Job records on each request, no stored aggregates).
 - Extraction task creation and status retrieval.
 - Communities: membership, roles, invite links, join requests, shared jobs, new-job counts and pictures (`modules/communities`, `docs/DECISIONS.md` AB and AF). The Jobs service owns the one rule for who can see a job; it asks `community-access.ts` about membership.

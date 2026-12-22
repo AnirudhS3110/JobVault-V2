@@ -71,6 +71,7 @@ A job opportunity may contain:
 - Skills
 - Application URL
 - Closing date
+- HR contacts: email addresses and phone numbers (section 4.4)
 - Visibility
 - Creator
 - Created and updated timestamps
@@ -140,6 +141,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 - Communities (section 4.1, built).
 - Job matching with resume upload (section 4.2, in progress).
 - Explore filters and sorting (section 4.3, built).
+- HR contacts (section 4.4, built).
 - Skill-gap analysis.
 - Notifications: new-job counts for communities (section 4.1, built). Email, push and a notification history are not built.
 - Expired job detection.
@@ -195,6 +197,18 @@ Explore lets people narrow PUBLIC jobs without opening each one. Job facts stay 
 - **Counts:** a filter panel endpoint returns option counts that apply every other active filter and the search term, but not the section's own choice. Chosen options remain visible with count 0.
 - **Sorting:** newest first (default) or closing soonest, then jobs without a closing date, then closed jobs.
 - **Not included:** role category, education, company type, industry, ratings, logos, adverts, currency conversion, filters on community pages or My Contributions.
+
+### 4.4 HR contacts
+
+Many posts, on LinkedIn above all, give the email address or phone number of HR.
+
+- **Reading:** Gemini extracts these from the page along with the other fields. Only contacts written on the page are kept. The person reviews them before saving and can add or remove them, up to 5 emails and 5 phone numbers for each job.
+- **Page:** "HR contacts" lists each company with its emails and phone numbers and the jobs they came from, and can be searched by company.
+- **Who sees them:** a contact follows its job. PUBLIC: every signed-in user. COMMUNITY: the members of those communities. PRIVATE: only the person who added the job. When the job is changed or deleted, so are its contacts.
+- **Tap to copy:** emails and phone numbers in a job's description, its details and on the page copy when tapped. In descriptions this also works for jobs added earlier.
+- Jobs added earlier are not read again; their owner can add contacts by editing them.
+
+Not included: names of HR people, sending email, export and checking that a contact works.
 
 ## 5. V3 — Future Scope
 

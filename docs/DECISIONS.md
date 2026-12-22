@@ -373,6 +373,7 @@ These decisions were agreed before any extraction code was written, so the imple
 - **Amended 2026-12-21 by AC4:** the worker may also read `Resume` and write its `status`, `draft` and `errorCode`.
 - **Amended 2026-12-21 by AC5:** the worker may also read `MatchRun`, write its progress, and write and delete `JobMatch`. It still never reads Jobs.
 - **Amended 2026-12-21 by AC10:** the worker may also read `SearchVector`, write its `vector` and remove its `text`.
+- **Amended 2026-12-22 by AG5:** the extraction module may import `jobs/job-contacts.ts`, which has no database access.
 - **Source:** Docs (`docs/ARCHITECTURE.md` §2, §8); stated explicitly by the User.
 - **Detail:** the API and the worker communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker may access MongoDB for `ExtractionTask` lifecycle data only (`status`, `stage`, `finalUrl`, `extractedData`, `errorCode`, `errorMessage`; it never writes `userId`, `jobId` or `expiresAt`). **The worker must never create, read or modify Job or Application records.** A Job is created exclusively by the existing Jobs service (`createJob`), called from the confirm endpoint. Planned enforcement: an ESLint `no-restricted-imports` rule for the worker and processor files, a test that processing a task leaves `jobs` empty, and import review.
 
@@ -1343,3 +1344,27 @@ Design: `docs/superpowers/specs/2026-12-22-community-notifications-design.md`, a
 ### AF6. Clock times are in the person's own time zone
 - **Source:** Assistant.
 - **Detail:** the communities list shows the time of the latest job. Other dates in the app are calendar dates in UTC; a clock time in UTC would be wrong for almost everyone.
+
+## AG. HR contacts (2026-12-22)
+
+Design: `docs/superpowers/specs/2026-12-22-hr-contacts-design.md`, approved by the user with a mockup.
+
+### AG1. Contacts are fields of the job
+- **Source:** User (the visibility rule); the method is Assistant, approved.
+- **Detail:** the HR contacts page is computed from jobs with the Jobs service's own `visibleTo` rule. There is no separate collection that could keep a contact after its job became private or was deleted.
+
+### AG2. Only contacts written on the page
+- **Source:** Assistant, approved.
+- **Detail:** Gemini proposes them and the code keeps an email only if the whole address is on the page, and a phone number only if its digits are together on one line. An address written another way ("hr [at] acme.com") is left out. Digits in decorative letters, common on LinkedIn, count as plain digits.
+
+### AG3. The person decides before saving
+- **Source:** Assistant, approved.
+- **Reason:** a contact is someone's personal data. The form says who will see it. Contacts are never logged.
+
+### AG4. Tap to copy works on the text itself
+- **Source:** User (asked for it); the method is Assistant.
+- **Detail:** the browser finds emails and phone numbers in a description, so jobs added earlier have it too. Beyond the job's own numbers it recognises numbers with `+` and Indian mobile numbers; pay, years and ids are left alone.
+
+### AG5. One rule for a valid contact
+- **Source:** Assistant.
+- **Detail:** `jobs/job-contacts.ts` holds pure functions used by both the Jobs validation and the extraction. The ESLint boundary of J3 allows that one file only.

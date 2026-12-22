@@ -83,6 +83,7 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | GET | `/extractions/:id` | session, owner | Poll an extraction task |
 | GET | `/extractions/:id/events` | session, owner | Stream an extraction task's changes (Server-Sent Events) |
 | POST | `/extractions/:id/confirm` | session, owner | Save the reviewed draft as a job (201; 200 on repeat) |
+| GET | `/contacts` | session | HR contacts by company, from jobs the caller can see |
 | GET | `/dashboard` | session | The caller's summary numbers |
 | GET | `/ai-key` | session | Whether the caller has a Gemini key saved |
 | POST | `/ai-key` | session | Save or replace the caller's Gemini key |
@@ -217,6 +218,8 @@ The job object:
   "skills": ["Node.js", "MongoDB"],
   "closingDate": "2027-01-31T00:00:00.000Z",
   "department": "SOFTWARE_ENGINEERING",
+  "contactEmails": ["careers@acme.example"],
+  "contactPhones": ["+91 98765 43210"],
   "visibility": "PUBLIC",
   "communities": [],
   "createdBy": { "name": "Jane Doe", "profilePicture": "https://lh3.googleusercontent.com/..." },
@@ -229,6 +232,7 @@ The job object:
 
 - Optional fields (`description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`, `department`) are `null` when absent.
 - `department` is one of the fixed codes below, or `null`. Departments are filtered directly; the internal `facets` object derived from the free-text fields is never returned by any endpoint.
+- `contactEmails` and `contactPhones` are the HR contacts of the job, `[]` when there are none and for jobs saved before the fields existed.
 - `createdBy` holds the creator's display name and picture only (`profilePicture` may be `null`). It is `null` if the creator's account no longer exists. Email, Google id, user id and `deletedAt` are never returned.
 - `communities` is `[{ id, name }]` for a `COMMUNITY` job, otherwise `[]`. The creator sees all of them; anyone else sees only the ones they are a member of.
 - `isOwner` is `true` when the caller created the job; use it to show Edit/Delete.
@@ -248,6 +252,8 @@ The job object:
 | `skills` | optional array, at most 30 items, each 1–50 chars; duplicates (case-insensitive) are dropped. Default `[]` |
 | `closingDate` | optional; `YYYY-MM-DD` or ISO 8601 datetime with offset, or `null`. Past dates are allowed |
 | `department` | optional; one of `SOFTWARE_ENGINEERING`, `DATA_AI`, `IT_INFRASTRUCTURE`, `CYBER_SECURITY`, `QUALITY_ASSURANCE`, `HARDWARE_CORE_ENGINEERING`, `PRODUCT_MANAGEMENT`, `DESIGN`, `MARKETING`, `SALES`, `CUSTOMER_SUPPORT`, `FINANCE`, `HUMAN_RESOURCES`, `OPERATIONS`, `CONSULTING`, `LEGAL`, `HEALTHCARE`, `EDUCATION`, `OTHER`, or `null` / `""` for none. The server sends codes only; the client owns the labels |
+| `contactEmails` | optional array, at most 5 email addresses of at most 254 chars; stored in lower case, duplicates dropped. Default `[]` |
+| `contactPhones` | optional array, at most 5 phone numbers of at most 30 chars with 7 to 15 digits; only digits, spaces, `+` (first), `(`, `)`, `-` and `.`. Numbers with the same digits are duplicates and dropped. Default `[]` |
 | `visibility` | `PUBLIC`, `PRIVATE` or `COMMUNITY`. **Defaults to `PRIVATE` on create** if omitted |
 | `communityIds` | 1-10 community ids with `COMMUNITY`; absent or `[]` otherwise. On update, send it together with `visibility: "COMMUNITY"`; it replaces the whole list. Any other `visibility` clears it |
 
@@ -343,7 +349,7 @@ Responds `200` with `{ "data": { "job": { ... } } }` including `description`. `:
 
 #### `PATCH /api/jobs/:id`
 
-Partial update by the creator; send only the fields to change (at least one). `title`, `company`, `sourceUrl` and `visibility` cannot be set to `null`. The creator may change `visibility`. Sending `skills` replaces the whole list. Responds `200` with the updated job. Errors: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `403 COMMUNITY_SHARING_NOT_ALLOWED`, `404 NOT_FOUND`.
+Partial update by the creator; send only the fields to change (at least one). `title`, `company`, `sourceUrl` and `visibility` cannot be set to `null`. The creator may change `visibility`. Sending `skills`, `contactEmails` or `contactPhones` replaces the whole list. Responds `200` with the updated job. Errors: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `403 COMMUNITY_SHARING_NOT_ALLOWED`, `404 NOT_FOUND`.
 
 #### `DELETE /api/jobs/:id`
 
@@ -447,6 +453,8 @@ The task object (never contains the user id or raw page content):
     "skills": ["Node.js"],
     "closingDate": null,
     "department": null,
+    "contactEmails": [],
+    "contactPhones": [],
     "usedAi": false,
     "aiModel": null
   },
@@ -459,7 +467,7 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
-- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills` is `[]`); nothing is guessed. `department` is a department code chosen by Gemini from the fixed list, or `null` when unclear, and is `null` for a job read without Gemini. Drafter data stored before `department` existed still reads and confirms (missing `department` means `null`). `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states. `department` is the one exception to the copy-from-the-page rule: it is chosen by judgement from the fixed list.
+- `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills`, `contactEmails` and `contactPhones` are `[]`); nothing is guessed. Drafts stored before the contact fields existed do not have them. `department` is a department code chosen by Gemini from the fixed list, or `null` when unclear, and is `null` for a job read without Gemini. Drafter data stored before `department` existed still reads and confirms (missing `department` means `null`). `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states. `department` is the one exception to the copy-from-the-page rule: it is chosen by judgement from the fixed list.
 - `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry. Show it as it is, above the manual form.
 - `jobId` is `null` until the task is confirmed.
 - `expiresAt` is 24 hours after creation, fixed.
@@ -723,6 +731,34 @@ No body. Ranks the jobs the caller can see, takes up to 100 that have no current
 | 409 | `AI_KEY_REQUIRED` | The caller has no working Gemini key |
 | 429 | `MATCH_LIMIT_REACHED` | 5 runs were started in the last 24 hours |
 | 503 | `MATCHING_UNAVAILABLE` | `available` is `false`, or the run could not be queued |
+
+### HR contacts
+
+#### `GET /api/contacts`
+
+The HR contacts of every job the caller can see (the visibility rules under Jobs), grouped by company. Company names that differ only in letter case or spacing are one company. Query: `q` (part of the company name, matched as one piece in any letter case), `page`, `limit`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "companies": [
+      {
+        "company": "Acme",
+        "emails": ["careers@acme.example"],
+        "phones": ["+91 98765 43210"],
+        "jobs": [{ "id": "665f1c2e9b1e8a0012345678", "title": "Backend Engineer", "visibility": "PUBLIC", "communities": [] }],
+        "jobCount": 1
+      }
+    ],
+    "pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+  }
+}
+```
+
+- Companies are ordered by name. `jobs` holds the 3 newest jobs with a contact; `jobCount` counts all of them.
+- `communities` follows the rule of the job object: only the ones the caller may know about.
+- Nothing is stored for this list, so a job that is edited, hidden or deleted changes it at once.
 
 ### Dashboard
 

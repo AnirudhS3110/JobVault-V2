@@ -9,7 +9,7 @@ Two things in one place:
 
 Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone, share it in a community or keep it private, then follow your own application for it from Saved to Offer.
 
-> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,020 server tests, 1,049 client tests) and a written test plan.
+> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,329 server tests, 1,184 client tests) and a written test plan.
 
 ## Contents
 
@@ -51,11 +51,15 @@ The numbered steps are explained under [Application architecture](#application-a
 | Feature | What it does |
 |---|---|
 | **Sign in with Google** | No passwords are stored. Sessions use secure, HTTP-only cookies. |
-| **Add a job from a link** | Paste a URL. A background worker opens the public page, extracts the title, company, location, skills and other details, and shows them to you for review. Nothing is saved until you confirm. Missing information is left empty, never guessed. |
+| **Add a job from a link** | Paste a URL. A background worker opens the public page, extracts the title, company, location, skills, HR contacts and other details, and shows them to you for review. Nothing is saved until you confirm. Missing information is left empty, never guessed. |
 | **Add a job by hand** | Without a Gemini key, or when a website can't be read, you can always type the job in yourself. |
 | **Public, community or private** | Publish a job so every signed-in user can see it, share it only in communities you choose, or keep it visible only to you. |
-| **Communities** | Create a community and send its invite link. People ask to join, and the admin or a moderator approves them. Members see, search and save the jobs shared inside. The admin decides whether everyone or only moderators can share. |
-| **Explore** | Browse public jobs, newest first, and search them by keyword. |
+| **Communities** | Create a community and send its invite link. People ask to join, and the admin or a moderator approves them. Members see, search and save the jobs shared inside. The admin decides whether everyone or only moderators can share, and can set a picture for the community. |
+| **New-job counts** | A bubble beside Communities shows how many jobs others have shared since you last looked, and each community in the list shows its own number. |
+| **Explore** | Browse public jobs and search them by keyword. Filter by department, work mode, experience, location, job type, salary, stipend, internship duration, skills and date posted, and sort by newest or closing soonest. |
+| **Job matching (For you)** | Fill in your preferences, upload your resume if you like, and JobVault scores the jobs you can see against them with your own Gemini key. Your preferences, resume and matches are visible only to you. |
+| **HR contacts** | HR email addresses and phone numbers written in a job post, such as a LinkedIn post, are extracted for you to review. One page lists them by company, with a search. A contact follows its job: public for everyone signed in, community for its members, private only for you. |
+| **Tap to copy** | Tap an email address or phone number in a job's description, or on the HR contacts page, to copy it. |
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **My contributions** | See, edit and delete the jobs you added. |
 | **Dashboard** | Saved jobs, applications, interviews and jobs contributed, all counted from your real records. |
@@ -129,6 +133,7 @@ Every response is `{ success, data }` or `{ success: false, error }`. All routes
 | `POST /api/extractions`, `GET /api/extractions/:id` | Start extraction from a URL; read its status |
 | `GET /api/extractions/:id/events` | Stream its progress (Server-Sent Events) |
 | `POST /api/extractions/:id/confirm` | Confirm the reviewed result and create the job |
+| `GET /api/contacts` | HR contacts by company, from the jobs the user can see |
 | `GET /api/dashboard` | The four dashboard numbers |
 
 ## Setup and installation
@@ -290,7 +295,8 @@ Version 1 has these limits on purpose.
 - **One open connection per running extraction.** Over HTTP/1.1 a browser allows about six connections per host, so production should use HTTP/2. If the connection fails, the client polls instead.
 - **Only the person who added a job can share it in a community.** A public job from Explore has to be added again to share it in one.
 - **Join requests show a name and a picture.** Whoever approves them does not see the person's email address, so approve only people you recognise.
-- **No notifications.** Nobody is told about a new job, a request to join or an approval; they see it when they open the page.
+- **Notifications are only counts of new community jobs.** They refresh every 30 seconds while the app is open. There are no emails or push messages, and nobody is told about a request to join or an approval.
+- **HR contacts come from what people add.** Jobs added before this feature appear on the HR contacts page only after their owner edits them. Nobody checks that an address or number still works.
 - **One parent domain in production.** The session cookie is `SameSite=Lax`, so the frontend and the API must be on one parent domain over https (for example `app.example.com` and `api.example.com`).
 
 ## Future Roadmap for V2
@@ -299,7 +305,8 @@ Version 1 has these limits on purpose.
 
 - **Communities (built).** See [Features](#features).
 - **LinkedIn within its rules.** Replace the Chrome reader for LinkedIn with a route that respects each site's terms, for example AI-assisted extraction from content the user provides.
-- **Also planned:** notifications, expired-job detection, resume parsing, **AI powered job recommendations in Explore page** and a browser extension.
+- **Built since:** job matching with resume upload, Explore filters, new-job counts and HR contacts. See [Features](#features).
+- **Also planned:** email or push notifications, expired-job detection and a browser extension.
 
 
 
