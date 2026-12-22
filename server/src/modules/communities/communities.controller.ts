@@ -7,31 +7,40 @@ import {
   declineRequest,
   deleteCommunity,
   getCommunity,
+  getCommunityPicture,
   getInvite,
+  getNewJobs,
   leaveCommunity,
   listCommunities,
   listCommunityJobs,
   listJoinRequests,
   listMembers,
+  markCommunityJobsSeen,
   removeCommunityJob,
+  removeCommunityPicture,
   removeMember,
   requestToJoin,
   resetInviteCode,
   setMemberRole,
   transferAdmin,
   updateCommunity,
+  uploadCommunityPicture,
 } from './communities.service.js';
 import {
   communityJobParamsSchema,
   communityParamsSchema,
   createCommunitySchema,
   inviteParamsSchema,
+  markJobsSeenSchema,
   memberListQuerySchema,
   membershipParamsSchema,
+  pictureBodySchema,
+  pictureContentTypeSchema,
   transferAdminSchema,
   updateCommunitySchema,
   updateMemberSchema,
 } from './communities.validation.js';
+import { detectPictureType } from './community-picture.js';
 
 /** The caller always comes from the verified session, never from the request body or URL. */
 function currentUserId(req: Request): string {
@@ -87,6 +96,59 @@ export const removeCommunityJobHandler: RequestHandler = async (req, res) => {
   const { id, jobId } = communityJobParamsSchema.parse(req.params);
   await removeCommunityJob(currentUserId(req), id, jobId);
   res.status(200).json({ success: true, data: { removed: true } });
+};
+
+export const newJobsHandler: RequestHandler = async (req, res) => {
+  const data = await getNewJobs(currentUserId(req));
+  res.status(200).json({ success: true, data });
+};
+
+export const markCommunityJobsSeenHandler: RequestHandler = async (req, res) => {
+  const { id } = communityParamsSchema.parse(req.params);
+  const { upTo } = markJobsSeenSchema.parse(req.body);
+  const data = await markCommunityJobsSeen(currentUserId(req), id, upTo);
+  res.status(200).json({ success: true, data });
+};
+
+export const uploadCommunityPictureHandler: RequestHandler = async (req, res) => {
+  const { id } = communityParamsSchema.parse(req.params);
+  const data = pictureBodySchema.parse(req.body);
+  const declared =
+    req.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
+  const contentType = pictureContentTypeSchema.parse(declared);
+  const detected = detectPictureType(data);
+  if (detected === null || detected !== contentType) {
+    throw new AppError(
+      415,
+      'PICTURE_TYPE_NOT_SUPPORTED',
+      'Upload the picture as a JPEG, PNG or WebP image',
+    );
+  }
+  const community = await uploadCommunityPicture(currentUserId(req), id, {
+    contentType: detected,
+    data,
+  });
+  res.status(200).json({ success: true, data: { community } });
+};
+
+export const deleteCommunityPictureHandler: RequestHandler = async (req, res) => {
+  const { id } = communityParamsSchema.parse(req.params);
+  const community = await removeCommunityPicture(currentUserId(req), id);
+  res.status(200).json({ success: true, data: { community } });
+};
+
+export const getCommunityPictureHandler: RequestHandler = async (req, res) => {
+  const { id } = communityParamsSchema.parse(req.params);
+  const picture = await getCommunityPicture(currentUserId(req), id);
+  res
+    .status(200)
+    .set({
+      'Content-Type': picture.contentType,
+      'Cache-Control': 'private, max-age=86400',
+      'Cross-Origin-Resource-Policy': 'same-site',
+      'Content-Disposition': 'inline',
+    })
+    .send(picture.data);
 };
 
 export const getInviteHandler: RequestHandler = async (req, res) => {

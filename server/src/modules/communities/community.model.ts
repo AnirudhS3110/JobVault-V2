@@ -15,6 +15,8 @@ export interface ICommunity {
   sharingPolicy: SharingPolicy;
   /** The secret part of the invite link. Shown only to the admin and moderators. */
   inviteCode: string;
+  /** The current picture, whose string form is the picture version. */
+  pictureId: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -26,6 +28,7 @@ const communitySchema = new Schema<ICommunity>(
     adminId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     sharingPolicy: { type: String, enum: SHARING_POLICIES, required: true, default: 'EVERYONE' },
     inviteCode: { type: String, required: true, unique: true },
+    pictureId: { type: Schema.Types.ObjectId, ref: 'CommunityPicture', default: null },
   },
   { timestamps: true },
 );

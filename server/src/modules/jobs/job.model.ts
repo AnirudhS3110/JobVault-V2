@@ -27,6 +27,11 @@ const jobFacetsSchema = new Schema<JobFacets>(
   { _id: false },
 );
 
+export interface IJobCommunityShare {
+  communityId: Types.ObjectId;
+  sharedAt: Date;
+}
+
 export interface IJob {
   title: string;
   company: string;
@@ -46,6 +51,8 @@ export interface IJob {
   visibility: JobVisibility;
   /** Where a COMMUNITY job is shared. Not empty exactly when `visibility` is COMMUNITY. */
   communityIds: Types.ObjectId[];
+  /** When the job was shared in each community; internal, never returned by the API. */
+  communityShares: IJobCommunityShare[];
   createdBy: Types.ObjectId;
   deletedAt: Date | null;
   deletionReason: JobDeletionReason | null;
@@ -54,6 +61,14 @@ export interface IJob {
 }
 
 export type JobDocument = HydratedDocument<IJob>;
+
+const communityShareSchema = new Schema<IJobCommunityShare>(
+  {
+    communityId: { type: Schema.Types.ObjectId, ref: 'Community', required: true },
+    sharedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 const jobSchema = new Schema<IJob>(
   {
@@ -73,6 +88,7 @@ const jobSchema = new Schema<IJob>(
     facets: { type: jobFacetsSchema },
     visibility: { type: String, enum: JOB_VISIBILITIES, required: true },
     communityIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Community' }], default: [] },
+    communityShares: { type: [communityShareSchema], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     deletedAt: { type: Date, default: null },
     deletionReason: { type: String, enum: JOB_DELETION_REASONS, default: null },
@@ -86,5 +102,7 @@ jobSchema.index({ visibility: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 jobSchema.index({ createdBy: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 // The jobs of one community, newest first.
 jobSchema.index({ communityIds: 1, deletedAt: 1, createdAt: -1, _id: -1 });
+// New jobs and the latest job per community, by when each was shared.
+jobSchema.index({ 'communityShares.communityId': 1, 'communityShares.sharedAt': -1 });
 
 export const Job = model<IJob>('Job', jobSchema);

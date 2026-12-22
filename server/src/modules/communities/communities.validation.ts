@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PICTURE_CONTENT_TYPES } from './community-picture.js';
 import { MEMBERSHIP_ROLES } from './community-membership.model.js';
 import { SHARING_POLICIES } from './community.model.js';
 
@@ -47,6 +48,16 @@ export const memberListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
 });
+
+/** The newest share time shown on screen, as an ISO datetime. */
+export const markJobsSeenSchema = z.strictObject({
+  upTo: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+});
+
+export const pictureContentTypeSchema = z.enum(PICTURE_CONTENT_TYPES);
+export const pictureBodySchema = z
+  .instanceof(Buffer)
+  .refine((value) => value.length > 0, 'Picture is empty');
 
 export type CreateCommunityInput = z.infer<typeof createCommunitySchema>;
 export type UpdateCommunityInput = z.infer<typeof updateCommunitySchema>;

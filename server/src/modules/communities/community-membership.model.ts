@@ -14,6 +14,8 @@ export interface ICommunityMembership {
   role: MembershipRole;
   status: MembershipStatus;
   joinedAt: Date | null;
+  /** The job share time up to which the member has looked, or null before ever looking. */
+  jobsSeenAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +27,7 @@ const communityMembershipSchema = new Schema<ICommunityMembership>(
     role: { type: String, enum: MEMBERSHIP_ROLES, required: true, default: 'MEMBER' },
     status: { type: String, enum: MEMBERSHIP_STATUSES, required: true, default: 'PENDING' },
     joinedAt: { type: Date, default: null },
+    jobsSeenAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

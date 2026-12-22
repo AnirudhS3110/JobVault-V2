@@ -3,9 +3,12 @@ import { Types } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
 import { User } from '../auth/user.model.js';
 import {
+  countNewCommunityJobs,
+  latestJobsByCommunity,
   listJobsInCommunity,
   removeJobsFromCommunity,
-  type JobListResult,
+  type CommunityJobListResult,
+  type CommunityLatestJob,
 } from '../jobs/jobs.service.js';
 import type { ExploreQuery } from '../jobs/jobs.validation.js';
 import type {
@@ -20,6 +23,8 @@ import {
   type MembershipRole,
   type MembershipStatus,
 } from './community-membership.model.js';
+import type { PictureContentType } from './community-picture.js';
+import { CommunityPicture } from './community-picture.model.js';
 import { Community, type ICommunity, type SharingPolicy } from './community.model.js';
 
 export const MAX_COMMUNITIES_PER_ADMIN = 20;
@@ -35,6 +40,12 @@ export interface CommunityView {
   role: CommunityRole;
   /** Whether the caller may put jobs in this community under its sharing policy. */
   canShare: boolean;
+  /** The current picture id; null when there is no picture. */
+  pictureVersion: string | null;
+  /** The caller's effective seen time: the later of joining and their stored seen time. */
+  jobsSeenAt: Date;
+  /** Only in the communities list: the community's latest job, if any. */
+  latestJob?: CommunityLatestJob | null;
   memberCount: number;
   createdAt: Date;
   /** Only for the admin and moderators. */
@@ -160,10 +171,19 @@ async function countMembers(communityIds: Types.ObjectId[]): Promise<Map<string,
   return counts;
 }
 
+function effectiveJobsSeenAt(
+  membership: Pick<ICommunityMembership, 'joinedAt' | 'createdAt' | 'jobsSeenAt'>,
+): Date {
+  const joined = membership.joinedAt ?? membership.createdAt;
+  const seen = membership.jobsSeenAt;
+  return seen && seen.getTime() > joined.getTime() ? seen : joined;
+}
+
 function toCommunityView(
   community: LeanCommunity,
   role: CommunityRole,
   counts: MemberCounts | undefined,
+  membership: Pick<ICommunityMembership, 'joinedAt' | 'createdAt' | 'jobsSeenAt'>,
 ): CommunityView {
   const moderates = role !== 'MEMBER';
   return {
@@ -173,16 +193,22 @@ function toCommunityView(
     sharingPolicy: community.sharingPolicy,
     role,
     canShare: canShare(role, community.sharingPolicy),
+    pictureVersion: community.pictureId?.toString() ?? null,
+    jobsSeenAt: effectiveJobsSeenAt(membership),
     memberCount: counts?.active ?? 0,
     createdAt: community.createdAt,
     ...(moderates && { pendingCount: counts?.pending ?? 0 }),
   };
 }
 
-async function toDetailView(community: LeanCommunity, role: CommunityRole): Promise<CommunityView> {
+async function toDetailView(
+  community: LeanCommunity,
+  role: CommunityRole,
+  membership: Pick<ICommunityMembership, 'joinedAt' | 'createdAt' | 'jobsSeenAt'>,
+): Promise<CommunityView> {
   const counts = await countMembers([community._id]);
   return {
-    ...toCommunityView(community, role, counts.get(community._id.toString())),
+    ...toCommunityView(community, role, counts.get(community._id.toString()), membership),
     ...(role !== 'MEMBER' && { inviteCode: community.inviteCode }),
   };
 }
@@ -238,7 +264,7 @@ export async function createCommunity(
   // The membership first: if the second write fails, what is left is a membership of nothing,
   // which no query shows, and not a community that nobody can open.
   const communityId = new Types.ObjectId();
-  await CommunityMembership.create({
+  const membership = await CommunityMembership.create({
     communityId,
     userId,
     role: 'MODERATOR',
@@ -251,7 +277,11 @@ export async function createCommunity(
     adminId: userId,
     inviteCode: newInviteCode(),
   });
-  return toDetailView(community.toObject<LeanCommunity>(), 'ADMIN');
+  return toDetailView(
+    community.toObject<LeanCommunity>(),
+    'ADMIN',
+    membership.toObject<LeanMembership>(),
+  );
 }
 
 /** The caller's communities by name, and the requests they are still waiting on. */
@@ -267,13 +297,21 @@ export async function listCommunities(
   found.sort((a, b) => a.name.localeCompare(b.name));
 
   const byCommunity = new Map(memberships.map((m) => [m.communityId.toString(), m]));
+  const activeIds = found.flatMap((community) => {
+    const membership = byCommunity.get(community._id.toString());
+    return membership?.status === 'ACTIVE' ? [community._id] : [];
+  });
+  const latestJobs = await latestJobsByCommunity(activeIds);
   const communities: CommunityView[] = [];
   const pendingRequests: PendingRequestView[] = [];
   for (const community of found) {
     const id = community._id.toString();
     const membership = byCommunity.get(id);
     if (membership?.status === 'ACTIVE') {
-      communities.push(toCommunityView(community, roleOf(community, membership), counts.get(id)));
+      communities.push({
+        ...toCommunityView(community, roleOf(community, membership), counts.get(id), membership),
+        latestJob: latestJobs.get(id) ?? null,
+      });
     } else if (membership) {
       pendingRequests.push({
         community: { id, name: community.name },
@@ -285,8 +323,8 @@ export async function listCommunities(
 }
 
 export async function getCommunity(userId: string, communityId: string): Promise<CommunityView> {
-  const { community, role } = await requireMember(userId, communityId);
-  return toDetailView(community, role);
+  const { community, role, membership } = await requireMember(userId, communityId);
+  return toDetailView(community, role, membership);
 }
 
 export async function updateCommunity(
@@ -294,7 +332,7 @@ export async function updateCommunity(
   communityId: string,
   input: UpdateCommunityInput,
 ): Promise<CommunityView> {
-  await requireAdmin(userId, communityId);
+  const access = await requireAdmin(userId, communityId);
   // The filter repeats the check, so a handover at the same moment cannot be bypassed.
   const updated = await Community.findOneAndUpdate(
     { _id: communityId, adminId: userId },
@@ -304,7 +342,7 @@ export async function updateCommunity(
   if (!updated) {
     throw forbidden();
   }
-  return toDetailView(updated, 'ADMIN');
+  return toDetailView(updated, access.role, access.membership);
 }
 
 /**
@@ -315,6 +353,7 @@ export async function deleteCommunity(userId: string, communityId: string): Prom
   await requireAdmin(userId, communityId);
   await removeJobsFromCommunity(communityId);
   await CommunityMembership.deleteMany({ communityId, userId: { $ne: userId } });
+  await CommunityPicture.deleteMany({ communityId });
   await Community.deleteOne({ _id: communityId });
   // Again, for a job shared while this ran.
   await removeJobsFromCommunity(communityId);
@@ -338,7 +377,7 @@ export async function listCommunityJobs(
   userId: string,
   communityId: string,
   query: ExploreQuery,
-): Promise<JobListResult> {
+): Promise<CommunityJobListResult> {
   await requireMember(userId, communityId);
   return listJobsInCommunity(userId, communityId, query);
 }
@@ -353,6 +392,153 @@ export async function removeCommunityJob(
   if ((await removeJobsFromCommunity(communityId, jobId)) === 0) {
     throw notFound('Job');
   }
+}
+
+// --- new jobs and seen times ----------------------------------------------------------------
+
+export interface NewJobsSummary {
+  total: number;
+  communities: { id: string; count: number }[];
+}
+
+/** New jobs in every community the caller is an active member of, counted in one aggregation. */
+export async function getNewJobs(userId: string): Promise<NewJobsSummary> {
+  const memberships = await CommunityMembership.find({
+    userId,
+    status: 'ACTIVE',
+  }).lean<LeanMembership[]>();
+  if (memberships.length === 0) {
+    return { total: 0, communities: [] };
+  }
+  const counts = await countNewCommunityJobs(
+    userId,
+    memberships.map((membership) => ({
+      communityId: membership.communityId,
+      since: effectiveJobsSeenAt(membership),
+    })),
+  );
+  const communities = [...counts.entries()]
+    .filter(([, count]) => count > 0)
+    .map(([id, count]) => ({ id, count }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return { total: communities.reduce((sum, item) => sum + item.count, 0), communities };
+}
+
+/** Moves the member's seen time forward to `upTo`, capped at now, in one atomic update. */
+export async function markCommunityJobsSeen(
+  userId: string,
+  communityId: string,
+  upTo: Date,
+): Promise<{ jobsSeenAt: Date }> {
+  const now = new Date();
+  const capped = upTo.getTime() > now.getTime() ? now : upTo;
+  const updated = await CommunityMembership.findOneAndUpdate(
+    { communityId, userId, status: 'ACTIVE' },
+    [
+      {
+        $set: {
+          jobsSeenAt: {
+            $let: {
+              vars: {
+                joined: { $ifNull: ['$joinedAt', '$createdAt'] },
+                stored: '$jobsSeenAt',
+              },
+              in: {
+                $let: {
+                  vars: {
+                    current: {
+                      $cond: [
+                        { $gt: [{ $ifNull: ['$$stored', '$$joined'] }, '$$joined'] },
+                        '$$stored',
+                        '$$joined',
+                      ],
+                    },
+                  },
+                  in: {
+                    $cond: [
+                      { $lt: ['$$current', { $literal: capped }] },
+                      { $literal: capped },
+                      '$$current',
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+    { returnDocument: 'after', updatePipeline: true },
+  ).lean<LeanMembership>();
+  if (!updated) {
+    throw notFound();
+  }
+  return { jobsSeenAt: effectiveJobsSeenAt(updated) };
+}
+
+// --- picture ---------------------------------------------------------------------------------
+
+export async function uploadCommunityPicture(
+  userId: string,
+  communityId: string,
+  picture: { contentType: PictureContentType; data: Buffer },
+): Promise<CommunityView> {
+  const access = await requireAdmin(userId, communityId);
+  const created = await CommunityPicture.create({
+    communityId: new Types.ObjectId(communityId),
+    contentType: picture.contentType,
+    data: picture.data,
+  });
+  const previous = await Community.findOneAndUpdate(
+    { _id: communityId, adminId: userId },
+    { $set: { pictureId: created._id } },
+    { returnDocument: 'before' },
+  ).lean<LeanCommunity>();
+  if (!previous) {
+    await CommunityPicture.deleteOne({ _id: created._id });
+    throw forbidden();
+  }
+  if (previous.pictureId) {
+    await CommunityPicture.deleteOne({ _id: previous.pictureId });
+  }
+  return toDetailView({ ...previous, pictureId: created._id }, access.role, access.membership);
+}
+
+export async function removeCommunityPicture(
+  userId: string,
+  communityId: string,
+): Promise<CommunityView> {
+  const access = await requireAdmin(userId, communityId);
+  const previous = await Community.findOneAndUpdate(
+    { _id: communityId, adminId: userId },
+    { $set: { pictureId: null } },
+    { returnDocument: 'before' },
+  ).lean<LeanCommunity>();
+  if (!previous) {
+    throw forbidden();
+  }
+  if (previous.pictureId) {
+    await CommunityPicture.deleteOne({ _id: previous.pictureId });
+  }
+  return toDetailView({ ...previous, pictureId: null }, access.role, access.membership);
+}
+
+export async function getCommunityPicture(
+  userId: string,
+  communityId: string,
+): Promise<{ contentType: PictureContentType; data: Buffer }> {
+  const { community } = await requireMember(userId, communityId);
+  if (!community.pictureId) {
+    throw notFound('Picture');
+  }
+  const picture = await CommunityPicture.findOne({
+    _id: community.pictureId,
+    communityId: community._id,
+  });
+  if (!picture) {
+    throw notFound('Picture');
+  }
+  return { contentType: picture.contentType, data: Buffer.from(picture.data) };
 }
 
 // --- joining -------------------------------------------------------------------------------

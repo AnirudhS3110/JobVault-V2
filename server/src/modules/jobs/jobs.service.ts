@@ -13,7 +13,7 @@ import { toJobContent, type JobContent } from '../matching/matching.content.js';
 import type { DepartmentCode } from './job-departments.js';
 import { deriveJobFacets } from './job-facets.js';
 import { buildExploreJobFilter, buildJobFilters, buildSearchFilter, type JobFiltersResult } from './job-filters.js';
-import { Job, type IJob, type JobDeletionReason, type JobVisibility } from './job.model.js';
+import { Job, type IJob, type IJobCommunityShare, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
   CreateJobInput,
   ExploreJobsQuery,
@@ -70,6 +70,16 @@ export interface JobView {
 export interface JobListResult {
   jobs: JobView[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export interface CommunityJobView extends JobView {
+  /** When this job was shared in the community; null for jobs from before share times existed. */
+  sharedAt: Date | null;
+}
+
+export interface CommunityJobListResult {
+  jobs: CommunityJobView[];
+  pagination: JobListResult['pagination'];
 }
 
 // --- who can see a job -----------------------------------------------------------------------
@@ -293,9 +303,12 @@ export async function createJob(
   options: { id?: Types.ObjectId } = {},
 ): Promise<JobView> {
   await assertCanShare(userId, input.communityIds);
+  const communityIds = input.communityIds.map((id) => new Types.ObjectId(id));
+  const sharedAt = new Date();
   const job = await Job.create({
     ...input,
-    communityIds: input.communityIds.map((id) => new Types.ObjectId(id)),
+    communityIds,
+    communityShares: communityIds.map((communityId) => ({ communityId, sharedAt })),
     createdBy: userId,
     facets: deriveJobFacets(input),
     ...(options.id && { _id: options.id }),
@@ -324,19 +337,191 @@ export async function getJobFilters(
   return buildJobFilters(query, options);
 }
 
-/** The jobs of one community, newest first. The caller must already be known to be a member of it. */
+type AggregatedCommunityJob = LeanJob & { sharedAt: Date | null };
+
+/** The jobs of one community, newest shared first. The caller must already be a member of it. */
 export async function listJobsInCommunity(
   memberId: string,
   communityId: string,
   query: ExploreQuery,
-): Promise<JobListResult> {
+): Promise<CommunityJobListResult> {
+  const id = new Types.ObjectId(communityId);
   const filter: JobFilter = {
     $and: [
-      { visibility: 'COMMUNITY', communityIds: communityId, deletedAt: null },
+      { visibility: 'COMMUNITY', communityIds: id, deletedAt: null },
       buildSearchFilter(query.q),
     ],
   };
-  return listJobs(filter, memberId, query.page, query.limit);
+  const [jobs, total] = await Promise.all([
+    Job.aggregate<AggregatedCommunityJob>([
+      { $match: filter },
+      {
+        $addFields: {
+          sharedAt: {
+            $let: {
+              vars: {
+                share: {
+                  $arrayElemAt: [
+                    {
+                      $filter: {
+                        input: { $ifNull: ['$communityShares', []] },
+                        as: 'share',
+                        cond: { $eq: ['$$share.communityId', id] },
+                      },
+                    },
+                    0,
+                  ],
+                },
+              },
+              in: { $ifNull: ['$$share.sharedAt', null] },
+            },
+          },
+        },
+      },
+      { $addFields: { _sortAt: { $ifNull: ['$sharedAt', '$createdAt'] } } },
+      { $sort: { _sortAt: -1, _id: -1 } },
+      { $skip: (query.page - 1) * query.limit },
+      { $limit: query.limit },
+      { $project: { description: 0, _sortAt: 0 } },
+    ]),
+    Job.countDocuments(filter),
+  ]);
+  const views = await toJobViews(jobs, memberId, { includeDescription: false });
+  const sharedAtById = new Map(jobs.map((job) => [job._id.toString(), job.sharedAt]));
+  return {
+    jobs: views.map((view) => ({
+      ...view,
+      sharedAt: sharedAtById.get(view.id) ?? null,
+    })),
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
+}
+
+export interface CommunityNewsTarget {
+  communityId: Types.ObjectId;
+  /** The caller's effective join-or-seen time in that community. */
+  since: Date;
+}
+
+/** Counts new community jobs per community in one aggregation for all of the caller's targets. */
+export async function countNewCommunityJobs(
+  viewerId: string,
+  targets: readonly CommunityNewsTarget[],
+): Promise<Map<string, number>> {
+  if (targets.length === 0) {
+    return new Map();
+  }
+  const communityIds = targets.map((target) => target.communityId);
+  const rows = await Job.aggregate<{ _id: Types.ObjectId; count: number }>([
+    {
+      $match: {
+        visibility: 'COMMUNITY',
+        deletedAt: null,
+        createdBy: { $ne: new Types.ObjectId(viewerId) },
+        // This runs on every poll: only jobs shared since the caller last looked are read.
+        $or: targets.map(({ communityId, since }) => ({
+          communityShares: { $elemMatch: { communityId, sharedAt: { $gt: since } } },
+        })),
+      },
+    },
+    { $project: { communityShares: 1 } },
+    { $unwind: '$communityShares' },
+    { $match: { 'communityShares.communityId': { $in: communityIds } } },
+    {
+      $addFields: {
+        _target: {
+          $arrayElemAt: [
+            {
+              $filter: {
+                input: { $literal: targets },
+                as: 'target',
+                cond: { $eq: ['$$target.communityId', '$communityShares.communityId'] },
+              },
+            },
+            0,
+          ],
+        },
+      },
+    },
+    { $match: { $expr: { $gt: ['$communityShares.sharedAt', '$_target.since'] } } },
+    { $group: { _id: '$_target.communityId', count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [row._id.toString(), row.count]));
+}
+
+export interface CommunityLatestJob {
+  title: string;
+  company: string;
+  sharedAt: Date;
+}
+
+/** Each community's latest non-deleted job by share time (or creation time), in one aggregation. */
+export async function latestJobsByCommunity(
+  communityIds: readonly Types.ObjectId[],
+): Promise<Map<string, CommunityLatestJob>> {
+  if (communityIds.length === 0) {
+    return new Map();
+  }
+  const rows = await Job.aggregate<{
+    _id: Types.ObjectId;
+    title: string;
+    company: string;
+    sharedAt: Date;
+  }>([
+    {
+      $match: {
+        visibility: 'COMMUNITY',
+        deletedAt: null,
+        communityIds: { $in: communityIds },
+      },
+    },
+    { $project: { title: 1, company: 1, communityIds: 1, communityShares: 1, createdAt: 1 } },
+    { $unwind: '$communityIds' },
+    { $match: { communityIds: { $in: communityIds } } },
+    {
+      $addFields: {
+        _sharedAt: {
+          $let: {
+            vars: {
+              share: {
+                $arrayElemAt: [
+                  {
+                    $filter: {
+                      input: { $ifNull: ['$communityShares', []] },
+                      as: 'share',
+                      cond: { $eq: ['$$share.communityId', '$communityIds'] },
+                    },
+                  },
+                  0,
+                ],
+              },
+            },
+            in: { $ifNull: ['$$share.sharedAt', '$createdAt'] },
+          },
+        },
+      },
+    },
+    { $sort: { _sharedAt: -1, _id: -1 } },
+    {
+      $group: {
+        _id: '$communityIds',
+        title: { $first: '$title' },
+        company: { $first: '$company' },
+        sharedAt: { $first: '$_sharedAt' },
+      },
+    },
+  ]);
+  return new Map(
+    rows.map((row) => [
+      row._id.toString(),
+      { title: row.title, company: row.company, sharedAt: row.sharedAt },
+    ]),
+  );
 }
 
 /**
@@ -360,6 +545,12 @@ export async function removeJobsFromCommunity(
         $set: {
           communityIds: {
             $filter: { input: '$communityIds', cond: { $ne: ['$$this', id] } },
+          },
+          communityShares: {
+            $filter: {
+              input: { $ifNull: ['$communityShares', []] },
+              cond: { $ne: ['$$this.communityId', id] },
+            },
           },
         },
       },
@@ -501,6 +692,7 @@ type OwnedJob = Pick<
   | '_id'
   | 'createdBy'
   | 'communityIds'
+  | 'communityShares'
   | 'title'
   | 'location'
   | 'employmentType'
@@ -517,7 +709,7 @@ type OwnedJob = Pick<
 async function requireCreator(userId: string, jobId: string): Promise<OwnedJob> {
   const job = await Job.findOne(
     { _id: jobId, deletedAt: null, ...(await visibleTo(userId)) },
-    'createdBy communityIds title location employmentType experience salary internshipDuration skills',
+    'createdBy communityIds communityShares title location employmentType experience salary internshipDuration skills',
   ).lean<OwnedJob>();
 
   if (!job) {
@@ -529,6 +721,30 @@ async function requireCreator(userId: string, jobId: string): Promise<OwnedJob> 
   return job;
 }
 
+/** Share times for a visibility update: kept communities keep theirs, added ones get now. */
+function nextCommunityShares(
+  job: Pick<OwnedJob, 'communityIds' | 'communityShares'>,
+  communityIds: readonly string[],
+): IJobCommunityShare[] {
+  const previous = new Set((job.communityIds ?? []).map((id) => id.toString()));
+  const existing = new Map(
+    (job.communityShares ?? []).map((share) => [share.communityId.toString(), share.sharedAt]),
+  );
+  const sharedAt = new Date();
+  const shares: IJobCommunityShare[] = [];
+  for (const id of communityIds) {
+    if (previous.has(id)) {
+      const kept = existing.get(id);
+      if (kept) {
+        shares.push({ communityId: new Types.ObjectId(id), sharedAt: kept });
+      }
+      continue;
+    }
+    shares.push({ communityId: new Types.ObjectId(id), sharedAt });
+  }
+  return shares;
+}
+
 export async function updateJob(
   userId: string,
   jobId: string,
@@ -536,11 +752,12 @@ export async function updateJob(
 ): Promise<JobView> {
   const job = await requireCreator(userId, jobId);
   const { communityIds, ...fields } = input;
+  const nextCommunityIds = communityIds ?? [];
 
   // Only communities being added are checked, so someone who has left one can still edit their job.
   // Jobs from before communities existed have no list.
-  const current = new Set((job.communityIds ?? []).map(String));
-  await assertCanShare(userId, (communityIds ?? []).filter((id) => !current.has(id)));
+  const current = new Set((job.communityIds ?? []).map((id) => id.toString()));
+  await assertCanShare(userId, nextCommunityIds.filter((id) => !current.has(id)));
 
   // Validation sends the two together: any other visibility empties the list.
   const facetSourceFields = [
@@ -556,8 +773,9 @@ export async function updateJob(
   const changes = {
     ...fields,
     ...(changesSource && { facets: deriveJobFacets({ ...job, ...fields }) }),
-    ...(fields.visibility && {
-      communityIds: (communityIds ?? []).map((id) => new Types.ObjectId(id)),
+    ...(fields.visibility !== undefined && {
+      communityIds: nextCommunityIds.map((id) => new Types.ObjectId(id)),
+      communityShares: nextCommunityShares(job, nextCommunityIds),
     }),
   };
 
