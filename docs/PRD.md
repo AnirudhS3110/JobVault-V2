@@ -141,7 +141,7 @@ As built (clarification of the four numbers; the requirement above is unchanged,
 - Job matching with resume upload (section 4.2, in progress).
 - Explore filters and sorting (section 4.3, built).
 - Skill-gap analysis.
-- Notifications.
+- Notifications: new-job counts for communities (section 4.1, built). Email, push and a notification history are not built.
 - Expired job detection.
 - Browser extension.
 - Company pages.
@@ -164,14 +164,18 @@ A community is a group whose members share jobs that only the group can see.
 **Sharing rule.** The admin chooses who may share: everyone (the default), or only the admin and moderators. Changing it does not remove jobs already shared.
 
 **Jobs.**
-- Members view the jobs inside the community, search them and bookmark them. Community jobs are never in Explore.
+- Members view the jobs inside the community, most recently shared first, search them and bookmark them. Community jobs are never in Explore.
 - Only the person who added a job can put it in a community. One job can be in up to 10 communities.
 - Jobs stay in the community when the person who shared them leaves.
 - Removing a job from its last community, or deleting that community, makes the job PRIVATE. It is not deleted.
 - People who tracked a job they can no longer see keep their own status, notes and dates, as in section 3.6.
 - Members never see each other's application status.
 
-Not included: a directory of communities, notifications, a combined feed, comments and email invitations.
+**New jobs.** A bubble beside Communities in the sidebar shows how many new jobs there are in total, and each community in the list shows its own number. A job is new when someone else shared it after the person joined and after they last looked at that community's jobs. Opening the community's jobs clears its number; the jobs that were new keep a "New" tag during that visit. Numbers refresh every 30 seconds while the page is visible.
+
+**Picture.** The admin can set, replace and remove a picture for the community (JPG, PNG or WebP). Only members see it. Without one, coloured initials are shown.
+
+Not included: a directory of communities, email or push notifications, a notification history, muting, a combined feed, comments and email invitations.
 
 ### 4.2 Job matching
 

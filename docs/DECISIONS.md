@@ -1313,3 +1313,33 @@ Design and API contract: `docs/superpowers/plans/2026-12-22-explore-filters.md`.
 - **Source:** User (asked for it); the method is Assistant.
 - **Before:** nothing ever filled `applicationUrl` when reading a link, and an address behind words such as "Apply here" was lost with the markup.
 - **Detail:** the page content now has up to 8 lines `Link: <words> -> <address>` for links that may be the way to apply and whose address the text does not show (`page-links.ts`). Gemini may answer only an address that is on the page, compared whole; any other is dropped. A link to the page itself, an address with a user name in it and anything but http(s) never counts. Words inside a `Link:` line cannot support any other field. Nothing opens the address.
+
+## AF. New-job counts and pictures for communities (2026-12-22)
+
+Design: `docs/superpowers/specs/2026-12-22-community-notifications-design.md`, approved by the user with a mockup. This changes section 4.1 of the PRD, which listed notifications as not included.
+
+### AF1. Counts, not a list of notifications
+- **Source:** User (asked for WhatsApp-style numbers); the method is Assistant, approved.
+- **Detail:** each membership stores `jobsSeenAt`, and new jobs are counted from it. There is no notification record per person and job.
+- **Cost:** no history of notifications, and "seen" is per community, not per job.
+
+### AF2. Checked every 30 seconds, not pushed
+- **Source:** Assistant, approved.
+- **Reason:** Server-Sent Events would hold one open connection per signed-in user for a counter. The rule in `CLAUDE.md` to push with Server-Sent Events is about extraction status and is unchanged.
+
+### AF3. Jobs record when they were shared
+- **Source:** Assistant, approved.
+- **Reason:** only the creation time was known, so an old private job shared today would not have counted and would have been far down the list. Community jobs are now ordered by share time.
+- **Consequence (accepted):** jobs shared earlier never count as new. Taking a job out and sharing it again makes it new again.
+
+### AF4. "Seen" is the newest job on screen
+- **Source:** Assistant.
+- **Detail:** the client sends that job's share time, not the current time, so a job shared between loading and marking still counts. Searching or opening page 2 marks nothing.
+
+### AF5. Pictures are in MongoDB
+- **Source:** Assistant, approved.
+- **Detail:** the browser crops to 256x256 and sends a JPEG; the server accepts at most 200 KB, checks the first bytes and refuses SVG, which can hold scripts. Members only, like everything in a community, so invite pages show no picture.
+
+### AF6. Clock times are in the person's own time zone
+- **Source:** Assistant.
+- **Detail:** the communities list shows the time of the latest job. Other dates in the app are calendar dates in UTC; a clock time in UTC would be wrong for almost everyone.

@@ -649,7 +649,7 @@ What they cover:
 
 Backend (frozen; see the banner at the top):
 - Deployment configuration for the API and the worker (Docker images, Vercel, a backend host, a worker process manager), CI, `.gitattributes`.
-- Global rate limiting (explicitly not wanted for now); CSRF tokens (relies on `SameSite=Lax` and `POST` logout); notifications.
+- Global rate limiting (explicitly not wanted for now); CSRF tokens (relies on `SameSite=Lax` and `POST` logout); notifications (since 2026-12-22 communities have new-job counts, `docs/DECISIONS.md` AF).
 - Coverage reporting; start-up and shutdown tests; the flaky-test investigation.
 - Application features beyond the V1 model: dates other than `appliedAt`, reminders, a history of status changes (so "interviews" is a snapshot).
 - User profile editing (only `GET /api/auth/me` exists); account deletion; session listing; profile refresh from Google.

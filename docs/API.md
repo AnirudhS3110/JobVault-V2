@@ -99,6 +99,7 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | POST | `/matches/runs` | session | Find and score matching jobs (202; 200 if one is running or nothing is new) |
 | POST | `/communities` | session | Create a community |
 | GET | `/communities` | session | The caller's communities and pending requests |
+| GET | `/communities/new-jobs` | session | How many new jobs there are in the caller's communities |
 | GET | `/communities/invites/:code` | session | What an invite link leads to |
 | POST | `/communities/invites/:code/requests` | session | Ask to join |
 | GET | `/communities/:id` | member | One community |
@@ -107,7 +108,11 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | POST | `/communities/:id/invite-code` | moderator | Reset the invite link |
 | POST | `/communities/:id/admin` | admin | Hand the community over |
 | GET | `/communities/:id/jobs` | member | The community's jobs |
+| POST | `/communities/:id/jobs/seen` | member | Mark the community's jobs as seen |
 | DELETE | `/communities/:id/jobs/:jobId` | moderator | Take a job out of the community |
+| GET | `/communities/:id/picture` | member | The community's picture (image bytes) |
+| POST | `/communities/:id/picture` | admin | Set or replace the picture |
+| DELETE | `/communities/:id/picture` | admin | Remove the picture |
 | GET | `/communities/:id/requests` | moderator | Requests to join |
 | POST | `/communities/:id/requests/:membershipId/approve` | moderator | Approve a request |
 | DELETE | `/communities/:id/requests/:membershipId` | moderator | Decline a request |
@@ -766,6 +771,8 @@ The community object:
   "sharingPolicy": "EVERYONE",
   "role": "ADMIN",
   "canShare": true,
+  "pictureVersion": "665f1c2e9b1e8a0012345777",
+  "jobsSeenAt": "2026-12-22T09:15:00.000Z",
   "memberCount": 12,
   "createdAt": "2026-12-21T10:00:00.000Z",
   "pendingCount": 2,
@@ -775,6 +782,9 @@ The community object:
 
 - `role` is the caller's: `ADMIN`, `MODERATOR` or `MEMBER`. `canShare` says whether they may put jobs in the community: always for the admin and moderators, for members only when `sharingPolicy` is `EVERYONE` (the other value is `MODERATORS`).
 - `pendingCount` and `inviteCode` are present only for the admin and moderators; `inviteCode` is not in the list.
+- `pictureVersion` is `null` without a picture and changes with each new one. Add it to the picture's address as `?v=` so the browser does not show an old copy; the server ignores `v`.
+- `jobsSeenAt` is the time up to which the caller has seen this community's jobs: the later of joining and the last `jobs/seen`.
+- `latestJob` is in the list only: `{ title, company, sharedAt }` of the most recently shared job, or `null`. For a job without a recorded share time, `sharedAt` is its creation time.
 
 #### Creating, reading and changing
 
@@ -787,8 +797,16 @@ The community object:
 
 #### Jobs
 
-- `GET /api/communities/:id/jobs`: `{ jobs, pagination }` with the same job objects, query parameters, search and order as `GET /api/jobs`.
+- `GET /api/communities/:id/jobs`: `{ jobs, pagination }` with the same job objects as `GET /api/jobs`, the query parameters `q`, `page` and `limit`, and the same search. Each job also has `sharedAt`, when it was shared in this community, or `null` for jobs shared before 2026-12-22, when share times began to be recorded. Order: most recently shared first, using the creation time where `sharedAt` is `null`.
+- `GET /api/communities/new-jobs`: `{ total, communities: [{ id, count }] }`, only communities with new jobs. A job counts when someone else shared it after the caller's `jobsSeenAt`. Jobs without a share time never count. A job in two communities counts in both.
+- `POST /api/communities/:id/jobs/seen` `{ upTo }`: `{ jobsSeenAt }`. `upTo` is an ISO time; send the `sharedAt` of the newest job on screen, so a job shared meanwhile still counts. The time never moves backwards and never past now.
 - `DELETE /api/communities/:id/jobs/:jobId`: `{ removed: true }`. Takes the job out of this community only and does not delete it; if it was the job's last community, the job becomes `PRIVATE`. `404` when the job is not in the community.
+
+#### Picture
+
+- `POST /api/communities/:id/picture`: the body is the image itself with `Content-Type` `image/jpeg`, `image/png` or `image/webp`, at most 200 KB. Responds `200` with `{ community }`. `415 PICTURE_TYPE_NOT_SUPPORTED` for another type or when the bytes are not that type, `413 PICTURE_TOO_LARGE`, `400 VALIDATION_ERROR` for an empty body. The web client crops to 256x256 first.
+- `DELETE /api/communities/:id/picture`: `{ community }`, also when there was none.
+- `GET /api/communities/:id/picture`: the image, not the usual JSON. `404` when there is none. Cached privately for one day.
 
 #### Joining
 

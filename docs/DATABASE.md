@@ -41,6 +41,7 @@ Fields:
 - facets: internal object (never returned by the API), derived from the free-text fields above (and `title`) on create and on every update that changes a source field: `workModes`, `cities`, `experienceMin`, `experienceMax`, `jobTypes`, `salaryMin`, `salaryMax`, `stipendMin`, `stipendMax`, `durationMin`, `durationMax`, `skillKeys` (lower case). Missing or unclear facts are `null`/empty; values are derived, not stored as replacements for the free text.
 - visibility: PUBLIC | PRIVATE | COMMUNITY
 - communityIds: ObjectId[] -> Community (not empty exactly when visibility is COMMUNITY)
+- communityShares: { communityId, sharedAt }[] (when it was shared in each community; internal, see section 7)
 - createdBy: ObjectId -> User
 - createdAt
 - updatedAt
@@ -280,6 +281,7 @@ Fields:
 - adminId: ObjectId -> User (the one admin)
 - sharingPolicy: EVERYONE | MODERATORS
 - inviteCode: string (unique; 16 random bytes, base64url)
+- pictureId: ObjectId -> CommunityPicture | null
 - createdAt
 - updatedAt
 
@@ -294,6 +296,7 @@ Fields:
 - role: MODERATOR | MEMBER
 - status: PENDING | ACTIVE
 - joinedAt: Date | null
+- jobsSeenAt: Date | null (the share time up to which this person has seen the community's jobs)
 - createdAt
 - updatedAt
 
@@ -301,8 +304,21 @@ Indexes: unique `(communityId, userId)`, `(userId, status)`, and `(communityId, 
 
 The admin is `Community.adminId`, not a role here, so handing over is one atomic update. The admin always has an ACTIVE membership. A PENDING membership gives no access. Declining, leaving and removing are hard deletes. Deleting a community deletes its memberships and takes its jobs out of it.
 
+### CommunityPicture
+
+Kept apart from Community, so reading a community never loads the image.
+
+Fields:
+- _id
+- communityId: ObjectId -> Community (indexed)
+- contentType: image/jpeg | image/png | image/webp
+- data: Buffer (at most 200 KB)
+
+`Community.pictureId` names the current one. Replacing inserts the new picture, moves `pictureId`, then deletes the old picture. Deleting a community deletes its pictures.
+
 ### Jobs in communities
 
+- `communityShares` gets an entry when a job is put in a community and loses it when the job leaves. Editing a job keeps its entries; sharing it again makes a new one. Jobs shared before 2026-12-22 have none: they never count as new and are ordered by `createdAt`. No migration is needed.
 - When a job leaves its last community, one update empties `communityIds` and sets `visibility` to PRIVATE.
 - Jobs saved before communities existed have no `communityIds`; it reads as empty, so no migration is needed.
 - Nothing is removed when the person who shared a job leaves the community.
@@ -320,7 +336,7 @@ Sections 1 to 7 are the design. This section records what the code actually does
 - `facets` is internal and never serialized in a response. It is derived by `deriveJobFacets` (`server/src/modules/jobs/job-facets.ts`): `workModes`, `cities`, `experienceMin/Max` (years), `jobTypes`, `salaryMin/Max` (rupees per year), `stipendMin/Max` (rupees per month), `durationMin/Max` (months) and `skillKeys` (lower case, unique). `deriveJobFacets` is called by `createJob` and by `updateJob` whenever a source field (`title`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `skills`) is in the update, using the job as it will be after the update. Pay goes to `stipend` for internships (job type `INTERNSHIP`, an internship duration, or intern/internship in the title) and to `salary` otherwise.
 - Legacy jobs without `facets` still read, list and count safely (they simply match no facet filter and contribute no facet options). `npm run backfill:job-facets` (`server/scripts/backfill-job-facets.ts`) walks every job with a cursor and sets only `facets` via the raw collection, keeping `updatedAt`; it is idempotent and prints only scanned/updated counts. It must not be run against a real database without the owner's go-ahead.
 - `deletionReason` is `FAKE_OR_MISLEADING` or `REMOVED_BY_CREATOR`; the API sets it together with `deletedAt` and never changes it afterwards.
-- Indexes: `{ visibility, deletedAt, createdAt: -1, _id: -1 }` (Explore), `{ createdBy, deletedAt, createdAt: -1, _id: -1 }` (My Contributions) and `{ communityIds, deletedAt, createdAt: -1, _id: -1 }` (a community). There is no text index and no index on `facets` or `department`; keyword search and facet filtering scan the PUBLIC non-deleted set (acceptable at current scale).
+- Indexes: `{ visibility, deletedAt, createdAt: -1, _id: -1 }` (Explore), `{ createdBy, deletedAt, createdAt: -1, _id: -1 }` (My Contributions) `{ communityIds, deletedAt, createdAt: -1, _id: -1 }` (a community) and `{ communityShares.communityId, communityShares.sharedAt: -1 }` (new jobs in communities). There is no text index and no index on `facets` or `department`; keyword search and facet filtering scan the PUBLIC non-deleted set (acceptable at current scale).
 
 ### Application (`applications`)
 - Matches section 3. Required: `userId`, `jobId`. `status` defaults to `SAVED`; `savedAt` and `statusUpdatedAt` default to the current time; `appliedAt` and `notes` default to `null`.
