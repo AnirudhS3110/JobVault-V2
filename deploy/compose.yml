@@ -1,0 +1,115 @@
+# The whole app over HTTPS: website, API, worker and Redis. The database is MongoDB Atlas.
+# For development use docker-compose.yml in the repository root instead.
+#
+# On the laptop, with the development settings, at https://localhost:
+#   docker compose -f deploy/compose.yml --env-file server/.env up -d --build
+#   Google sign-in needs https://localhost/api/auth/google/callback as a redirect URI, and the browser
+#   warns about the certificate once.
+#
+# On a server: copy deploy/.env.example to deploy/.env, fill it in, then
+#   docker compose -f deploy/compose.yml up -d --build
+#
+# Stop with "down" and the same options. "down -v" also deletes the queue and the certificates.
+
+name: jobvault-live
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  # The only container that can be reached from outside.
+  web:
+    <<: *common
+    build: ../client
+    image: jobvault-web
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - caddy-data:/data
+    networks: [web]
+    depends_on: [api]
+
+  api:
+    <<: *common
+    build: { context: ../server, target: api }
+    image: jobvault-api
+    environment:
+      PORT: 5000
+      CLIENT_URL: https://${SITE_ADDRESS:-localhost}
+      GOOGLE_CALLBACK_URL: https://${SITE_ADDRESS:-localhost}/api/auth/google/callback
+      MONGODB_URI: ${MONGODB_URI:?is missing}
+      REDIS_URL: redis://redis:6379
+      SESSION_SECRET: ${SESSION_SECRET:?is missing}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?is missing}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?is missing}
+      AI_KEY_ENCRYPTION_SECRET: ${AI_KEY_ENCRYPTION_SECRET:?is missing}
+      LINKEDIN_EXTRACTION_ENABLED: ${LINKEDIN_EXTRACTION_ENABLED:-false}
+      EXTRACTION_BLOCKED_DOMAINS: ${EXTRACTION_BLOCKED_DOMAINS:-}
+      EXTRACTION_MAX_ACTIVE_PER_USER: ${EXTRACTION_MAX_ACTIVE_PER_USER:-2}
+      EXTRACTION_MAX_TASKS_PER_USER_PER_DAY: ${EXTRACTION_MAX_TASKS_PER_USER_PER_DAY:-50}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      start_interval: 3s
+    networks: [web, queue]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # Never sees the Google sign-in or session secrets.
+  worker:
+    <<: *common
+    build: { context: ../server, target: worker }
+    image: jobvault-worker
+    mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
+    environment:
+      MONGODB_URI: ${MONGODB_URI:?is missing}
+      REDIS_URL: redis://redis:6379
+      AI_KEY_ENCRYPTION_SECRET: ${AI_KEY_ENCRYPTION_SECRET:?is missing}
+      GEMINI_MODEL_PRIMARY: ${GEMINI_MODEL_PRIMARY:?is missing}
+      GEMINI_MODEL_FALLBACK: ${GEMINI_MODEL_FALLBACK:-}
+      CHROME_READER_ENABLED: ${CHROME_READER_ENABLED:-true}
+      LINKEDIN_EXTRACTION_ENABLED: ${LINKEDIN_EXTRACTION_ENABLED:-false}
+      EXTRACTION_BLOCKED_DOMAINS: ${EXTRACTION_BLOCKED_DOMAINS:-}
+      EXTRACTION_CONCURRENCY: ${EXTRACTION_CONCURRENCY:-}
+      EXTRACTION_JOBS_PER_MINUTE: ${EXTRACTION_JOBS_PER_MINUTE:-}
+      EXTRACTION_NAV_TIMEOUT_MS: ${EXTRACTION_NAV_TIMEOUT_MS:-}
+      EXTRACTION_TASK_TIMEOUT_MS: ${EXTRACTION_TASK_TIMEOUT_MS:-}
+    networks: [queue, outbound]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    # Kept on disk, and never drops queued work when full (BullMQ needs noeviction).
+    command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction, --maxmemory, 256mb]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_interval: 1s
+      start_period: 10s
+    volumes:
+      - redis-data:/data
+    networks: [queue]
+
+networks:
+  web:
+  # Redis has no password, so this network has no way in or out.
+  queue:
+    internal: true
+  # The worker's way to job sites, Gemini and Atlas.
+  outbound:
+
+volumes:
+  caddy-data:
+  redis-data:
