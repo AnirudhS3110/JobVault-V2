@@ -124,7 +124,9 @@ Users can:
 - Edit their own jobs.
 - Delete their own jobs.
 
-### 3.8 Dashboard
+### 3.8 Dashboard (removed from the app)
+
+Removed by the user on 2026-12-22: the tracker shows the same information and is now the first page after signing in (`docs/DECISIONS.md` AI1). `GET /api/dashboard` still exists. The original requirement:
 
 Display useful summary information:
 - Number of saved jobs.

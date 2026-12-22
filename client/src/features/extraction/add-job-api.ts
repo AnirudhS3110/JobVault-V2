@@ -4,7 +4,7 @@ import { jobDetailSchema, type Job } from '@/features/jobs/job-schemas'
 import { apiGet, apiPost } from '@/services/api-client'
 import { parseResponse } from '@/services/parse-response'
 
-/** Query keys of the extraction feature. A confirmed draft invalidates its own key and the jobs and dashboard keys. */
+/** Query keys of the extraction feature. A confirmed draft invalidates its own key, the jobs and the HR contacts. */
 export const extractionKeys = {
   all: ['extractions'] as const,
   detail: (id: string) => ['extractions', id] as const,

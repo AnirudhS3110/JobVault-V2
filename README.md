@@ -61,9 +61,8 @@ The numbered steps are explained under [Application architecture](#application-a
 | **HR contacts** | HR email addresses and phone numbers written in a job post, such as a LinkedIn post, are extracted for you to review. One page lists them by company, with a search. A contact follows its job: public for everyone signed in, community for its members, private only for you. |
 | **Tap to copy** | Tap an email address or phone number in a job's description, or on the HR contacts page, to copy it. |
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
-| **Phone app** | On a phone the menu is three round buttons in reach of the thumb, and the tracker is a list of cards. Install JobVault from the Profile page or the browser menu. On Android it then appears in the Share menu of apps such as LinkedIn, and the shared link is filled in on the Add job page. Elsewhere, copy the link and tap **Paste link**. It needs a connection and, except on localhost, HTTPS. |
+| **Phone app** | On a phone a bar at the bottom holds Tracker, Explore, For you and Communities, between a round Profile button and a round Add job button. A menu button above Profile opens My contributions and HR contacts. The tracker is a list of cards. Install JobVault from the Profile page or the browser menu. On Android it then appears in the Share menu of apps such as LinkedIn, and the shared link is filled in on the Add job page. Elsewhere, copy the link and tap **Paste link**. It needs a connection and, except on localhost, HTTPS. |
 | **My contributions** | See, edit and delete the jobs you added. |
-| **Dashboard** | Saved jobs, applications, interviews and jobs contributed, all counted from your real records. |
 | **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. Turning on the Chrome reader lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
 
 A shared job and a person's application to it are stored separately, so one user's status never appears on a job that others can see.
@@ -135,7 +134,7 @@ Every response is `{ success, data }` or `{ success: false, error }`. All routes
 | `GET /api/extractions/:id/events` | Stream its progress (Server-Sent Events) |
 | `POST /api/extractions/:id/confirm` | Confirm the reviewed result and create the job |
 | `GET /api/contacts` | HR contacts by company, from the jobs the user can see |
-| `GET /api/dashboard` | The four dashboard numbers |
+| `GET /api/dashboard` | Counts of the user's own records (the app no longer shows them) |
 
 ## Setup and installation
 
@@ -221,13 +220,7 @@ Sign-in is with Google only. The login page has a single button, which opens Goo
 
 ![Google's account chooser, asking to continue to JobVault](docs/screenshots/02-google-account-chooser.png)
 
-### 2. Dashboard
-
-After signing in, the dashboard shows four numbers counted from the user's own records (saved, applications, interviews, jobs contributed), plus the tracker split by status. A panel explains exactly how each number is counted.
-
-![The dashboard with four summary counts and the tracker by status](docs/screenshots/03-dashboard.png)
-
-### 3. Add a job from a link
+### 2. Add a job from a link
 
 The user pastes a job link and chooses **Read the posting**. If the site cannot be read, **Enter it by hand** is always available.
 
@@ -237,7 +230,7 @@ The extraction runs in the background worker. The page shows each stage as it ha
 
 ![The extraction progress page, with the task waiting in line](docs/screenshots/05-extraction-in-progress.png)
 
-### 4. Review before anything is saved
+### 3. Review before anything is saved
 
 The extracted details appear in an editable form. When an AI service filled in some of them, a notice says so and asks the user to check every field. Nothing is saved until the user chooses **Add job**.
 
@@ -247,7 +240,7 @@ Further down, the user edits the skills and the description, then chooses who ca
 
 ![The review form with skills, description and the Public or Private choice](docs/screenshots/07-review-skills-description-visibility.png)
 
-### 5. Track applications
+### 4. Track applications
 
 The tracker lists every saved job with its status, dates and deadline. The bar at the top counts jobs per status and works as a filter.
 
@@ -267,7 +260,7 @@ A row opens a side panel with the job's status, a private notes box, the date ap
 
 ![The side panel for one tracked job, with notes and the date applied](docs/screenshots/12-tracker-job-details-and-notes.png)
 
-### 6. Explore public jobs
+### 5. Explore public jobs
 
 Explore lists the public jobs shared by the community and can be searched by title, company, place or skill. Each job shows the user's own status for it (Saved, Applied, Assessment), a link to open it in the tracker, and a button to unsave it.
 

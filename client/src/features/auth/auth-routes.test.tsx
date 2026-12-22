@@ -6,16 +6,16 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { authKeys } from '@/features/auth/auth-api'
 import { apiGet, apiPost } from '@/services/api-client'
 import { meServerError, meSignedIn, meSignedOut, testUser, unauthorizedEnvelope } from '@/test/auth-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
 const loginHeading = () => screen.findByRole('heading', { level: 1, name: 'Sign in to JobVault' })
-const dashboardHeading = () => screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+const trackerHeading = () => screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
-// The signed-in landing page is the dashboard, which asks for its numbers (unhandled requests fail the test).
+// The signed-in landing page is the tracker, which asks for its records (unhandled requests fail the test).
 beforeEach(() => {
-  server.use(dashboardOk())
+  server.use(trackerEmpty())
 })
 
 // Sign out lives in the user menu (docs/DECISIONS.md section O): open it, then pick the item.
@@ -31,21 +31,21 @@ describe('route guards', () => {
     expect(router.state.location.pathname).toBe('/login')
   })
 
-  it('shows the protected dashboard, with the user, when there is a session', async () => {
+  it('shows the protected home page, with the user, when there is a session', async () => {
     server.use(meSignedIn())
     const { router } = renderApp('/')
 
-    expect(await dashboardHeading()).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    expect(await trackerHeading()).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/tracker')
     expect(screen.getByText('Jane Doe')).toBeInTheDocument()
   })
 
-  it('sends a signed-in user from /login to /', async () => {
+  it('sends a signed-in user from /login to the tracker', async () => {
     server.use(meSignedIn())
     const { router } = renderApp('/login')
 
-    expect(await dashboardHeading()).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    expect(await trackerHeading()).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/tracker')
   })
 
   it('shows a loading message, and neither page, until the session answer arrives', async () => {
@@ -76,12 +76,12 @@ describe('route guards', () => {
   it('shows the session again after a reload (a fresh app with the same cookie-backed answer)', async () => {
     server.use(meSignedIn())
     const first = renderApp('/')
-    expect(await dashboardHeading()).toBeInTheDocument()
+    expect(await trackerHeading()).toBeInTheDocument()
     first.unmount()
 
     renderApp('/')
 
-    expect(await dashboardHeading()).toBeInTheDocument()
+    expect(await trackerHeading()).toBeInTheDocument()
     expect(screen.getByText('Jane Doe')).toBeInTheDocument()
   })
 })
@@ -124,7 +124,7 @@ describe('session check failures', () => {
 
     await userEvent.click(retry)
 
-    expect(await dashboardHeading()).toBeInTheDocument()
+    expect(await trackerHeading()).toBeInTheDocument()
   }, SLOW_TEST_TIMEOUT)
 })
 
@@ -175,7 +175,7 @@ describe('logout', () => {
       }),
     )
     const { router, queryClient } = renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
     queryClient.setQueryData(['jobs', 'mine'], { items: ['private job'] })
 
     await openUserMenu()
@@ -199,7 +199,7 @@ describe('logout', () => {
       }),
     )
     renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
     await openUserMenu()
     await userEvent.click(await signOutItem())
 
@@ -220,13 +220,13 @@ describe('logout', () => {
       ),
     )
     const { router } = renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
 
     await openUserMenu()
     await userEvent.click(await signOutItem())
 
     expect(await screen.findByText('We couldn’t sign you out. Please try again.')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    expect(router.state.location.pathname).toBe('/tracker')
     await openUserMenu()
     expect(await signOutItem()).not.toHaveAttribute('aria-disabled', 'true')
   })
@@ -236,7 +236,7 @@ describe('a rejected session in any other call', () => {
   it('signs the user out when a query gets 401 UNAUTHORIZED', async () => {
     server.use(meSignedIn(), http.get('*/api/jobs', () => unauthorizedEnvelope()))
     const { router, queryClient } = renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
     queryClient.setQueryData(['applications', 'list'], { applications: [] })
 
     await queryClient.fetchQuery({ queryKey: ['jobs', 'explore'], queryFn: () => apiGet('/jobs'), retry: false }).catch(() => undefined)
@@ -249,7 +249,7 @@ describe('a rejected session in any other call', () => {
   it('signs the user out when a mutation gets 401 UNAUTHORIZED', async () => {
     server.use(meSignedIn(), http.post('*/api/applications', () => unauthorizedEnvelope()))
     const { queryClient } = renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
 
     await new MutationObserver(queryClient, { mutationFn: () => apiPost('/applications', { jobId: 'j1' }) })
       .mutate()
@@ -268,12 +268,12 @@ describe('a rejected session in any other call', () => {
       http.get('*/api/jobs', () => HttpResponse.json({ success: false, error: { code, message: 'x' } }, { status })),
     )
     const { router, queryClient } = renderApp('/')
-    await dashboardHeading()
+    await trackerHeading()
 
     await queryClient.fetchQuery({ queryKey: ['jobs', 'explore'], queryFn: () => apiGet('/jobs'), retry: false }).catch(() => undefined)
 
-    expect(router.state.location.pathname).toBe('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/tracker')
+    expect(screen.getByRole('heading', { level: 1, name: 'Tracker' })).toBeInTheDocument()
     expect(queryClient.getQueryData(authKeys.me)).toEqual(testUser)
   })
 })

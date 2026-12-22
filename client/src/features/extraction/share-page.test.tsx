@@ -14,7 +14,7 @@ import { fakeAiKeyServer, makeAiKey } from '@/test/ai-key-handlers'
 import { LOAD_WAIT, openAddJob, startClock, waitUntil } from '@/test/add-job-helpers'
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
 import { fakeInvite, INVITE_CODE } from '@/test/communities-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { PAGE_URL } from '@/test/extraction-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
@@ -79,11 +79,11 @@ describe('the share target page', () => {
     expect(afterSignIn.fake.submitted).toEqual([])
     afterSignIn.unmount()
 
-    // The next visit to the home page is the dashboard, not the old shared link again.
-    server.use(dashboardOk())
+    // The next visit to the home page is the tracker, not the old shared link again.
+    server.use(trackerEmpty())
     const later = renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, LOAD_WAIT)).toBeInTheDocument()
-    expect(later.router.state.location.pathname).toBe('/')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tracker' }, LOAD_WAIT)).toBeInTheDocument()
+    expect(later.router.state.location.pathname).toBe('/tracker')
   })
 
   it('remembers a link opened on /jobs/new while signed out', async () => {

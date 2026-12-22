@@ -5,7 +5,6 @@ import { PENDING_APPLICATION_ID, withApplication } from '@/features/jobs/job-cac
 import type { JobApplication } from '@/features/jobs/job-schemas'
 import { jobKeys } from '@/features/jobs/jobs-api'
 import { matchesKeys } from '@/features/matches/matches-api'
-import { dashboardKeys } from '@/features/dashboard/dashboard-api'
 import { describeError } from '@/lib/describe-error'
 import { isApiError } from '@/services/api-error'
 
@@ -17,14 +16,13 @@ function setApplication(queryClient: QueryClient, jobId: string, application: Jo
 }
 
 /**
- * A save or un-save changes the job's badge, the matches list, the tracker and the dashboard counts
+ * A save or un-save changes the job's badge, the matches list and the tracker
  * (docs/FRONTEND_ROADMAP.md section 3).
  */
 function invalidateAfterChange(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: jobKeys.all })
   void queryClient.invalidateQueries({ queryKey: matchesKeys.all })
   void queryClient.invalidateQueries({ queryKey: applicationKeys.all })
-  void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
 }
 
 async function showOptimistically(queryClient: QueryClient, jobId: string, application: JobApplication | null) {

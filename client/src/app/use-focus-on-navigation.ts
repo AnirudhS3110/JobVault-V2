@@ -23,10 +23,15 @@ function focusPage(): void {
 export function useFocusOnNavigation(): void {
   const { pathname, hash } = useLocation()
   const previous = useRef(pathname)
+  // `/` has no page of its own. Starting there and being forwarded is still the first load.
+  const forwarding = useRef(pathname === '/')
 
   useEffect(() => {
     if (previous.current === pathname) return
     previous.current = pathname
+    const firstLoad = forwarding.current
+    forwarding.current = false
+    if (firstLoad) return
     // A link with a section hash (for example /profile#ai-key-title) leaves focus to that page's section.
     if (hash) return
     focusPage()

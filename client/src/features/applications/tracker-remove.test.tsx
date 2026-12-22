@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dashboardKeys } from '@/features/dashboard/dashboard-api'
+import { applicationKeys } from '@/features/applications/applications-api'
 import { meSignedIn } from '@/test/auth-handlers'
 import { fakeJobsServer, makeJob, notFoundEnvelope, serverErrorEnvelope } from '@/test/jobs-handlers'
 import { server } from '@/test/msw-server'
@@ -138,7 +138,7 @@ describe('removing a record', () => {
     expect(await screen.findByRole('link', { name: 'Backend Engineer' })).toBeInTheDocument()
   })
 
-  it('reloads the dashboard counts after removing', async () => {
+  it('reloads the tracker after removing', async () => {
     const user = userEvent.setup()
     const { queryClient } = openTracker()
     const spy = vi.spyOn(queryClient, 'invalidateQueries')
@@ -146,6 +146,6 @@ describe('removing a record', () => {
 
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove from tracker' }))
 
-    await waitFor(() => expect(spy.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(dashboardKeys.all), LOAD_WAIT)
+    await waitFor(() => expect(spy.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(applicationKeys.all), LOAD_WAIT)
   })
 })

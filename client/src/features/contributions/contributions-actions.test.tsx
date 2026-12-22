@@ -35,17 +35,15 @@ const rowOf = async (title: string) => {
   return within(link.closest('li') as HTMLElement)
 }
 
-/** The caches other pages keep: Explore, the tracker and the dashboard. A job change must mark all of them stale. */
+/** The caches other pages keep: Explore and the tracker. A job change must mark both stale. */
 function seedOtherCaches(queryClient: QueryClient) {
   queryClient.setQueryData(['jobs', 'explore', { q: '', page: 1 }], { jobs: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } })
   queryClient.setQueryData(['applications', 'list', 'SAVED'], { pages: [], pageParams: [] })
-  queryClient.setQueryData(['dashboard'], { counts: {} })
 }
 const isStale = (queryClient: QueryClient, key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated === true
 function expectEverythingReloaded(queryClient: QueryClient) {
   expect(isStale(queryClient, ['jobs', 'explore', { q: '', page: 1 }])).toBe(true)
   expect(isStale(queryClient, ['applications', 'list', 'SAVED'])).toBe(true)
-  expect(isStale(queryClient, ['dashboard'])).toBe(true)
 }
 
 describe('making a job private or public', () => {
@@ -141,7 +139,7 @@ describe('making a job private or public', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('This job is no longer available'), LOAD_WAIT)
   })
 
-  it('reloads Explore, the tracker and the dashboard after a change', async () => {
+  it('reloads Explore and the tracker after a change', async () => {
     const user = userEvent.setup()
     const { queryClient } = open()
     const row = await rowOf('Job 1')
@@ -293,7 +291,7 @@ describe('deleting a job', () => {
     expect(toastError).not.toHaveBeenCalled()
   })
 
-  it('reloads Explore, the tracker and the dashboard after a deletion', async () => {
+  it('reloads Explore and the tracker after a deletion', async () => {
     const user = userEvent.setup()
     const { queryClient } = open()
     const dialog = await openDeleteDialog(user)

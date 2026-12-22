@@ -6,14 +6,15 @@ import { SOURCE_NOTE } from '@/features/profile/profile-copy'
 import { THEME_STORAGE_KEY } from '@/lib/theme'
 import { meServerError, meSignedIn, meSignedOut, testUser } from '@/test/auth-handlers'
 import { setViewport } from '@/test/browser-stubs'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { fakeContactsServer } from '@/test/contacts-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
 const profileHeading = () => screen.findByRole('heading', { level: 1, name: 'Profile' })
 
 beforeEach(() => {
-  server.use(dashboardOk())
+  server.use(trackerEmpty())
 })
 
 describe('the profile page', () => {
@@ -75,7 +76,7 @@ describe('reaching the profile page', () => {
     setViewport(1440)
     server.use(meSignedIn())
     const { router } = renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
     await userEvent.click(screen.getByRole('button', { name: /Jane Doe/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Profile' }))
@@ -101,15 +102,15 @@ describe('reaching the profile page', () => {
     setViewport(390)
     server.use(meSignedIn())
     const { router } = renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    await screen.findByRole('navigation', { name: 'Main' })
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    await screen.findByRole('navigation', { name: 'More pages' })
     await userEvent.click(screen.getByRole('link', { name: 'Profile' }))
 
     const heading = await profileHeading()
     expect(router.state.location.pathname).toBe('/profile')
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'More pages' })).not.toBeInTheDocument())
     // A changed route leaves focus on the heading; nothing pulls it back to the menu.
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(heading).toHaveFocus()
@@ -117,16 +118,16 @@ describe('reaching the profile page', () => {
 
   it('keeps focus on the new page heading after a navigation link in the phone menu', async () => {
     setViewport(390)
-    server.use(meSignedIn())
+    server.use(meSignedIn(), ...fakeContactsServer([]).handlers)
     renderApp('/profile')
     await profileHeading()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    await userEvent.click(within(nav).getByRole('link', { name: 'Dashboard' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const nav = await screen.findByRole('navigation', { name: 'More pages' })
+    await userEvent.click(within(nav).getByRole('link', { name: 'HR contacts' }))
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
+    const heading = await screen.findByRole('heading', { level: 1, name: 'HR contacts' })
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'More pages' })).not.toBeInTheDocument())
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(heading).toHaveFocus()
   })
@@ -137,13 +138,13 @@ describe('reaching the profile page', () => {
     renderApp('/profile')
     await profileHeading()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    within(nav).getByRole('link', { name: 'Dashboard' }).focus()
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const nav = await screen.findByRole('navigation', { name: 'More pages' })
+    within(nav).getByRole('link', { name: 'HR contacts' }).focus()
     await userEvent.keyboard('{Escape}')
 
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveFocus()
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'More pages' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus()
   })
 
   it('is not in the main navigation', async () => {

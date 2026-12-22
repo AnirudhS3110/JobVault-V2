@@ -19,13 +19,13 @@ describe('endSession', () => {
     client.setQueryData(authKeys.me, testUser)
     client.setQueryData(['jobs', 'mine', {}], { items: [1] })
     client.setQueryData(['applications', 'list', {}], { items: [2] })
-    client.setQueryData(['dashboard'], { counts: {} })
+    client.setQueryData(['contacts'], { companies: [] })
 
     endSession(client)
 
     expect(client.getQueryData(['jobs', 'mine', {}])).toBeUndefined()
     expect(client.getQueryData(['applications', 'list', {}])).toBeUndefined()
-    expect(client.getQueryData(['dashboard'])).toBeUndefined()
+    expect(client.getQueryData(['contacts'])).toBeUndefined()
     expect(client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual([authKeys.me])
   })
 

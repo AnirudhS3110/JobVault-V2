@@ -81,7 +81,7 @@ describe('Add job: enter it by hand', () => {
     // The page that created the job is replaced, so Back does not return to an empty form.
     expect(router.state.historyAction).toBe('REPLACE')
     expect(caches.exploreOutOfDate()).toBe(true)
-    expect(caches.dashboardOutOfDate()).toBe(true)
+    expect(caches.contactsOutOfDate()).toBe(true)
   })
 
   it('starts with the link from the address when it is a web address', async () => {

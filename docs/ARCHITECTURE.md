@@ -203,7 +203,6 @@ client/src/
   app/
   features/
     auth/
-    dashboard/
     jobs/
     applications/
     communities/

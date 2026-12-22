@@ -1,14 +1,14 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { meSignedIn } from '@/test/auth-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
-// Two pages are replaced: the dashboard throws while rendering, Explore is a stand-in that works. The crash is
+// Two pages are replaced: the tracker throws while rendering, Explore is a stand-in that works. The crash is
 // the thing under test, and no real page can be made to throw because every response is validated.
-vi.mock('@/features/dashboard/dashboard-page', () => ({
-  DashboardPage: () => {
+vi.mock('@/features/applications/tracker-page', () => ({
+  TrackerPage: () => {
     throw new Error('boom: internal detail')
   },
 }))
@@ -33,7 +33,7 @@ describe('a page that crashes', () => {
     renderApp('/')
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'This page stopped working' })
-    expect(heading).toHaveFocus()
+    await waitFor(() => expect(heading).toHaveFocus())
     expect(screen.getByRole('main')).toContainElement(heading)
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Jane Doe/ })).toBeInTheDocument()

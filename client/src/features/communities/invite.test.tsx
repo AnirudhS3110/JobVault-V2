@@ -5,7 +5,7 @@ import { forgetInvite, pendingInvite, rememberInvite } from '@/features/communit
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
 import { expectNoAxeViolations } from '@/test/axe'
 import { COMMUNITY_ID, fakeInvite, INVITE_CODE } from '@/test/communities-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { notFoundEnvelope } from '@/test/jobs-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
@@ -58,7 +58,7 @@ describe('opening an invite link while signed out', () => {
     before.unmount()
 
     // Google sends the browser back to the home page: a fresh start of the app, now with a session.
-    server.use(meSignedIn(), dashboardOk(), ...fakeInvite().handlers)
+    server.use(meSignedIn(), trackerEmpty(), ...fakeInvite().handlers)
     const after = renderApp('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Join Batch 2027' }, WAIT)).toBeInTheDocument()
     expect(after.router.state.location.pathname).toBe(PATH)
@@ -66,7 +66,7 @@ describe('opening an invite link while signed out', () => {
     after.unmount()
 
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, WAIT)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tracker' }, WAIT)).toBeInTheDocument()
   })
 
   it('remembers nothing for any other page', async () => {

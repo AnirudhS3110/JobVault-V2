@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { titleFromMatches } from '@/app/route-handle'
 import { routes } from '@/app/routes'
 import { meSignedIn } from '@/test/auth-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { flattenRoutes, renderApp } from '@/test/render'
 
@@ -15,12 +15,13 @@ vi.mock('@/features/profile/profile-page', () => {
 
 // The pages that must not be in the first download. The 404 page is eager on purpose: it is tiny and it is where
 // a person who followed a bad link lands.
-const pageRoutes = flattenRoutes(routes).filter((route) => route.handle !== undefined && route.path !== '*')
+// `/` has no page of its own: it forwards to the tracker.
+const pageRoutes = flattenRoutes(routes).filter((route) => route.handle !== undefined && route.path !== '*' && !route.index)
 
 let consoleError: MockInstance
 
 beforeEach(() => {
-  server.use(meSignedIn(), dashboardOk())
+  server.use(meSignedIn(), trackerEmpty())
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
@@ -33,7 +34,6 @@ describe('the route table', () => {
     expect(pageRoutes.map((route) => route.path ?? 'index')).toEqual([
       'login',
       'share',
-      'index',
       'explore',
       'for-you',
       'jobs/new',
@@ -75,14 +75,14 @@ describe('the first load', () => {
 
   it('then shows the page', async () => {
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tracker' })).toBeInTheDocument()
   })
 })
 
 describe('moving to a page that is loaded on demand', () => {
   it('sets the title and moves focus to its heading once the page is there', async () => {
     const { router } = renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
     await act(() => router.navigate('/jobs/new'))
 
@@ -128,14 +128,14 @@ describe('a page that cannot be loaded', () => {
 
   it('is reached from another page by following the link, and the sidebar still leads to pages that load', async () => {
     renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
     await userEvent.click(screen.getByRole('button', { name: /Jane Doe/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Profile' }))
     await screen.findByRole('heading', { level: 1, name: "This page couldn't load" })
 
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Dashboard' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toHaveFocus()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Tracker' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tracker' })).toHaveFocus()
     expect(screen.queryByText("This page couldn't load")).not.toBeInTheDocument()
   })
 })

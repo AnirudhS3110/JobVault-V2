@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { titleFromMatches } from '@/app/route-handle'
 import { routes } from '@/app/routes'
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
@@ -20,7 +20,7 @@ function titleAt(path: string): string {
 
 describe('the title of every route', () => {
   it.each([
-    ['/', 'Dashboard – JobVault'],
+    ['/', 'Tracker – JobVault'],
     ['/explore', 'Explore jobs – JobVault'],
     ['/for-you', 'For you – JobVault'],
     ['/jobs/new', 'Add job – JobVault'],
@@ -44,16 +44,16 @@ describe('the title of every route', () => {
 
 describe('title and focus in the real application', () => {
   beforeEach(() => {
-    server.use(dashboardOk())
+    server.use(trackerEmpty())
   })
 
   it('titles the signed-in landing page and does not move focus on first load', async () => {
     server.use(meSignedIn())
     renderApp('/')
 
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
     // The title is set in an effect, which can run a moment after the page is on screen.
-    await waitFor(() => expect(document.title).toBe('Dashboard – JobVault'))
+    await waitFor(() => expect(document.title).toBe('Tracker – JobVault'))
     expect(document.body).toHaveFocus()
   })
 
@@ -68,7 +68,7 @@ describe('title and focus in the real application', () => {
   it('retitles and focuses the new heading when the person moves to another page', async () => {
     server.use(meSignedIn())
     const { router } = renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
 
     await act(() => router.navigate('/no/such/page'))
 

@@ -19,7 +19,7 @@ export interface JobUpdate {
 
 /**
  * Saves some fields of one job. Not optimistic: the person has confirmed or has the form open, and the answer may be
- * a refusal. The answer replaces the cached job page; the lists, the tracker and the dashboard are reloaded. A
+ * a refusal. The answer replaces the cached job page; the lists and the tracker are reloaded. A
  * `VALIDATION_ERROR` is for the form to show next to its field, so it gets no toast; any other failure does. All of it
  * runs in the mutation options, so it completes even if the page that started it has been left.
  */

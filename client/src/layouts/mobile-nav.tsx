@@ -4,24 +4,77 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { CountBubble } from '@/components/shared/count-bubble'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { useAuthenticatedUser } from '@/features/auth/use-auth'
-import { newJobsLabel, openNavigationLabel } from '@/features/communities/communities-copy'
+import { newJobsLabel } from '@/features/communities/communities-copy'
 import { useNewJobs } from '@/features/communities/use-communities'
-import { ADD_JOB, CLOSE_NAVIGATION, PROFILE, QUICK_ACTIONS_LABEL } from '@/layouts/layout-copy'
-import { PAGE_NAV_ITEMS } from '@/layouts/nav-items'
+import { ADD_JOB, CLOSE_MENU, MORE_PAGES_LABEL, OPEN_MENU, PROFILE, QUICK_ACTIONS_LABEL } from '@/layouts/layout-copy'
+import { BAR_NAV_ITEMS, MENU_NAV_ITEMS } from '@/layouts/nav-items'
 import { useKeyboardOpen } from '@/layouts/use-keyboard-open'
 import { cn } from '@/lib/utils'
 
-const NAV_ID = 'mobile-navigation'
-const BOTTOM_WITH_SAFE_AREA = 'calc(1rem + env(safe-area-inset-bottom, 0px))'
-const LEFT_WITH_SAFE_AREA = 'calc(1rem + env(safe-area-inset-left, 0px))'
-const RIGHT_WITH_SAFE_AREA = 'calc(1rem + env(safe-area-inset-right, 0px))'
+const MENU_ID = 'mobile-menu'
+const BOTTOM_WITH_SAFE_AREA = 'calc(0.75rem + env(safe-area-inset-bottom, 0px))'
+const LEFT_WITH_SAFE_AREA = 'calc(0.75rem + env(safe-area-inset-left, 0px))'
+const RIGHT_WITH_SAFE_AREA = 'calc(0.75rem + env(safe-area-inset-right, 0px))'
+
+// The bar stands between the round buttons: their 3rem plus a 0.5rem gap further in.
+const BAR_LEFT = 'calc(4.25rem + env(safe-area-inset-left, 0px))'
+const BAR_RIGHT = 'calc(4.25rem + env(safe-area-inset-right, 0px))'
 
 const ROUND_BUTTON =
   'relative inline-flex size-12 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
+/** The four main pages, always in view between Profile and Add job. */
+function BottomBar({ newJobCount, besideAddJob }: { newJobCount: number; besideAddJob: boolean }) {
+  return (
+    <nav
+      aria-label="Main"
+      style={{ bottom: BOTTOM_WITH_SAFE_AREA, left: BAR_LEFT, right: besideAddJob ? BAR_RIGHT : RIGHT_WITH_SAFE_AREA }}
+      className="fixed z-30 mx-auto h-12 max-w-md rounded-full border border-border bg-background/90 p-1 shadow-sm backdrop-blur"
+    >
+      <ul className="flex h-full">
+        {BAR_NAV_ITEMS.map(({ label, to, icon: Icon }) => {
+          const communityCount = to === '/communities' ? newJobCount : 0
+          return (
+            <li key={to} className="flex-auto">
+              <NavLink
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-full flex-col items-center justify-center rounded-full px-1 text-[11px] leading-3 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-[359px]:px-0 max-[359px]:text-[10px]',
+                    isActive ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span className="relative">
+                      <Icon aria-hidden="true" className={cn('size-5', isActive && 'text-primary')} />
+                      <CountBubble
+                        count={communityCount}
+                        className="absolute -top-1 left-3 min-w-4 px-1 text-[10px] leading-4 ring-2 ring-background"
+                      />
+                    </span>
+                    {label}
+                    {communityCount > 0 && (
+                      <>
+                        {' '}
+                        <span className="sr-only">{newJobsLabel(communityCount)}</span>
+                      </>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 /**
- * The three thumb-reachable actions on a phone: Add job (bottom right), Profile (bottom left) and the menu button
- * directly above Profile. Opening the menu reveals the seven pages as round links stacked above the button.
+ * The navigation below 1024 px, in reach of the thumb: Profile (bottom left), a bar with the four main pages, and
+ * Add job (bottom right). The menu button directly above Profile opens the remaining pages as round links above it.
  */
 export function MobileNav() {
   const { pathname } = useLocation()
@@ -60,6 +113,8 @@ export function MobileNav() {
 
   if (keyboardOpen) return null
 
+  const showAddJob = pathname !== '/jobs/new'
+
   const closeAndFocusMenu = () => {
     setOpen(false)
     menuButtonRef.current?.focus()
@@ -81,6 +136,7 @@ export function MobileNav() {
           className="fixed inset-0 z-20 bg-foreground/10"
         />
       )}
+      <BottomBar newJobCount={newJobCount} besideAddJob={showAddJob} />
       <aside
         aria-label={QUICK_ACTIONS_LABEL}
         style={{ bottom: BOTTOM_WITH_SAFE_AREA, left: LEFT_WITH_SAFE_AREA }}
@@ -96,9 +152,9 @@ export function MobileNav() {
         <button
           ref={menuButtonRef}
           type="button"
-          aria-label={open ? CLOSE_NAVIGATION : openNavigationLabel(newJobCount)}
+          aria-label={open ? CLOSE_MENU : OPEN_MENU}
           aria-expanded={open}
-          aria-controls={NAV_ID}
+          aria-controls={MENU_ID}
           onClick={() => (open ? closeAndFocusMenu() : setOpen(true))}
           className={cn(ROUND_BUTTON, 'border-border bg-background/60 text-foreground hover:bg-background/80')}
         >
@@ -116,76 +172,44 @@ export function MobileNav() {
               open ? 'rotate-0 scale-100 opacity-100' : 'rotate-90 scale-0 opacity-0',
             )}
           />
-          {!open && newJobCount > 0 && (
-            <CountBubble
-              count={newJobCount}
-              className="absolute top-0 right-0 min-w-4 px-1 text-[10px] leading-4 ring-2 ring-background"
-            />
-          )}
         </button>
         {open && (
-          <nav
-            id={NAV_ID}
-            aria-label="Main"
-            style={{ maxHeight: 'calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))' }}
-            className="-m-1 flex flex-col overflow-y-auto overscroll-contain p-1"
-          >
-            {/* A phone on its side is too short for seven in a column, so they stand in two. */}
-            <ul className="flex flex-col gap-1.5 [@media(max-height:32rem)]:grid [@media(max-height:32rem)]:grid-cols-2 [@media(max-height:32rem)]:gap-x-4">
-              {PAGE_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => {
-                const communityCount = to === '/communities' ? newJobCount : 0
-                return (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      end={end}
-                      onClick={() => choosePage(to)}
-                      className="group flex items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      {({ isActive }) => (
+          <nav id={MENU_ID} aria-label={MORE_PAGES_LABEL}>
+            <ul className="flex flex-col gap-1.5">
+              {MENU_NAV_ITEMS.map(({ label, to, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    onClick={() => choosePage(to)}
+                    className="group flex items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {({ isActive }) => {
+                      const colours = isActive
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background/80 text-foreground group-hover:bg-background/90'
+                      return (
                         <>
-                          <span
-                            className={cn(
-                              ROUND_BUTTON,
-                              isActive
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-background/80 text-foreground group-hover:bg-background/90',
-                            )}
-                          >
+                          <span className={cn(ROUND_BUTTON, colours)}>
                             <Icon aria-hidden="true" className="size-5" />
-                            {communityCount > 0 && (
-                              <CountBubble
-                                count={communityCount}
-                                className="absolute -top-1 -right-1 min-w-4 px-1 text-[10px] leading-4 ring-2 ring-background"
-                              />
-                            )}
                           </span>
                           <span
                             className={cn(
                               'rounded-full border px-3 py-1 text-sm font-medium shadow-sm backdrop-blur transition-colors',
-                              isActive
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-background/80 text-foreground group-hover:bg-background/90',
+                              colours,
                             )}
                           >
                             {label}
-                            {communityCount > 0 && (
-                              <>
-                                {' '}
-                                <span className="sr-only">{newJobsLabel(communityCount)}</span>
-                              </>
-                            )}
                           </span>
                         </>
-                      )}
-                    </NavLink>
-                  </li>
-                )
-              })}
+                      )
+                    }}
+                  </NavLink>
+                </li>
+              ))}
             </ul>
           </nav>
         )}
-        {pathname !== '/jobs/new' && (
+        {showAddJob && (
           <Link
             to="/jobs/new"
             aria-label={ADD_JOB}

@@ -1395,3 +1395,15 @@ Design: `docs/superpowers/specs/2026-12-22-mobile-app-design.md`, approved by th
 - 1,242 client tests, type check, lint and build pass. Chromium at 360, 390 and 820 px in light and dark, 157 screens with a fake API: no sideways page scroll, no control under 24 px, none stuck under the round buttons at the end of a page.
 - In the same browser: sharing signed in and signed out, a share without a link, and pasting. Nothing was sent to the extraction API before the button was pressed. The browser's only objection to installing was the private window of the test.
 - **Not checked:** a real phone, sharing from the LinkedIn app, Safari, and Google sign-in inside the installed app. These need an HTTPS deployment.
+
+## AI. Bottom bar on phones, and no dashboard (2026-12-22)
+
+### AI1. The dashboard page is gone
+- **Source:** User: the tracker already shows the same information. Replaces P4 at every width.
+- **Detail:** `/` forwards to `/tracker`. It stays an address because sign-in, invites, shared links and the installed app all start there. `features/dashboard/` is deleted.
+- **Kept (Assistant):** `GET /api/dashboard` in the backend. Nothing in the app calls it now.
+
+### AI2. A bar with the four main pages
+- **Source:** User. Changes AH1.
+- **Detail:** below 1024 px, Tracker, Explore, For you and Communities stand in a bar between Profile and Add job. The menu button above Profile opens only My contributions and HR contacts. The new-jobs count moved from the menu button to Communities in the bar.
+- **Assistant:** the sidebar on wide screens lists the pages in the same order. On the Add job page, where that button is hidden, the bar takes its space.

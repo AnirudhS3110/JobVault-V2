@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom'
+import { Navigate, type RouteObject } from 'react-router-dom'
 import { loadPage } from '@/app/load-page'
 import { NotFoundPage } from '@/app/pages/not-found-page'
 import type { RouteHandle } from '@/app/route-handle'
@@ -55,7 +55,8 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { index: true, handle: { title: 'Dashboard' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/dashboard/dashboard-page'), 'DashboardPage') },
+              // Home is the tracker. `/` stays an address because sign-in, invites and shared links all return to it.
+              { index: true, handle: { title: 'Tracker' } satisfies RouteHandle, element: <Navigate to="/tracker" replace /> },
               { path: 'explore', handle: { title: 'Explore jobs', wide: true } satisfies RouteHandle, lazy: loadPage(() => import('@/features/jobs/explore-page'), 'ExplorePage') },
               { path: 'for-you', handle: { title: 'For you' } satisfies RouteHandle, lazy: loadPage(() => import('@/features/matches/for-you-page'), 'ForYouPage') },
               // `jobs/new` is a static segment, so it wins over `jobs/:id` (and "new" is not a job id anyway).

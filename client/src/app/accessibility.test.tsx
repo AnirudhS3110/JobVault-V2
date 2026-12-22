@@ -7,7 +7,7 @@ import { SIDEBAR_STORAGE_KEY } from '@/lib/sidebar'
 import { meSignedIn, meSignedOut } from '@/test/auth-handlers'
 import { expectNoAxeViolations } from '@/test/axe'
 import { setViewport } from '@/test/browser-stubs'
-import { dashboardOk } from '@/test/dashboard-handlers'
+import { trackerEmpty } from '@/test/tracker-handlers'
 import { server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
@@ -15,7 +15,7 @@ import { renderApp } from '@/test/render'
 const SLOW = 20_000
 
 beforeEach(() => {
-  server.use(dashboardOk())
+  server.use(trackerEmpty())
 })
 
 describe('automated accessibility checks (structure, names, roles, ARIA; not colour contrast)', () => {
@@ -27,11 +27,11 @@ describe('automated accessibility checks (structure, names, roles, ARIA; not col
     await expectNoAxeViolations()
   }, SLOW)
 
-  it('finds nothing on the dashboard in the shell', async () => {
+  it('finds nothing on the tracker, reached from the home address', async () => {
     server.use(meSignedIn())
     renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
-    await screen.findByText('How these numbers are counted')
+    await screen.findByRole('heading', { level: 1, name: 'Tracker' })
+    await screen.findByRole('heading', { name: 'Nothing in your tracker yet' })
 
     await expectNoAxeViolations()
   }, SLOW)
@@ -89,9 +89,9 @@ describe('automated accessibility checks (structure, names, roles, ARIA; not col
     renderApp('/profile')
     await screen.findByRole('heading', { level: 1, name: 'Profile' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const nav = await screen.findByRole('navigation', { name: 'More pages' })
+    expect(within(nav).getByRole('link', { name: 'HR contacts' })).toBeInTheDocument()
 
     await expectNoAxeViolations()
   }, SLOW)

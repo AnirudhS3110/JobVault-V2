@@ -4,7 +4,6 @@ import { delay, http } from 'msw'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applicationKeys } from '@/features/applications/applications-api'
-import { dashboardKeys } from '@/features/dashboard/dashboard-api'
 import { jobKeys } from '@/features/jobs/jobs-api'
 import type { JobList } from '@/features/jobs/job-schemas'
 import { meSignedIn } from '@/test/auth-handlers'
@@ -194,7 +193,7 @@ describe('undoing a refused move', () => {
 })
 
 describe('what else a move changes', () => {
-  it('reloads the jobs, the tracker and the dashboard after a move, and after a refused one', async () => {
+  it('reloads the jobs and the tracker after a move, and after a refused one', async () => {
     const user = userEvent.setup()
     const { queryClient } = openTracker()
     const spy = vi.spyOn(queryClient, 'invalidateQueries')
@@ -205,13 +204,12 @@ describe('what else a move changes', () => {
     const keys = () => spy.mock.calls.map(([filters]) => filters?.queryKey)
     expect(keys()).toContainEqual(jobKeys.all)
     expect(keys()).toContainEqual(applicationKeys.all)
-    expect(keys()).toContainEqual(dashboardKeys.all)
 
     spy.mockClear()
     server.use(http.patch('*/api/applications/:id', () => serverErrorEnvelope()))
     await moveWithMenu(user, 'Job 2', 'Offer')
     await waitFor(() => expect(toastError).toHaveBeenCalled(), LOAD_WAIT)
-    expect(keys()).toContainEqual(dashboardKeys.all)
+    expect(keys()).toContainEqual(applicationKeys.all)
   })
 
   it('changes the status shown on every cached copy of the job, and puts it back when refused', async () => {

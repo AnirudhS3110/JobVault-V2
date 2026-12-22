@@ -56,9 +56,9 @@ describe('Add job: paste a link', () => {
     expect(fake.confirms).toHaveLength(1)
     expect(fake.confirms[0]?.body).toMatchObject({ title: 'Backend Engineer', company: 'Acme', visibility: 'PRIVATE', closingDate: '2027-01-31', applicationUrl: null })
     expect('sourceUrl' in (fake.confirms[0]?.body ?? {})).toBe(false)
-    // Explore, My contributions and the dashboard's "jobs contributed" must look again.
+    // Explore, My contributions and the HR contacts must look again.
     expect(caches.exploreOutOfDate()).toBe(true)
-    expect(caches.dashboardOutOfDate()).toBe(true)
+    expect(caches.contactsOutOfDate()).toBe(true)
   })
 
   it('shows the steps at once, without waiting for the first check to be answered', async () => {
