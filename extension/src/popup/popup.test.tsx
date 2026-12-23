@@ -111,6 +111,9 @@ function installHarness(options: {
         if (harness.onSend) harness.onSend(message)
         else state.posts = state.posts.filter((post) => !message.keys.includes(post.key))
         return { ok: true }
+      case 'REMOVE_POST':
+        state.posts = state.posts.filter((post) => post.key !== message.key)
+        return { ok: true }
       case 'CLEAR_LIST':
         state.posts = []
         return { ok: true }
@@ -300,6 +303,76 @@ describe('Popup', () => {
     expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
   })
 
+  it('removes one post from the list and leaves the others, and their ticks, alone', async () => {
+    const harness = installHarness({ state: { posts: [jobPost, feedPost] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    const feedBox = await screen.findByRole('checkbox', { name: /We're hiring React devs/ })
+    await user.click(feedBox)
+    await user.click(screen.getByRole('button', { name: /^Remove React Developer · Acme/ }))
+    expect(await screen.findByText('1 collected')).toBeInTheDocument()
+    expect(harness.messages).toContainEqual({ type: 'REMOVE_POST', key: jobPost.key })
+    expect(screen.queryByText(/React Developer · Acme/)).not.toBeInTheDocument()
+    expect(feedBox).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: /^Remove/ }))
+    expect(await screen.findByText('0 collected')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send 0 to JobVault' })).toBeDisabled()
+  })
+
+  it('shows the whole text of a post with Read more, without ticking it', async () => {
+    const text = `We're hiring React devs.\nExperience: 2-4 years\n${'You will build features with the team. '.repeat(5)}\nDrop your CV - hr@example.test`
+    installHarness({ state: { posts: [stored({ key: 'post:urn:li:activity:7300000000000003009', text })] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    const more = await screen.findByRole('button', { name: /^Read more/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/hr@example\.test/)).not.toBeInTheDocument()
+
+    await user.click(more)
+    const whole = screen.getByText(/hr@example\.test/)
+    expect(whole.textContent).toBe(text)
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+
+    const less = screen.getByRole('button', { name: /^Read less/ })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    await user.click(less)
+    expect(screen.queryByText(/hr@example\.test/)).not.toBeInTheDocument()
+  })
+
+  it('offers Read more only where there is more to read, and says when the text is cut off', async () => {
+    installHarness({
+      state: {
+        posts: [
+          jobPost,
+          pagePost,
+          stored({ key: 'post:urn:li:activity:7300000000000003010', text: 'Short: we are hiring.' }),
+          { ...jobPost, key: 'job:77', title: 'Data Analyst', text: 'You will build reports…', cutOff: true },
+        ],
+      },
+    })
+    const user = userEvent.setup()
+    render(<Popup />)
+    expect(await screen.findByText('4 collected')).toBeInTheDocument()
+    const more = screen.getAllByRole('button', { name: /^Read more/ })
+    expect(more).toHaveLength(1)
+    await user.click(more[0] as HTMLElement)
+    expect(screen.getByText('You will build reports…')).toBeInTheDocument()
+    expect(screen.getByText('The text may be incomplete.')).toBeInTheDocument()
+  })
+
+  it('says how many posts here are not listed because they were sent or removed before', async () => {
+    installHarness({ state: { scanning: true, posts: [], scanReport: { cardCount: 9, stats: STATS, known: ['a', 'b'] } } })
+    render(<Popup />)
+    expect(await screen.findByText('2 posts here are not listed, because you sent or removed them before.')).toBeInTheDocument()
+  })
+
+  it('cannot remove a post while posts are being sent', async () => {
+    installHarness({ state: { posts: [jobPost], sendState: { status: 'sending', total: 1, done: 0 } } })
+    render(<Popup />)
+    expect(await screen.findByRole('button', { name: /^Remove/ })).toBeDisabled()
+  })
+
   it('starts and stops scanning with one button', async () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     const user = userEvent.setup()
@@ -356,7 +429,7 @@ describe('Popup', () => {
 
   it('shows the zero-cards sentence, the closed scan report and copies numbers only', async () => {
     installHarness({
-      state: { scanning: true, scanReport: { cardCount: 0, stats: STATS }, posts: [feedPost] },
+      state: { scanning: true, scanReport: { cardCount: 0, stats: STATS, known: [] }, posts: [feedPost] },
     })
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
     const user = userEvent.setup()

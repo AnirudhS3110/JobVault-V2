@@ -107,7 +107,7 @@ body {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 260px;
+  max-height: 340px;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -123,7 +123,57 @@ body {
   border-bottom: none;
 }
 
+.post-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -3px 0 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.remove:hover:not(:disabled),
+.remove:focus-visible {
+  border-color: var(--border);
+  color: var(--danger);
+}
+
+.more {
+  margin: 2px 0 0 18px;
+  padding: 1px 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.post-text {
+  margin: 4px 0 2px 22px;
+}
+
+.post-text p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .post-row {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: flex-start;
   gap: 7px;
@@ -180,6 +230,7 @@ button.primary {
   flex: 1;
 }
 
+.known,
 .sending,
 .send-summary {
   margin: 0;

@@ -38,6 +38,9 @@ describe('parseExtensionMessage', () => {
     expect(parseExtensionMessage({ type: 'SET_SCANNING', on: true })).toEqual({ type: 'SET_SCANNING', on: true })
     expect(parseExtensionMessage({ type: 'SEND_POSTS', keys: ['a'] })).toEqual({ type: 'SEND_POSTS', keys: ['a'] })
     expect(parseExtensionMessage({ type: 'CLEAR_LIST' })).toEqual({ type: 'CLEAR_LIST' })
+    expect(parseExtensionMessage({ type: 'REMOVE_POST', key: 'a' })).toEqual({ type: 'REMOVE_POST', key: 'a' })
+    expect(parseExtensionMessage({ type: 'REMOVE_POST', key: '' })).toBeNull()
+    expect(parseExtensionMessage({ type: 'REMOVE_POST' })).toBeNull()
     expect(parseExtensionMessage({ type: 'ADD_PAGE', page: { url: 'https://example.test/a', title: 'A' } })).toEqual({
       type: 'ADD_PAGE',
       page: { url: 'https://example.test/a', title: 'A' },
@@ -99,6 +102,9 @@ describe('isAllowedSender', () => {
   })
 
   it('rejects other extensions, missing senders and content scripts sending anything else', () => {
+    expect(
+      isAllowedSender({ type: 'REMOVE_POST', key: 'a' }, { id: extensionId, tab: { id: 3 }, url: 'https://www.linkedin.com/' }, extensionId),
+    ).toBe(false)
     expect(isAllowedSender({ type: 'CLEAR_LIST' }, { id: 'someoneelse' }, extensionId)).toBe(false)
     expect(isAllowedSender({ type: 'CLEAR_LIST' }, {}, extensionId)).toBe(false)
     expect(

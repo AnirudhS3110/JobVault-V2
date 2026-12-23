@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isSendState, type PopupMessage, type PopupState, type SendState, type StoredPost } from '../messages'
+import { isSendState, type PopupMessage, type PopupState, type SendState } from '../messages'
 import type { ScanStats } from '../types'
+import { PostRow } from './post-row'
 
 const APP_URL = __JOBVAULT_URL__
 const LINKEDIN_ORIGIN = 'https://www.linkedin.com/*'
@@ -18,7 +19,7 @@ function readStateResponse(raw: unknown): PopupState | null {
   if (!Array.isArray(state.posts) || !isSendState(state.sendState)) return null
   if (state.scanReport !== null) {
     if (!isRecord(state.scanReport) || typeof state.scanReport.cardCount !== 'number') return null
-    if (!isRecord(state.scanReport.stats)) return null
+    if (!isRecord(state.scanReport.stats) || !Array.isArray(state.scanReport.known)) return null
   }
   return state as unknown as PopupState
 }
@@ -44,29 +45,6 @@ async function checkSession(): Promise<SessionState> {
   } catch {
     return 'unreachable'
   }
-}
-
-function firstLine(text: string, max = 80): string {
-  const single = text.replace(/\s+/g, ' ').trim()
-  return single.length > max ? `${single.slice(0, max).trimEnd()}…` : single
-}
-
-function summaryOf(post: StoredPost): string {
-  if (post.kind === 'JOB') {
-    const parts = [post.title, post.company, post.location].filter((part): part is string => Boolean(part))
-    if (parts.length > 0) return parts.join(' · ')
-    return firstLine(post.text) || 'Job post'
-  }
-  if (post.kind === 'PAGE') {
-    return post.title ? `${firstLine(post.title, 50)} · ${post.url ?? ''}` : (post.url ?? 'Page')
-  }
-  return `"${firstLine(post.text)}"`
-}
-
-function kindLabelOf(post: StoredPost): string {
-  if (post.kind === 'JOB') return 'Job'
-  if (post.kind === 'PAGE') return 'Page'
-  return post.author ? `Post by ${post.author}` : 'Post'
 }
 
 function sendSummary(state: SendState): string | null {
@@ -242,6 +220,7 @@ export function Popup() {
     !isLinkedIn &&
     !isJobVault
   const scanReport = state?.scanReport ?? null
+  const knownCount = scanReport?.known.length ?? 0
   const noPostsRecognised = Boolean(isLinkedIn && state?.scanning && scanReport?.cardCount === 0)
 
   const toggleSelected = (key: string) => {
@@ -321,19 +300,14 @@ export function Popup() {
       ) : hasPosts ? (
         <ul className="posts">
           {posts.map((post) => (
-            <li key={post.key} className="post">
-              <label className="post-row">
-                <input
-                  type="checkbox"
-                  checked={selected.has(post.key)}
-                  disabled={sending}
-                  onChange={() => toggleSelected(post.key)}
-                />
-                <span className="post-summary">{summaryOf(post)}</span>
-                <span className="post-kind">{kindLabelOf(post)}</span>
-              </label>
-              {post.problem ? <p className="problem">{post.problem}</p> : null}
-            </li>
+            <PostRow
+              key={post.key}
+              post={post}
+              selected={selected.has(post.key)}
+              disabled={sending}
+              onToggle={() => toggleSelected(post.key)}
+              onRemove={() => void ask({ type: 'REMOVE_POST', key: post.key })}
+            />
           ))}
         </ul>
       ) : (
@@ -344,6 +318,13 @@ export function Popup() {
         </p>
       )}
 
+      {knownCount > 0 ? (
+        <p className="known">
+          {knownCount === 1
+            ? '1 post here is not listed, because you sent or removed it before.'
+            : `${knownCount} posts here are not listed, because you sent or removed them before.`}
+        </p>
+      ) : null}
       {state?.sendState.status === 'sending' ? (
         <p className="sending" role="status">
           Sending {state.sendState.done} of {state.sendState.total}…

@@ -173,6 +173,23 @@ describe('initScanning', () => {
     expect(fake.register).toHaveBeenCalledTimes(1)
   })
 
+  it('registers the scripts once when the browser starts it twice at the same time', async () => {
+    fake.data.scanning = true
+    await expect(Promise.all([initScanning(), initScanning({ openTabs: true })])).resolves.toBeDefined()
+    expect(fake.register).toHaveBeenCalledTimes(1)
+    expect(fake.registered).toHaveLength(2)
+  })
+
+  it('scans LinkedIn tabs that are already open after the extension was reloaded, only while scanning is on', async () => {
+    await initScanning({ openTabs: true })
+    expect(fake.executeScript).not.toHaveBeenCalled()
+    fake.data.scanning = true
+    await initScanning()
+    expect(fake.executeScript).not.toHaveBeenCalled()
+    await initScanning({ openTabs: true })
+    expect(fake.executeScript).toHaveBeenCalledWith({ target: { tabId: 1 }, files: ['feed.js'] })
+  })
+
   it('turns scanning off if the permission is gone', async () => {
     fake.data.scanning = true
     fake.registered = [{ id: 'jobvault-feed' } as chrome.scripting.RegisteredContentScript]

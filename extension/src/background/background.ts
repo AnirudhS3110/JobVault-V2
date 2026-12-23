@@ -22,7 +22,7 @@ function reportMap(raw: unknown): Record<string, ScanReport> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
   const out: Record<string, ScanReport> = {}
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'object' && value !== null && 'cardCount' in value && 'stats' in value) {
+    if (typeof value === 'object' && value !== null && 'cardCount' in value && 'stats' in value && 'known' in value) {
       out[key] = value as ScanReport
     }
   }
@@ -30,6 +30,11 @@ function reportMap(raw: unknown): Record<string, ScanReport> {
 }
 
 async function saveScanReport(tabId: number, report: ScanReport): Promise<void> {
+  const previous = await loadScanReport(tabId)
+  // The numbers start again when the page was loaded again.
+  if (previous && report.stats.seen >= previous.stats.seen) {
+    report.known = [...new Set([...previous.known, ...report.known])]
+  }
   scanReports.set(tabId, report)
   const data = await chrome.storage.session.get(SCAN_REPORTS_KEY)
   const reports = reportMap(data[SCAN_REPORTS_KEY])
@@ -60,8 +65,8 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
       if (typeof tabId !== 'number') return { ok: false }
       const stored = await chrome.storage.local.get(SCANNING_KEY)
       if (stored[SCANNING_KEY] !== true) return { ok: false, stop: true }
-      await appStore().merge(message.posts)
-      await saveScanReport(tabId, { cardCount: message.cardCount, stats: message.stats })
+      const known = await appStore().merge(message.posts)
+      await saveScanReport(tabId, { cardCount: message.cardCount, stats: message.stats, known })
       await refreshBadge()
       return { ok: true }
     }
@@ -84,6 +89,12 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
       const state = await sendPosts(message.keys)
       await refreshBadge()
       return { ok: true, state }
+    }
+    case 'REMOVE_POST': {
+      // Remembered, so it does not come back the next time it is scrolled past.
+      await appStore().remove([message.key])
+      await refreshBadge()
+      return { ok: true }
     }
     case 'CLEAR_LIST': {
       await appStore().clear()
@@ -130,14 +141,14 @@ chrome.permissions.onRemoved.addListener((permissions) => {
   void handlePermissionsRemoved(permissions).catch(logError)
 })
 
-function prepareOrigin(): void {
-  void initScanning().catch(logError)
-  void refreshBadge().catch(logError)
-}
-
-chrome.runtime.onInstalled.addListener(prepareOrigin)
-chrome.runtime.onStartup.addListener(prepareOrigin)
-prepareOrigin()
+// Runs every time the browser wakes this worker, also when the browser itself starts.
+void initScanning().catch(logError)
+void refreshBadge().catch(logError)
+chrome.runtime.onInstalled.addListener(() => {
+  void initScanning({ openTabs: true }).catch(logError)
+})
+// Without a listener the browser would not wake this worker when it starts.
+chrome.runtime.onStartup.addListener(() => undefined)
 void endInterruptedSend().catch(logError)
 
 export { handleMessage, LINKEDIN_ORIGIN }

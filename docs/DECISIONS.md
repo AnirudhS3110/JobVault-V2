@@ -1474,6 +1474,14 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Detail:** there is no fixed interval. A change on the page is read at once, at most every 100 ms (before: 250 ms after the change). A post without a link is looked at again for 250 ms, and is taken without one when it leaves the page. A report that does not reach the background is sent again.
 - **Measured** with 120 made-up posts, each on the page for 120 ms: 40 collected before, 120 after.
 
+### AK11. Remove and Read more on each row
+- **Source:** User. The word check also lets some posts through that are not wanted.
+- **Detail:** a removed post is remembered like a sent one, so it does not come back. The popup says how many posts on the page are hidden for that reason (Assistant, after the user took a missing post for a scanning error).
+
+### AK12. Open LinkedIn tabs are scanned again after a reload
+- **Source:** Assistant, from the user's report and an error on Brave's extensions page.
+- **Detail:** reloading the extension left open LinkedIn tabs unscanned while the popup said that the scan was on, and registered its scripts twice ("Duplicate script ID"). Both were reproduced in the browser with the old build and are gone with the new one.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.

@@ -34,7 +34,16 @@ async function linkedInTabs(): Promise<chrome.tabs.Tab[]> {
   return tabs.filter((tab) => typeof tab.id === 'number' && isLinkedInTab(tab))
 }
 
-async function registerContentScripts(): Promise<void> {
+let registering: Promise<void> = Promise.resolve()
+
+/** One at a time: the browser can start the extension twice at once, and refuses a script it already has. */
+function registerContentScripts(): Promise<void> {
+  const next = registering.then(registerMissingScripts)
+  registering = next.catch(() => undefined)
+  return next
+}
+
+async function registerMissingScripts(): Promise<void> {
   const existing = await chrome.scripting.getRegisteredContentScripts()
   const existingIds = new Set(existing.map((script) => script.id))
   const missing = SCRIPTS.filter((script) => !script.id || !existingIds.has(script.id))
@@ -98,8 +107,12 @@ export async function handlePermissionsRemoved(permissions: chrome.permissions.P
   await stopScanning()
 }
 
-/** On service worker startup: keep the registered scripts in step, or turn off if the permission is gone. */
-export async function initScanning(): Promise<void> {
+/**
+ * On service worker startup: keep the registered scripts in step, or turn off if the permission is
+ * gone. `openTabs` also scans the tabs that are already open: after the extension was reloaded,
+ * the copy in them no longer works.
+ */
+export async function initScanning(options: { openTabs?: boolean } = {}): Promise<void> {
   const stored = await chrome.storage.local.get(SCANNING_KEY)
   if (stored[SCANNING_KEY] !== true) return
   const hasPermission = await chrome.permissions.contains({ origins: [LINKEDIN_ORIGIN] })
@@ -108,6 +121,7 @@ export async function initScanning(): Promise<void> {
     return
   }
   await registerContentScripts()
+  if (options.openTabs) await injectIntoOpenTabs()
 }
 
 export async function updateBadge(count: number): Promise<void> {

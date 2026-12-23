@@ -77,6 +77,26 @@ describe('the background', () => {
     expect(data.posts).toHaveLength(1)
   })
 
+  it('removes one post, and does not collect it again when it is scrolled past', async () => {
+    const { handleMessage } = await load({ scanning: true })
+    const other = { ...post, key: 'post:urn:li:activity:7300000000000000002' }
+    await handleMessage({ ...report, posts: [post, other] }, FEED_TAB)
+    expect(await handleMessage({ type: 'REMOVE_POST', key: post.key }, POPUP)).toEqual({ ok: true })
+    expect(data.posts).toMatchObject([{ key: other.key }])
+    await handleMessage(report, FEED_TAB)
+    expect(data.posts).toMatchObject([{ key: other.key }])
+  })
+
+  it('counts the posts on a tab that are not listed because they were sent or removed before', async () => {
+    const { handleMessage } = await load({ scanning: true, remembered: [post.key] })
+    await handleMessage(report, FEED_TAB)
+    await handleMessage(report, FEED_TAB)
+    expect(data.posts).toEqual([])
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, POPUP)).toMatchObject({
+      state: { scanReport: { cardCount: 1, known: [post.key] } },
+    })
+  })
+
   it('ends a sending state left behind when the browser stopped the extension', async () => {
     await load({ sendState: { status: 'sending', total: 12, done: 10 } })
     await vi.waitFor(() =>

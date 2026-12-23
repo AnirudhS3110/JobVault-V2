@@ -47,6 +47,9 @@ sends nothing.
 - Click the icon to see the list, newest first. Tick the posts you want (**Select all** ticks or unticks every row).
   **Send** sends the ticked posts in groups of 10. Posts that are refused stay in the list with the reason and stay
   ticked; choose **Clear list** to remove everything and remember those posts so they are not collected again.
+- **Read more** on a row shows the whole text that was collected.
+- Press **×** on a row to remove a post that is not a job or not for you. It is not collected again.
+  When posts on the page are hidden because you sent or removed them before, the popup says how many.
 - **Add this page** appears on other `http(s)` pages, not on LinkedIn or JobVault, and adds the page's address and
   title.
 - **Open Pending posts** opens JobVault's Pending posts page. Review each post there, fill in anything missing, choose
@@ -56,8 +59,7 @@ sends nothing.
 ## Update
 
 Pull the new version, then run `npm ci && npm run build` in `extension/`. On `chrome://extensions` or
-`brave://extensions`, click **Reload** on JobVault, then reload any open LinkedIn tabs so the new content scripts
-load.
+`brave://extensions`, click **Reload** on JobVault. If the scan was on, it goes on in open LinkedIn tabs by itself.
 
 ## Test on the real feed
 

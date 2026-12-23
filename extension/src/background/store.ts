@@ -104,19 +104,26 @@ export function createStore(area: chrome.storage.StorageArea, now: () => number)
   }
 
   return {
-    /** `again` also takes posts that were sent or cleared before: the person asked for them. */
-    merge(posts: CollectedPost[], options: { again?: boolean } = {}): Promise<void> {
+    /**
+     * `again` also takes posts that were sent or removed before: the person asked for them. Gives
+     * back the keys of the posts left out because they were sent or removed before.
+     */
+    merge(posts: CollectedPost[], options: { again?: boolean } = {}): Promise<string[]> {
       return enqueue(async () => {
         const shape = await read()
         const currentNow = now()
         const cutoff = currentNow - MAX_AGE_MS
         const remembered = new Set(shape.remembered)
+        const known: string[] = []
         const byKey = new Map<string, CollectedPost>()
         for (const existing of shape.posts) {
           if (existing.collectedAt >= cutoff) byKey.set(existing.key, existing)
         }
         for (const incoming of posts) {
-          if (remembered.has(incoming.key) && !options.again) continue
+          if (remembered.has(incoming.key) && !options.again) {
+            known.push(incoming.key)
+            continue
+          }
           if (incoming.collectedAt < cutoff) continue
           const existing = byKey.get(incoming.key)
           byKey.set(incoming.key, existing ? mergePost(existing, incoming) : { ...incoming })
@@ -130,6 +137,7 @@ export function createStore(area: chrome.storage.StorageArea, now: () => number)
           if (keptKeys.has(key)) problems[key] = message
         }
         await write({ posts: merged, remembered: shape.remembered, problems })
+        return known
       })
     },
 

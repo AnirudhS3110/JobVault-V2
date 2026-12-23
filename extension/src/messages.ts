@@ -25,6 +25,8 @@ export interface StoredPost extends CollectedPost {
 export interface ScanReport {
   cardCount: number
   stats: ScanStats
+  /** Posts on this tab that are not listed, because they were sent or removed before. */
+  known: string[]
 }
 
 export interface PopupState {
@@ -38,6 +40,7 @@ export type PopupMessage =
   | { type: 'GET_STATE'; tabId: number | null }
   | { type: 'SET_SCANNING'; on: boolean }
   | { type: 'SEND_POSTS'; keys: string[] }
+  | { type: 'REMOVE_POST'; key: string }
   | { type: 'CLEAR_LIST' }
   | { type: 'ADD_PAGE'; page: { url: string; title: string } }
 
@@ -167,6 +170,10 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
       }
       return { type: 'SEND_POSTS', keys }
     }
+    case 'REMOVE_POST': {
+      if (!isString(raw.key) || raw.key.length === 0 || raw.key.length > 2000) return null
+      return { type: 'REMOVE_POST', key: raw.key }
+    }
     case 'CLEAR_LIST':
       return { type: 'CLEAR_LIST' }
     case 'ADD_PAGE': {
@@ -191,7 +198,7 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
   }
 }
 
-const POPUP_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'CLEAR_LIST', 'ADD_PAGE'])
+const POPUP_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'REMOVE_POST', 'CLEAR_LIST', 'ADD_PAGE'])
 
 /** Only this extension's own senders are accepted; content scripts (which have a tab) can only report posts. */
 export function isAllowedSender(message: ExtensionMessage, sender: SenderInfo, extensionId: string): boolean {
