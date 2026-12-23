@@ -44,6 +44,8 @@ export function createManifest(appUrl: string): chrome.runtime.ManifestV3 {
     permissions: ['storage', 'activeTab', 'scripting'],
     // Given when the extension is loaded, so starting a scan asks nothing.
     host_permissions: [appHostPermission(app), LINKEDIN_HOST_PERMISSION],
+    // JobVault's own pages may ask whether the extension is installed. No other website or extension can.
+    externally_connectable: { matches: [appHostPermission(app)] },
     icons: {
       '192': 'icons/icon-192.png',
       '512': 'icons/icon-512.png',

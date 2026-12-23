@@ -26,7 +26,10 @@ services:
   # The only container that can be reached from outside.
   web:
     <<: *common
-    build: ../client
+    build:
+      context: ../client
+      additional_contexts: { extension-source: ../extension }
+      args: { SITE_ADDRESS: "${SITE_ADDRESS:-localhost}" }
     image: jobvault-web:${APP_VERSION:-latest}
     ports: ["80:80", "443:443"]
     environment:

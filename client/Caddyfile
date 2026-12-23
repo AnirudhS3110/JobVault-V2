@@ -42,6 +42,12 @@
 			file_server
 		}
 
+		# The browser extension. Also a 404 when missing.
+		handle /downloads/* {
+			header Cache-Control no-cache
+			file_server
+		}
+
 		# Every other address is a page of the app.
 		handle {
 			header Cache-Control no-cache

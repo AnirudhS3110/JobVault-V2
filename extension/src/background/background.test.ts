@@ -6,6 +6,7 @@ const POPUP: chrome.runtime.MessageSender = { id: ID, url: `chrome-extension://$
 const FEED_TAB = { id: ID, url: 'https://www.linkedin.com/feed/', tab: { id: 7 } } as chrome.runtime.MessageSender
 
 let data: Record<string, unknown>
+let onMessageExternal: { addListener: ReturnType<typeof vi.fn> }
 
 function area(target: Record<string, unknown>) {
   return {
@@ -23,8 +24,9 @@ function area(target: Record<string, unknown>) {
 async function load(initial: Record<string, unknown> = {}) {
   data = { ...initial }
   const event = { addListener: vi.fn() }
+  onMessageExternal = { addListener: vi.fn() }
   vi.stubGlobal('chrome', {
-    runtime: { id: ID, onMessage: event, onInstalled: event, onStartup: event },
+    runtime: { id: ID, onMessage: event, onMessageExternal, getManifest: () => ({ version: '1.2.3' }), onInstalled: event, onStartup: event },
     storage: { local: area(data), session: area({}) },
     permissions: { onRemoved: event, contains: () => Promise.resolve(true) },
     scripting: { getRegisteredContentScripts: () => Promise.resolve([]), registerContentScripts: () => Promise.resolve() },
@@ -106,5 +108,15 @@ describe('the background', () => {
         reason: 'Sending was interrupted. Send the rest again.',
       }),
     )
+  })
+
+  it('tells a page of JobVault its version when asked, and answers nothing else', async () => {
+    await load()
+    const listener = onMessageExternal.addListener.mock.calls[0]?.[0] as (raw: unknown, sender: unknown, respond: (answer: unknown) => void) => void
+    const respond = vi.fn()
+    for (const raw of [null, 'GET_VERSION', { type: 'GET_STATE', tabId: null }, { type: 'SEND_POSTS', keys: [] }]) listener(raw, {}, respond)
+    expect(respond).not.toHaveBeenCalled()
+    listener({ type: 'GET_VERSION' }, {}, respond)
+    expect(respond).toHaveBeenCalledExactlyOnceWith({ version: '1.2.3' })
   })
 })

@@ -1,8 +1,26 @@
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { loadEnv } from 'vite'
+import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+// Development only: the download on the "Get the extension" page is the file that `npm run package` makes in
+// extension/. The live site has its own, built for its own address (Dockerfile).
+const extensionDownload: Plugin = {
+  name: 'extension-download',
+  configureServer(server) {
+    server.middlewares.use('/downloads/jobvault-extension.zip', (_request, response) => {
+      readFile(fileURLToPath(new URL('../extension/jobvault-extension.zip', import.meta.url))).then(
+        (file) => response.setHeader('Content-Type', 'application/zip').end(file),
+        () => {
+          response.statusCode = 404
+          response.end('There is no download yet. Run "npm run package" in extension/.')
+        },
+      )
+    })
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -17,7 +35,7 @@ export default defineConfig(({ mode }) => {
       // Remove this `apply` property to enable devtools for build as well
       apply: 'serve',
     },
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), extensionDownload],
     build: {
       rolldownOptions: {
         output: {

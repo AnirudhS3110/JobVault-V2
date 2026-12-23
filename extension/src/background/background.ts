@@ -137,6 +137,13 @@ chrome.runtime.onMessage.addListener(
   },
 )
 
+// How JobVault's "Get the extension" page sees that the extension is there. A web page can ask nothing else.
+chrome.runtime.onMessageExternal.addListener((raw: unknown, _sender, sendResponse: (response: unknown) => void) => {
+  if (typeof raw === 'object' && raw !== null && 'type' in raw && raw.type === 'GET_VERSION') {
+    sendResponse({ version: chrome.runtime.getManifest().version })
+  }
+})
+
 chrome.permissions.onRemoved.addListener((permissions) => {
   void handlePermissionsRemoved(permissions).catch(logError)
 })

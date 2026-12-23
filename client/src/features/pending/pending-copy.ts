@@ -10,6 +10,7 @@ export const LOADING_PENDING_LABEL = 'Loading pending posts'
 export const LOAD_PENDING_ERROR_TITLE = "Couldn't load pending posts"
 export const PENDING_EMPTY_TITLE = 'No pending posts yet'
 export const PENDING_EMPTY_DESCRIPTION = 'Posts sent from the browser extension wait here.'
+export const GET_EXTENSION = 'Get the extension'
 export const PAGE_BEYOND_END_TITLE = 'No pending posts on this page'
 export const PAGE_BEYOND_END_DESCRIPTION = 'The list is shorter than this page number.'
 export const FIRST_PAGE = 'Go to first page'

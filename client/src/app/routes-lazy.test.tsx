@@ -41,6 +41,7 @@ describe('the route table', () => {
       'tracker',
       'contributions',
       'pending',
+      'extension',
       'communities',
       'communities/:id',
       'contacts',

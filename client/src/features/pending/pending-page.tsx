@@ -1,6 +1,6 @@
 import { Inbox, SearchX } from 'lucide-react'
 import { useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
 import { LoadingSkeleton } from '@/components/shared/loading-skeleton'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { PendingCard } from '@/features/pending/pending-card'
 import {
   FIRST_PAGE,
+  GET_EXTENSION,
   LOADING_PENDING_LABEL,
   LOAD_PENDING_ERROR_TITLE,
   PAGE_BEYOND_END_DESCRIPTION,
@@ -70,7 +71,18 @@ export function PendingPage() {
       )
     }
     if (tasks.length === 0) {
-      return <EmptyState icon={Inbox} title={PENDING_EMPTY_TITLE} description={PENDING_EMPTY_DESCRIPTION} />
+      return (
+        <EmptyState
+          icon={Inbox}
+          title={PENDING_EMPTY_TITLE}
+          description={PENDING_EMPTY_DESCRIPTION}
+          action={
+            <Button asChild>
+              <Link to="/extension">{GET_EXTENSION}</Link>
+            </Button>
+          }
+        />
+      )
     }
 
     return (
@@ -97,7 +109,19 @@ export function PendingPage() {
 
   return (
     <>
-      <PageHeader title={PENDING_TITLE} description={PENDING_DESCRIPTION} />
+      <PageHeader
+        title={PENDING_TITLE}
+        description={PENDING_DESCRIPTION}
+        actions={
+          // An empty list has the same link in its place.
+          pending.data &&
+          pending.data.tasks.length > 0 && (
+            <Button asChild variant="outline">
+              <Link to="/extension">{GET_EXTENSION}</Link>
+            </Button>
+          )
+        }
+      />
       <div ref={resultsRef} className="scroll-mt-4">
         {renderResults()}
       </div>

@@ -19,6 +19,12 @@ describe('manifest', () => {
     expect(manifest.web_accessible_resources).toBeUndefined()
   })
 
+  it('can be spoken to by the pages of JobVault only, not by other websites or extensions', async () => {
+    vi.resetModules()
+    const { createManifest } = await import('./manifest')
+    expect(createManifest('https://jobs.example.org').externally_connectable).toEqual({ matches: ['https://jobs.example.org/*'] })
+  })
+
   it('keeps only the scheme and host of the app address, without a port', async () => {
     vi.resetModules()
     const { createManifest } = await import('./manifest')

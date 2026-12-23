@@ -59,6 +59,17 @@ describe('Pending posts page', () => {
     expect(within(nav).getByRole('link', { name: 'Pending posts' })).toHaveAttribute('href', '/pending')
   })
 
+  it('leads to the extension, both when nothing was sent yet and above a list', async () => {
+    const empty = openPending([])
+    await screen.findByText('No pending posts yet', undefined, LOAD_WAIT)
+    expect(screen.getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', '/extension')
+    empty.unmount()
+
+    openPending([completed()])
+    await pendingList()
+    expect(screen.getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', '/extension')
+  })
+
   it('shows each card state with the right name and actions', async () => {
     const draft = completed({ id: taskId(1) })
     const fromCaptured = completed({
