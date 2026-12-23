@@ -1,3 +1,4 @@
+import { toCapturedPage } from './captured-page.js';
 import { EXTRACTION_ERROR_MESSAGES } from './extraction.messages.js';
 import {
   ExtractionTask,
@@ -8,7 +9,7 @@ import {
 import { extractedJobDataSchema, type ExtractedJobData } from './extraction.data.js';
 import type { ShortLinkResolver } from './linkedin-short-link.js';
 import type { GeminiExtractor } from './gemini.client.js';
-import { readJobPage } from './read-job-page.js';
+import { readJobPage, readPageContent } from './read-job-page.js';
 import type { RobotsDecision } from './robots.service.js';
 import { checkUrl, type UrlCheck } from './url-guard.js';
 
@@ -87,7 +88,10 @@ export interface ProcessOptions {
 
 /** The only task fields a worker may write. userId, jobId and expiresAt are never among them. */
 type TaskUpdate = Partial<
-  Pick<IExtractionTask, 'status' | 'stage' | 'finalUrl' | 'extractedData' | 'errorCode' | 'errorMessage'>
+  Pick<
+    IExtractionTask,
+    'status' | 'stage' | 'finalUrl' | 'extractedData' | 'errorCode' | 'errorMessage' | 'captured'
+  >
 >;
 
 class TaskFailure extends Error {
@@ -99,13 +103,21 @@ class TaskFailure extends Error {
 const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 999]);
 /** The site says that there is no such page, for example because the job was taken down. */
 const GONE_STATUSES = new Set([404, 410]);
+/** Reading the captured text would fail in the same way, so these end the task. */
+const AI_STOP_CODES = new Set<ExtractionErrorCode>([
+  'AI_KEY_MISSING',
+  'AI_KEY_REJECTED',
+  'RATE_LIMITED',
+  'AI_UNAVAILABLE',
+]);
 
 type Authorize = (url: string) => Promise<ExtractionErrorCode | null>;
 
 interface Draft {
   data: ExtractedJobData;
   dropped: readonly string[];
-  finalUrl: string;
+  /** Where the page ended up; null when captured text was read without opening a page. */
+  finalUrl: string | null;
 }
 
 function guardFailureCode(check: UrlCheck): ExtractionErrorCode | null {
@@ -164,16 +176,17 @@ export async function processExtractionTask(
   };
 
   // Claim. An expired, finished or unknown task is skipped: a duplicate delivery does nothing.
+  const claimTime = now();
   const task = await ExtractionTask.findOneAndUpdate(
-    { _id: taskId, status: { $in: ['QUEUED', 'PROCESSING'] }, expiresAt: { $gt: now() } },
-    { $set: { status: 'PROCESSING' } },
+    { _id: taskId, status: { $in: ['QUEUED', 'PROCESSING'] }, expiresAt: { $gt: claimTime } },
+    { $set: { status: 'PROCESSING', startedAt: claimTime } },
     { returnDocument: 'after' },
   ).lean<IExtractionTask>();
   if (!task) {
     return;
   }
   await announce();
-  const { sourceUrl } = task;
+  const { sourceUrl, captured } = task;
   const ownerId = task.userId.toString();
 
   const reader = deps.reader;
@@ -186,8 +199,8 @@ export async function processExtractionTask(
     });
 
   /** The page to read: the submitted URL, or for a lnkd.in link the place it leads to. */
-  async function findTarget(): Promise<UrlCheck> {
-    const submitted = checkTarget(sourceUrl, reader.linkedIn);
+  async function findTarget(linkUrl: string): Promise<UrlCheck> {
+    const submitted = checkTarget(linkUrl, reader.linkedIn);
     if (!submitted.ok || submitted.site !== 'linkedin-short') {
       return submitted;
     }
@@ -203,36 +216,6 @@ export async function processExtractionTask(
     return target.ok && target.site === 'linkedin-short' ? { ok: false, reason: 'SITE_RESTRICTED' } : target;
   }
 
-  let target: UrlCheck;
-  try {
-    target = await findTarget();
-  } catch (error) {
-    await handleFailure(error, options, fail);
-    return;
-  }
-  const pageUrl = target.ok ? target.url.href : sourceUrl;
-  const isLinkedIn = target.ok && target.site === 'linkedin';
-  // Only a task whose target is LinkedIn may end up there; a redirect from elsewhere may not.
-  const guard = (url: string): UrlCheck => checkTarget(url, isLinkedIn);
-
-  /**
-   * The polite reader obeys robots.txt. The chrome reader does not consult it (docs/DECISIONS.md
-   * Y2); a LinkedIn task that ends on its sign-in page is ACCESS_RESTRICTED.
-   */
-  const authorize: Authorize = reader.obeysRobots
-    ? async (url) => {
-        const refusal = guardFailureCode(guard(url));
-        if (refusal) {
-          return refusal;
-        }
-        return robotsFailureCode(await deps.robots.check(url));
-      }
-    : (url) => {
-        const refusal = guardFailureCode(guard(url));
-        // LinkedIn answers with its sign-in page when it does not want to show the one asked for.
-        return Promise.resolve(isLinkedIn && refusal === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refusal);
-      };
-
   /** The owner's reader. Looked up again here: the key can be gone since the link was submitted. */
   async function findAi(): Promise<GeminiExtractor> {
     if (!deps.aiFor) {
@@ -245,18 +228,50 @@ export async function processExtractionTask(
     return ai;
   }
 
-  /** Opens the page with one fetcher and reads the draft. Throws when there is none. */
-  async function readPage(name: FetcherName, fetcher: PageFetcher, allow: Authorize, ai: GeminiExtractor): Promise<Draft> {
-    await stage('OPENING_PAGE', undefined, name);
-    const page = await fetcher.fetch(pageUrl, allow);
+  /** Opens the resolved link and reads the page with one fetcher. Throws when there is none. */
+  async function readFromTarget(linkUrl: string, target: UrlCheck, ai: GeminiExtractor): Promise<Draft> {
+    const pageUrl = target.ok ? target.url.href : linkUrl;
+    const isLinkedIn = target.ok && target.site === 'linkedin';
+    // Only a task whose target is LinkedIn may end up there; a redirect from elsewhere may not.
+    const guard = (url: string): UrlCheck => checkTarget(url, isLinkedIn);
+
+    /**
+     * The polite reader obeys robots.txt. The chrome reader does not consult it (docs/DECISIONS.md
+     * Y2); a LinkedIn task that ends on its sign-in page is ACCESS_RESTRICTED.
+     */
+    const authorize: Authorize = reader.obeysRobots
+      ? async (url) => {
+          const refused = guardFailureCode(guard(url));
+          if (refused) {
+            return refused;
+          }
+          return robotsFailureCode(await deps.robots.check(url));
+        }
+      : (url) => {
+          const refused = guardFailureCode(guard(url));
+          // LinkedIn answers with its sign-in page when it does not want to show the one asked for.
+          return Promise.resolve(isLinkedIn && refused === 'SITE_RESTRICTED' ? 'ACCESS_RESTRICTED' : refused);
+        };
+
+    // The polite reader checks robots.txt before the page is opened; chrome checks only the address.
+    if (reader.obeysRobots) {
+      const disallowed = isLinkedIn ? null : await authorize(pageUrl);
+      if (disallowed) {
+        throw new TaskFailure(disallowed);
+      }
+    }
+    await stage('URL_VALIDATED', new URL(pageUrl).hostname);
+
+    await stage('OPENING_PAGE', undefined, readerName);
+    const page = await reader.fetcher.fetch(pageUrl, authorize);
 
     // The page may have redirected somewhere that is not allowed; check where it ended up.
-    const landed = await allow(page.finalUrl);
+    const landed = await authorize(page.finalUrl);
     if (landed) {
       throw new TaskFailure(landed);
     }
     if (page.status < 200 || page.status >= 300) {
-      log({ taskId, stage: 'PAGE_REFUSED', outcome: `HTTP ${page.status}`, fetcher: name });
+      log({ taskId, stage: 'PAGE_REFUSED', outcome: `HTTP ${page.status}`, fetcher: readerName });
     }
     if (GONE_STATUSES.has(page.status)) {
       throw new TaskFailure('NOTHING_EXTRACTED');
@@ -278,23 +293,28 @@ export async function processExtractionTask(
     return { data: extractedJobDataSchema.parse(outcome.data), dropped: outcome.dropped, finalUrl: page.finalUrl };
   }
 
-  try {
+  /** Reads the text the extension sent, without opening any page. */
+  async function readCaptured(ai: GeminiExtractor, post: NonNullable<IExtractionTask['captured']>): Promise<Draft> {
+    await stage('EXTRACTING_METADATA');
+    const outcome = await readPageContent(toCapturedPage(post), ai, { keepLists: true });
+    if (!outcome.ok) {
+      throw new TaskFailure(outcome.code);
+    }
+
+    await stage('NORMALIZING');
+    return { data: extractedJobDataSchema.parse(outcome.data), dropped: outcome.dropped, finalUrl: null };
+  }
+
+  async function resolveTarget(linkUrl: string): Promise<UrlCheck> {
+    const target = await findTarget(linkUrl);
     const refusal = guardFailureCode(target);
     if (refusal) {
       throw new TaskFailure(refusal);
     }
-    const ai = await findAi();
+    return target;
+  }
 
-    // The polite reader checks robots.txt before the page is opened; chrome checks only the address.
-    if (reader.obeysRobots) {
-      const disallowed = isLinkedIn ? null : await authorize(pageUrl);
-      if (disallowed) {
-        throw new TaskFailure(disallowed);
-      }
-    }
-    await stage('URL_VALIDATED', new URL(pageUrl).hostname);
-    const draft = await readPage(readerName, reader.fetcher, authorize, ai);
-
+  async function complete(draft: Draft): Promise<void> {
     log({ taskId, stage: 'COMPLETED', outcome: draft.data.usedAi ? 'ai' : 'page', dropped: draft.dropped });
     await update({
       status: 'COMPLETED',
@@ -303,7 +323,44 @@ export async function processExtractionTask(
       extractedData: draft.data,
       errorCode: null,
       errorMessage: null,
+      ...(captured && { captured: { ...captured, text: '' } }),
     });
+  }
+
+  async function readLink(linkUrl: string): Promise<Draft> {
+    // The address is checked before the key.
+    const target = await resolveTarget(linkUrl);
+    return readFromTarget(linkUrl, target, await findAi());
+  }
+
+  /**
+   * Complete captured text never needs the page. A cut-off post is read from its link first, and
+   * from the captured text when that gives no job. Without captured text there is only the link.
+   */
+  async function readDraft(): Promise<Draft> {
+    if (!captured || captured.text.trim() === '') {
+      if (sourceUrl === null) {
+        throw new TaskFailure('NOTHING_EXTRACTED');
+      }
+      return readLink(sourceUrl);
+    }
+    if (captured.cutOff && sourceUrl !== null) {
+      try {
+        return await readLink(sourceUrl);
+      } catch (error) {
+        if (error instanceof TaskFailure && AI_STOP_CODES.has(error.code)) {
+          throw error;
+        }
+        // The raw error can hold addresses or page text, so only its code is logged.
+        const known = error instanceof TaskFailure || error instanceof PageFetchError;
+        log({ taskId, stage: 'LINK_NOT_READ', outcome: known ? error.code : 'unexpected error' });
+      }
+    }
+    return readCaptured(await findAi(), captured);
+  }
+
+  try {
+    await complete(await readDraft());
   } catch (error) {
     await handleFailure(error, options, fail);
   }

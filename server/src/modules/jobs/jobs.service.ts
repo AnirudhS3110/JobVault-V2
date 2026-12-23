@@ -618,6 +618,12 @@ export async function listMyJobs(userId: string, query: MyJobsQuery): Promise<Jo
   return listJobs(filter, userId, query.page, query.limit);
 }
 
+/** One caller's existing, non-deleted job with exactly this posting address. */
+export async function hasOwnJobFrom(userId: string, sourceUrl: string): Promise<boolean> {
+  const match = await Job.exists({ createdBy: userId, sourceUrl, deletedAt: null });
+  return match !== null;
+}
+
 /** Missing, deleted and hidden from the viewer are all 404. */
 export async function getJob(userId: string, jobId: string): Promise<JobView> {
   const job = await Job.findOne({

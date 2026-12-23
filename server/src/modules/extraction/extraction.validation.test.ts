@@ -43,8 +43,13 @@ describe('confirmExtractionSchema', () => {
     expect(confirmExtractionSchema.safeParse({ title: 'Engineer', company: 'Acme' }).success).toBe(false);
   });
 
-  it('never accepts sourceUrl, whatever the client sends', () => {
-    expect(confirmExtractionSchema.safeParse({ ...valid, sourceUrl: 'https://example.com' }).success).toBe(false);
+  it('accepts an optional valid sourceUrl for a post that had no link, and still refuses unknown fields', () => {
+    expect(confirmExtractionSchema.parse({ ...valid, sourceUrl: 'https://example.com/post' }).sourceUrl).toBe(
+      'https://example.com/post',
+    );
+    expect(confirmExtractionSchema.parse(valid).sourceUrl).toBeUndefined();
+    expect(confirmExtractionSchema.safeParse({ ...valid, sourceUrl: 'ftp://example.com/post' }).success).toBe(false);
+    expect(confirmExtractionSchema.safeParse({ ...valid, createdBy: 'x' }).success).toBe(false);
   });
 
   it('rejects an unknown visibility and unknown fields', () => {

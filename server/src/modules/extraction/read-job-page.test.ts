@@ -3,7 +3,7 @@ import { extractedJobDataSchema } from './extraction.data.js';
 import type { PageExtraction } from './extractors.js';
 import type { GeminiExtractor, JobReading, JobReadResult } from './gemini.client.js';
 import type { SiteJobData } from './job-data.js';
-import { buildDraft, readJobPage } from './read-job-page.js';
+import { buildDraft, readJobPage, readPageContent } from './read-job-page.js';
 
 const NO_JOB_DATA: SiteJobData = {
   title: null,
@@ -426,5 +426,33 @@ describe('readJobPage', () => {
     expect(outcome.data.description).toContain('Backend Engineer\nWe build reliable');
     expect(outcome.data.description).not.toContain('Page title:');
     expect(outcome.data.description).not.toContain('Heading:');
+  });
+
+  describe('readPageContent with keepLists', () => {
+    it('turns a job list into a draft with only the visible text when keepLists is on', async () => {
+      const { ai } = gemini(answer({ pageKind: 'JOB_LIST' }));
+
+      expect(await readPageContent(page(), ai, { keepLists: true })).toMatchObject({
+        ok: true,
+        data: { title: null, company: null, description: TEXT, usedAi: false, aiModel: null },
+        dropped: [],
+      });
+      expect(await readPageContent(page(), ai)).toEqual({ ok: false, code: 'JOB_LIST' });
+    });
+
+    it('still answers NO_JOB with NOTHING_EXTRACTED, and lets the site job data win', async () => {
+      const noJob = gemini(answer({ pageKind: 'NO_JOB' })).ai;
+      expect(await readPageContent(page(), noJob, { keepLists: true })).toEqual({
+        ok: false,
+        code: 'NOTHING_EXTRACTED',
+      });
+
+      const withJob = gemini(answer({ pageKind: 'JOB_LIST' })).ai;
+      const jobData = { ...NO_JOB_DATA, title: 'Backend Engineer' };
+      expect(await readPageContent(page({ jobData }), withJob, { keepLists: true })).toMatchObject({
+        ok: true,
+        data: { title: 'Backend Engineer' },
+      });
+    });
   });
 });

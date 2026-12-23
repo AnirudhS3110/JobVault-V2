@@ -8,6 +8,7 @@ import {
   createJob,
   deleteJob,
   getJob,
+  hasOwnJobFrom,
   listExploreJobs,
   listMyJobs,
   updateJob,
@@ -69,6 +70,19 @@ beforeEach(async () => {
   await clearTestDatabase();
   alice = await makeUser('alice');
   bob = await makeUser('bob');
+});
+
+describe('hasOwnJobFrom', () => {
+  it('is true only for the caller’s own non-deleted job with that exact address', async () => {
+    const job = await seed(alice, { sourceUrl: 'https://example.com/jobs/42' });
+
+    expect(await hasOwnJobFrom(alice, 'https://example.com/jobs/42')).toBe(true);
+    expect(await hasOwnJobFrom(bob, 'https://example.com/jobs/42')).toBe(false);
+    expect(await hasOwnJobFrom(alice, 'https://example.com/jobs/43')).toBe(false);
+
+    await deleteJob(alice, job.id);
+    expect(await hasOwnJobFrom(alice, 'https://example.com/jobs/42')).toBe(false);
+  });
 });
 
 describe('createJob', () => {

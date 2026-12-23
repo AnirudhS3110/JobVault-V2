@@ -42,8 +42,13 @@ export function createExtractionRouter(options: ExtractionRouterOptions = {}): R
   const router = Router();
   router.use(requireAuth);
   router.post('/', handlers.submit);
+  // Before the '/:id' routes, so "batch" and "pending" are never read as task ids.
+  router.post('/batch', handlers.batch);
+  router.get('/pending', handlers.pending);
   router.get('/:id', handlers.get);
   router.get('/:id/events', handlers.events);
+  router.post('/:id/retry', handlers.retry);
+  router.post('/:id/dismiss', handlers.dismiss);
   router.post('/:id/confirm', handlers.confirm);
   return router;
 }

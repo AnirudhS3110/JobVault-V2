@@ -15,6 +15,11 @@ export type PageReadOutcome =
   | { ok: true; data: ExtractedJobData; dropped: readonly string[] }
   | { ok: false; code: ExtractionErrorCode };
 
+export interface ReadPageOptions {
+  /** For captured text: a post that names several jobs becomes a draft with its text as description. */
+  keepLists?: boolean;
+}
+
 const GEMINI_FAILURE_CODES: Record<GeminiFailureReason, ExtractionErrorCode> = {
   AUTH: 'AI_KEY_REJECTED',
   RATE_LIMIT: 'RATE_LIMITED',
@@ -118,6 +123,39 @@ export function buildDraft(page: PageExtraction, reading: JobReading | null): Ex
   return draft;
 }
 
+export async function readPageContent(
+  page: PageExtraction,
+  ai: GeminiExtractor,
+  options: ReadPageOptions = {},
+): Promise<PageReadOutcome> {
+  if (page.content === '') {
+    return { ok: false, code: 'NOTHING_EXTRACTED' };
+  }
+
+  const result = await ai.extract(page.content);
+  if (result.ok && result.reading.pageKind === 'ONE_JOB') {
+    const data = buildDraft(page, result.reading);
+    return hasUsefulContent(data)
+      ? { ok: true, data, dropped: result.reading.dropped }
+      : { ok: false, code: 'NOTHING_EXTRACTED' };
+  }
+  // The site names one job, so the page is about it, whatever Gemini answered or did not answer.
+  if (page.jobData && page.jobData.title !== null) {
+    return { ok: true, data: buildDraft(page, null), dropped: [] };
+  }
+  if (!result.ok) {
+    return { ok: false, code: GEMINI_FAILURE_CODES[result.reason] };
+  }
+  if (options.keepLists === true && result.reading.pageKind === 'JOB_LIST') {
+    const data: ExtractedJobData = {
+      ...EMPTY_EXTRACTED_DATA,
+      description: page.visibleText || null,
+    };
+    return { ok: true, data, dropped: [] };
+  }
+  return { ok: false, code: result.reading.pageKind === 'JOB_LIST' ? 'JOB_LIST' : 'NOTHING_EXTRACTED' };
+}
+
 export async function readJobPage(input: {
   html: string;
   /** Where the page was found, to complete its relative links. */
@@ -138,23 +176,5 @@ export async function readJobPage(input: {
     }
     throw error;
   }
-  if (page.content === '') {
-    return { ok: false, code: 'NOTHING_EXTRACTED' };
-  }
-
-  const result = await ai.extract(page.content);
-  if (result.ok && result.reading.pageKind === 'ONE_JOB') {
-    const data = buildDraft(page, result.reading);
-    return hasUsefulContent(data)
-      ? { ok: true, data, dropped: result.reading.dropped }
-      : { ok: false, code: 'NOTHING_EXTRACTED' };
-  }
-  // The site names one job, so the page is about it, whatever Gemini answered or did not answer.
-  if (page.jobData && page.jobData.title !== null) {
-    return { ok: true, data: buildDraft(page, null), dropped: [] };
-  }
-  if (!result.ok) {
-    return { ok: false, code: GEMINI_FAILURE_CODES[result.reason] };
-  }
-  return { ok: false, code: result.reading.pageKind === 'JOB_LIST' ? 'JOB_LIST' : 'NOTHING_EXTRACTED' };
+  return readPageContent(page, ai);
 }

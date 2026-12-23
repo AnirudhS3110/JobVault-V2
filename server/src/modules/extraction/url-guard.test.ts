@@ -240,6 +240,11 @@ describe('checkUrl: LinkedIn pages when allowed', () => {
     ['https://www.linkedin.com/posts/jane_hiring-activity-123-AbCd?utm_source=share', 'https://www.linkedin.com/posts/jane_hiring-activity-123-AbCd'],
     ['https://www.linkedin.com/feed/update/urn:li:activity:123/', 'https://www.linkedin.com/feed/update/urn:li:activity:123'],
     ['https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A123', 'https://www.linkedin.com/feed/update/urn:li:activity:123'],
+    ['https://www.linkedin.com/feed/update/urn:li:ugcPost:456/', 'https://www.linkedin.com/feed/update/urn:li:ugcPost:456'],
+    ['https://www.linkedin.com/feed/update/urn%3Ali%3AugcPost%3A456', 'https://www.linkedin.com/feed/update/urn:li:ugcPost:456'],
+    ['https://www.linkedin.com/feed/update/urn:li:share:789', 'https://www.linkedin.com/feed/update/urn:li:share:789'],
+    ['https://www.linkedin.com/feed/update/urn:li:UGCPOST:456', 'https://www.linkedin.com/feed/update/urn:li:ugcPost:456'],
+    ['https://www.linkedin.com/feed/update/urn:li:SHARE:789', 'https://www.linkedin.com/feed/update/urn:li:share:789'],
   ])('accepts %s as %s', (url, canonical) => {
     const result = allow(url);
 
@@ -258,6 +263,7 @@ describe('checkUrl: LinkedIn pages when allowed', () => {
     'https://www.linkedin.com/authwall?sessionRedirect=x',
     'https://www.linkedin.com/jobs/view/',
     'https://www.linkedin.com/jobs/view/1/apply',
+    'https://www.linkedin.com/feed/update/urn:li:comment:1',
     'https://www.linkedin.com/jobs/search/?currentJobId=abc',
     'http://lnkd.in/abc123',
     'https://lnkd.in/',

@@ -18,4 +18,20 @@ describe('createExtractionProducer', () => {
     expect(Date.now() - started).toBeLessThan(5000);
     await producer.close();
   });
+
+  it('accepts the background and retry options, still failing fast without Redis', async () => {
+    const producer = createExtractionProducer('redis://127.0.0.1:1');
+    const started = Date.now();
+
+    const error = await producer
+      .enqueue('665f1c2e9b1e8a0012340001', { background: true, retry: 1766570400000 })
+      .then(
+        () => null,
+        (err: unknown) => err,
+      );
+
+    expect(error).toBeInstanceOf(Error);
+    expect(Date.now() - started).toBeLessThan(5000);
+    await producer.close();
+  });
 });

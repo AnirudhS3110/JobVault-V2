@@ -9,6 +9,16 @@ const redisUrl = z.preprocess(
   z.url({ protocol: /^rediss?$/, error: 'must be a redis:// or rediss:// URL' }).optional(),
 );
 
+/** Public Chrome extension ID. Empty turns the extension origin off. */
+const extensionIdField = z.preprocess(
+  (value) => (value === '' ? null : value),
+  z
+    .string()
+    .regex(/^[a-p]{32}$/, 'must be a 32-character Chrome extension ID')
+    .nullable()
+    .default('dkbeagedmaoafbmjlfebanbjnopghmdc'),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
@@ -22,6 +32,7 @@ const envSchema = z.object({
   AI_KEY_ENCRYPTION_SECRET: aiKeySecretField,
   EXTRACTION_BLOCKED_DOMAINS: blockedDomainsField,
   LINKEDIN_EXTRACTION_ENABLED: switchField,
+  EXTENSION_ID: extensionIdField,
   EXTRACTION_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(10).default(2),
   EXTRACTION_MAX_TASKS_PER_USER_PER_DAY: z.coerce.number().int().min(1).max(200).default(50),
 });

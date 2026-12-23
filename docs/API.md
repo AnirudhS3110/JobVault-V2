@@ -48,7 +48,7 @@ Every response uses one of two shapes.
 | 400 | `INVALID_JSON` | Request body is not valid JSON. |
 | 401 | `UNAUTHORIZED` | Authentication required or session invalid. |
 | 403 | `FORBIDDEN` | Authenticated but not allowed to access the resource. |
-| 403 | `ORIGIN_NOT_ALLOWED` | A POST, PATCH or DELETE came from a browser origin other than `CLIENT_URL` (CSRF guard). Requests with no `Origin` and no cross-site `Sec-Fetch-Site` (curl, servers) are not affected. |
+| 403 | `ORIGIN_NOT_ALLOWED` | A POST, PATCH or DELETE came from a browser origin other than `CLIENT_URL` (CSRF guard). The configured extension origin (`EXTENSION_ID`) is also allowed for exactly `POST /api/extractions/batch`. Requests with no `Origin` and no cross-site `Sec-Fetch-Site` (curl, servers) are not affected. |
 | 404 | `NOT_FOUND` | Route or resource does not exist (or is not visible to the user). |
 | 413 | `PAYLOAD_TOO_LARGE` | Request body exceeds the size limit (1 MB). |
 | 429 | `RATE_LIMITED` | Too many requests. Per 15 minutes: 30 on `/api/auth` per IP, 1500 on `/api` per user (health excluded), 300 writes per user. `RateLimit-*` headers say when to retry. |
@@ -80,8 +80,12 @@ Index of everything implemented (all paths are under `/api`; "session" means a s
 | PATCH | `/applications/:id` | session, owner | Update status, notes, `appliedAt` |
 | DELETE | `/applications/:id` | session, owner | Remove from the tracker |
 | POST | `/extractions` | session | Start extracting a job page (202; 200 if one is already running for that URL) |
+| POST | `/extractions/batch` | session (or the configured extension origin on this route only) | Queue up to 10 captured LinkedIn posts (200, per-post results) |
+| GET | `/extractions/pending` | session, owner | The caller's pending extension posts, newest first, pages |
 | GET | `/extractions/:id` | session, owner | Poll an extraction task |
 | GET | `/extractions/:id/events` | session, owner | Stream an extraction task's changes (Server-Sent Events) |
+| POST | `/extractions/:id/retry` | session, owner | Read a failed extension post again (200) |
+| POST | `/extractions/:id/dismiss` | session, owner | Hide an extension post and clear its captured text (204) |
 | POST | `/extractions/:id/confirm` | session, owner | Save the reviewed draft as a job (201; 200 on repeat) |
 | GET | `/contacts` | session | HR contacts by company, from jobs the caller can see |
 | GET | `/dashboard` | session | The caller's summary numbers |
@@ -427,11 +431,11 @@ Hard-deletes the caller's own record, whatever its status. The shared job and ot
 
 ### Extraction
 
-Implemented on 2026-12-15 (decisions: `docs/DECISIONS.md` section J). Everything here is covered by the default test suite; the parts that need real Redis, Chromium or Gemini are covered by the opt-in integration suites (see `docs/PROJECT_STATUS.md`). Pages are read by a **separate worker process** (`npm run dev:worker`); with no worker running, tasks stay `QUEUED` and are reported as `FAILED` / `TASK_TIMEOUT` after about 5 minutes. Without `REDIS_URL`, `POST /api/extractions` answers `503`.
+Implemented on 2026-12-15 (decisions: `docs/DECISIONS.md` section J); extended on 2026-12-24 with batch capture from the browser extension (design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`). Everything here is covered by the default test suite; the parts that need real Redis, Chromium or Gemini are covered by the opt-in integration suites (see `docs/PROJECT_STATUS.md`). Pages are read by a **separate worker process** (`npm run dev:worker`); with no worker running, pasted-link tasks stay `QUEUED` and are reported as `FAILED` / `TASK_TIMEOUT` after about 5 minutes (extension posts may wait up to 2 hours in the queue). Without `REDIS_URL`, `POST /api/extractions` and `POST /api/extractions/batch` answer `503`.
 
-URL-based extraction turns a job-page URL into a draft for the user to review. It never creates a Job by itself. All endpoints require a session, act only on the signed-in user's own tasks and never accept a user id. A task that is missing, expired or someone else's is `404 NOT_FOUND`, and expiry is enforced by the application on every read, not only by MongoDB's asynchronous cleanup. Manual job creation (`POST /api/jobs`) is unaffected by extraction and works for every URL, including restricted ones.
+URL-based extraction turns a job-page URL, or text captured by the browser extension, into a draft for the user to review. It never creates a Job by itself. All endpoints require a session, act only on the signed-in user's own tasks and never accept a user id. A task that is missing, expired, dismissed or someone else's is `404 NOT_FOUND`, and expiry is enforced by the application on every read, not only by MongoDB's asynchronous cleanup. Manual job creation (`POST /api/jobs`) is unaffected by extraction and works for every URL, including restricted ones.
 
-The task object (never contains the user id or raw page content):
+The task object (never contains the user id or raw page content, except `captured.text`):
 
 ```json
 {
@@ -440,6 +444,9 @@ The task object (never contains the user id or raw page content):
   "finalUrl": "https://example.com/careers/backend-engineer",
   "status": "COMPLETED",
   "stage": "COMPLETED",
+  "origin": "LINK",
+  "audience": "UNKNOWN",
+  "captured": null,
   "extractedData": {
     "title": "Backend Engineer",
     "company": "Acme",
@@ -467,10 +474,13 @@ The task object (never contains the user id or raw page content):
 ```
 
 - `status`: `QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`. `stage`: `QUEUED`, `URL_VALIDATED`, `OPENING_PAGE`, `EXTRACTING_METADATA`, `NORMALIZING`, `COMPLETED` or `FAILED`. There is no percentage progress.
+- `origin`: `LINK` for a pasted link (the default, also for old tasks) or `EXTENSION` for a post sent by the browser extension. `sourceUrl` is `null` only for an extension post without a link; the review form then asks for one.
+- `audience`: who could see the post on LinkedIn: `PUBLIC`, `LIMITED` or `UNKNOWN` (default).
+- `captured`: for an extension post, `{ "kind": "POST" | "JOB" | "PAGE", "text", "cutOff", "author", "title", "company", "location" }` or `null`. It is kept for retrying; on success `captured.text` is cleared to `""` while the rest stays (so the page can say the text may be incomplete). `GET /api/extractions/pending` shortens `captured.text` to 200 characters.
 - `extractedData` is `null` until the task completes. Every field the page did not state is `null` (`skills`, `contactEmails` and `contactPhones` are `[]`); nothing is guessed. Drafts stored before the contact fields existed do not have them. `department` is a department code chosen by Gemini from the fixed list, or `null` when unclear, and is `null` for a job read without Gemini. Drafter data stored before `department` existed still reads and confirms (missing `department` means `null`). `usedAi` and `aiModel` say whether Gemini contributed. It reads every page with the owner's own key (see "AI key"). A value from the site's own job data wins, except for experience and pay; Gemini fills the rest, only with values the page explicitly states. `department` is the one exception to the copy-from-the-page rule: it is chosen by judgement from the fixed list.
 - `error` is `{ "code", "message" } ` when `FAILED`, otherwise `null`. The message is a fixed, user-safe sentence and always points to manual entry. Show it as it is, above the manual form.
 - `jobId` is `null` until the task is confirmed.
-- `expiresAt` is 24 hours after creation, fixed.
+- `expiresAt` is 24 hours after creation for `LINK` tasks, and 30 days after creation for `EXTENSION` tasks.
 
 | `error.code` | Meaning |
 |---|---|
@@ -480,7 +490,7 @@ The task object (never contains the user id or raw page content):
 | `PAGE_TIMEOUT`, `NAVIGATION_FAILED` | The page could not be loaded in time |
 | `UNSUPPORTED_CONTENT` | The URL is not an HTML page (a PDF or download, for example) |
 | `JOB_LIST` | The page lists several jobs and none of them is its subject |
-| `NOTHING_EXTRACTED` | No job was found on the page, for example because it has closed, or the site answered 404 or 410 |
+| `NOTHING_EXTRACTED` | No job was found on the page, for example because it has closed, or the site answered 404 or 410; for captured text, Gemini said it is not about a job |
 | `AI_KEY_MISSING` | The Gemini key was removed before the page was read |
 | `AI_KEY_REJECTED` | Google refused the key |
 | `RATE_LIMITED` | The key's Gemini limit is reached; try again later |
@@ -499,12 +509,65 @@ Errors:
 | 400 | `URL_NOT_ALLOWED` | Loopback, private or link-local address, a port other than 80 or 443, an unsafe scheme, embedded credentials |
 | 409 | `AI_KEY_REQUIRED` | The caller has no working Gemini key. No task is created and nothing counts towards the limit. Checked after the address |
 | 422 | `SITE_RESTRICTED` | Restricted domain. This includes LinkedIn, except job pages, post pages and `lnkd.in` links when `LINKEDIN_EXTRACTION_ENABLED=true`. No task is created. `details` is `{ "manualEntry": true }`: the client should offer the manual form with the URL prefilled |
-| 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`), or has already created 50 tasks that have not yet expired, that is, in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`). Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
+| 429 | `EXTRACTION_LIMIT_REACHED` | The user already has 2 unfinished pasted-link tasks (`EXTRACTION_MAX_ACTIVE_PER_USER`; `EXTENSION` tasks do not count), or has already created 50 tasks in the last 24 hours (`EXTRACTION_MAX_TASKS_PER_USER_PER_DAY`), including extension tasks and dismissed tasks. Checked after the same-URL check, so resubmitting a URL that is already running returns that task instead |
 | 503 | `EXTRACTION_UNAVAILABLE` | The queue is unavailable (for example Redis is down), or the server has no `AI_KEY_ENCRYPTION_SECRET` |
+
+#### `POST /api/extractions/batch`
+
+For the browser extension: queue up to 10 captured LinkedIn posts in one request. Body:
+
+```json
+{
+  "posts": [
+    {
+      "clientId": "post-1",
+      "kind": "POST",
+      "sourceUrl": "https://www.linkedin.com/feed/update/urn:li:activity:123",
+      "text": "We're hiring a React Developer.",
+      "cutOff": false,
+      "author": "Asha R.",
+      "title": null,
+      "company": null,
+      "location": null,
+      "audience": "PUBLIC"
+    }
+  ]
+}
+```
+
+- `posts` has 1 to 10 items; `clientId` is 1 to 200 characters and unique in the request, returned unchanged. `text` is at most 20,000 characters and must not be empty for `POST`; `sourceUrl` may be `null` only for `POST`. `author`, `title`, `company` and `location` are `null` or at most 200 characters. Unknown fields are rejected.
+- Links: a `POST` must be a LinkedIn post address (`/posts/...` or `/feed/update/urn:li:activity|ugcPost|share:<digits>`, canonicalized), a `JOB` a LinkedIn job address (`/jobs/view/<id>` or a job list with `currentJobId`), else the post is refused with `LINK_NOT_ALLOWED`. The LinkedIn link rule applies whatever `LINKEDIN_EXTRACTION_ENABLED` is, because complete captured text is not opened in a browser. A `PAGE` follows the pasted-link rules, and any refusal becomes `LINK_NOT_ALLOWED`. A `JOB` with empty text while `LINKEDIN_EXTRACTION_ENABLED` is off is refused with `DESCRIPTION_NEEDED`.
+- The response is `{ "success": true, "data": { "results": [ ... ] } }` (`200`), one result per post in request order:
+
+```json
+{
+  "clientId": "post-1",
+  "outcome": "CREATED",
+  "taskId": "665f1c2e9b1e8a0012340001",
+  "error": null
+}
+```
+
+- `outcome` is `CREATED` (new `EXTENSION` task queued with lower priority), `PENDING` (an own extension task with that address that is not dismissed, expired or confirmed; for a post without a link, the same captured text in an unfinished or failed task), `ALREADY_ADDED` (an own non-deleted job with that address, or a confirmed own task with it), or `REFUSED` (`taskId` is `null`, `error` is `{ "code", "message" }` with one of `EXTRACTION_LIMIT_REACHED`, `LINK_NOT_ALLOWED`, `DESCRIPTION_NEEDED`).
+- Posts are handled one after another. The daily limit (50 tasks created in the last 24 hours, dismissed included) is checked per post, so a batch can create some and refuse the rest. The two-at-a-time limit applies to pasted links only.
+- If queueing a created task fails, the task is stored as `FAILED` with `QUEUE_UNAVAILABLE` and the result is still `CREATED`, so the card offers "Try again".
+- Whole-request errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 ORIGIN_NOT_ALLOWED`, `409 AI_KEY_REQUIRED` (no task is stored and nothing is queued), `503 EXTRACTION_UNAVAILABLE` (no queue or no encryption secret). The configured extension origin (`EXTENSION_ID`, 32 letters a-p; empty turns it off) is let through the origin guard for exactly this method and address, and nowhere else. `CORS` stays as it is.
+
+#### `GET /api/extractions/pending`
+
+`{ "success": true, "data": { "tasks": [ ... ], "pagination": { "page", "limit", "total", "totalPages" } } }`. Query: `page` (default 1), `limit` (default 20, at most 50). Returns the caller's own `EXTENSION` tasks that are not dismissed, not confirmed (`jobId` null) and not expired, newest first. Stale tasks are marked `FAILED` first (`QUEUED` after more than 2 hours, `PROCESSING` with `startedAt` older than 5 minutes). `captured.text` is shortened to 200 characters in the response. Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
+
+#### `POST /api/extractions/:id/retry`
+
+Reads a failed extension post again. The task must be the caller's own, unexpired `EXTENSION` task with status `FAILED`; otherwise `409 EXTRACTION_NOT_RETRYABLE` (a missing, dismissed, expired or someone else's task is `404`). Requires a working Gemini key (`409 AI_KEY_REQUIRED`) and the queue (`503 EXTRACTION_UNAVAILABLE`). Sets `QUEUED`, `queuedAt` and clears the error, then enqueues it with a new job id (`<taskId>-<current time in ms>`) so BullMQ runs it even if it remembers the old job id of the same task. Only changes a task that is still `FAILED`, so a double click enqueues once (the second gets `409 EXTRACTION_NOT_RETRYABLE`). Does not count towards the daily limit. Answers `200` with `{ "success": true, "data": { "task": { ... } } }`. If queueing fails the task is marked `FAILED` with `QUEUE_UNAVAILABLE` and the answer is `503`.
+
+#### `POST /api/extractions/:id/dismiss`
+
+Removes a pending card. The task must be the caller's own, unexpired `EXTENSION` task; otherwise `404`. Sets `dismissedAt` and clears `captured.text`; repeating it is fine. A dismissed task is `404` everywhere else (detail, events, confirm, retry) and is left out of `GET /api/extractions/pending`. Answers `204` with no body.
 
 #### `GET /api/extractions/:id`
 
-The task as it is now. The client polls this when the event stream is unavailable. Responds `200` with `{ "data": { "task": { ... } } }`. A task still unfinished after about 5 minutes is reported as `FAILED` with `TASK_TIMEOUT`. Errors: `400 VALIDATION_ERROR` (malformed id), `404 NOT_FOUND`.
+The task as it is now. The client polls this when the event stream is unavailable. Responds `200` with `{ "data": { "task": { ... } } }`. A task still unfinished after about 5 minutes is reported as `FAILED` with `TASK_TIMEOUT`; an extension post still `QUEUED` gets 2 hours waiting from `queuedAt`, and a `PROCESSING` extension post gets 5 minutes from `startedAt`. Errors: `400 VALIDATION_ERROR` (malformed id), `404 NOT_FOUND` (including dismissed tasks).
 
 #### `GET /api/extractions/:id/events`
 
@@ -521,9 +584,9 @@ Errors, sent as ordinary JSON before the stream starts: `400 VALIDATION_ERROR` (
 
 #### `POST /api/extractions/:id/confirm`
 
-The user's explicit confirmation. Body: the reviewed job fields, using the same rules as `POST /api/jobs` except that **`title`, `company` and `visibility` are required** (there is no default: nothing is published by accident) and **`sourceUrl` cannot be sent** (it is the task's URL). `department` is optional (code or `null`, default `null`). Requires a `COMPLETED` task of the caller. Creates the Job through the existing Jobs service and responds `201` with `{ "data": { "job": { ... } } }`. Confirming the same task again returns `200` with the same job and creates nothing.
+The user's explicit confirmation. Body: the reviewed job fields, using the same rules as `POST /api/jobs` except that **`title`, `company` and `visibility` are required** (there is no default: nothing is published by accident). `sourceUrl` is needed in the body only when the task has none (a post without a link), and is refused when the task already has one; both are `400 VALIDATION_ERROR` on `sourceUrl`, as is not sending it when required. `department` is optional (code or `null`, default `null`). Requires a `COMPLETED`, not dismissed task of the caller. When `audience` is `LIMITED`, only `PRIVATE` is accepted; anything else is `409 POST_NOT_PUBLIC` ("This post is not public on LinkedIn, so it can only be saved as private."). The post-not-public check and the community sharing check (`403 COMMUNITY_SHARING_NOT_ALLOWED`) run before the job id is claimed, so a refusal leaves the draft pending. Creates the Job through the existing Jobs service and responds `201` with `{ "data": { "job": { ... } } }`. Confirming the same task again returns `200` with the same job and creates nothing.
 
-Errors: `400 VALIDATION_ERROR`; `404 NOT_FOUND` (missing, expired or not the caller's); `409 EXTRACTION_NOT_COMPLETED` (still queued, processing or failed); `409 EXTRACTION_ALREADY_CONFIRMED` (the confirmed job has since been deleted).
+Errors: `400 VALIDATION_ERROR`; `403 COMMUNITY_SHARING_NOT_ALLOWED`; `404 NOT_FOUND` (missing, expired, dismissed or not the caller's); `409 EXTRACTION_NOT_COMPLETED` (still queued, processing or failed); `409 POST_NOT_PUBLIC`; `409 EXTRACTION_ALREADY_CONFIRMED` (the confirmed job has since been deleted).
 
 ### AI key
 

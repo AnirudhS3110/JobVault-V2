@@ -40,13 +40,21 @@ export function createExtractionProducer(
   queue.on('error', () => undefined);
 
   return {
-    async enqueue(taskId: string): Promise<void> {
+    async enqueue(taskId: string, options: { background?: boolean; retry?: number } = {}): Promise<void> {
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error('Queue timed out')), ENQUEUE_TIMEOUT_MS);
       });
+      const jobId = options.retry === undefined ? taskId : `${taskId}-${options.retry}`;
       try {
-        await Promise.race([queue.add('extract', { taskId }, { jobId: taskId }), timeout]);
+        await Promise.race([
+          queue.add(
+            'extract',
+            { taskId },
+            { jobId, ...(options.background === true && { priority: 10 }) },
+          ),
+          timeout,
+        ]);
       } finally {
         clearTimeout(timer);
       }

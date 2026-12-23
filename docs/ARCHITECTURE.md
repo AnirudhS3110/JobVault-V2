@@ -7,6 +7,7 @@ JobVault uses a feature-oriented architecture with layered responsibilities insi
 
 The system contains:
 - React frontend.
+- Browser extension for Chrome and Brave (Manifest V3): scans LinkedIn posts and jobs while the person scrolls, sends the ticked posts' text to the API, and shows them on Pending posts.
 - Express REST API.
 - MongoDB database.
 - Redis and BullMQ queue.
@@ -26,12 +27,12 @@ The Express API handles:
 - Bookmarks and application tracking.
 - HR contacts by company (`modules/contacts`, `docs/DECISIONS.md` AG): an aggregation over the jobs the caller can see, with the Jobs service's own visibility rule.
 - Dashboard statistics (`modules/dashboard`, built: counts derived from the caller's own Application and Job records on each request, no stored aggregates).
-- Extraction task creation and status retrieval.
+- Extraction task creation and status retrieval, including batch submission of captured LinkedIn posts from the browser extension (`/api/extractions/batch`), Pending posts (`/api/extractions/pending`) and retry/dismiss of failed or removed posts.
 - Communities: membership, roles, invite links, join requests, shared jobs, new-job counts and pictures (`modules/communities`, `docs/DECISIONS.md` AB and AF). The Jobs service owns the one rule for who can see a job; it asks `community-access.ts` about membership.
 
 The extraction worker handles:
 - Receiving extraction jobs from BullMQ.
-- Opening publicly accessible pages with its own Chromium, driven by Playwright (section 5).
+- Reading the captured text a browser-extension post already carries (no page opened), or opening the page for a link or an unfinished post.
 - Extracting metadata and page content.
 - Structuring information.
 - Reading the page's content with Gemini, using the key of the task's owner.
@@ -106,16 +107,16 @@ The worker is a separate process entry point within the server package initially
 
 ## 5. Extraction Architecture
 
-1. Client submits a job URL.
-2. API validates the URL and checks that the user has a working Gemini key (`409 AI_KEY_REQUIRED` otherwise, and no task).
-3. API creates an ExtractionTask record.
-4. API adds a task to BullMQ.
-5. API immediately returns the task ID.
-6. Worker processes the task.
-7. Worker updates the extraction result and task status.
-8. Client polls the extraction status endpoint.
-9. Client reviews and edits extracted information.
-10. Client confirms the job and selects visibility.
+1. Client submits a job URL (`POST /api/extractions`), or the browser extension submits up to 10 captured posts (`POST /api/extractions/batch`).
+2. API validates the URL or each post's link and fields. A pasted link also needs a working Gemini key (`409 AI_KEY_REQUIRED` otherwise, and no task); a batch checks the key once for the whole request.
+3. API creates an ExtractionTask record: `origin` `LINK` (24-hour expiry, at most two unfinished at once) or `EXTENSION` (30-day expiry, background queue priority 10, shared daily limit of 50 tasks created in the last 24 hours, kept for Pending posts until confirmed or dismissed).
+4. API adds a task to BullMQ (the payload is only the task id).
+5. API immediately returns the task ID, or the per-post batch results (`CREATED`, `PENDING`, `ALREADY_ADDED` or `REFUSED`).
+6. Worker processes the task. A task with complete captured text skips opening the page; a cut-off post tries its link first and falls back to the captured text when the link fails for a non-AI reason or yields no job.
+7. Worker updates the extraction result and task status. On success `captured.text` is cleared; on failure it stays for "Try again".
+8. Client polls the extraction status endpoint (or follows Server-Sent Events while on a task page); Pending posts refreshes itself every 4 seconds while a card is unfinished.
+9. Client reviews and edits extracted information, or opens a failed post's manual form prefilled from captured values.
+10. Client confirms the job and selects visibility (a `LIMITED` LinkedIn post can only be Private).
 11. API creates the Job record.
 
 Do not create a published Job automatically when extraction finishes.
@@ -124,7 +125,7 @@ Do not create a published Job automatically when extraction finishes.
 
 Restrictions are enforced in layers; a failure at any layer ends the task and the user is pointed to manual entry.
 
-1. **API:** URL syntax (http/https, ports 80 and 443, no credentials), literal private or loopback addresses and the **domain denylist**. A restricted domain is answered `422 SITE_RESTRICTED` and no task is created or queued. LinkedIn is restricted unless `LINKEDIN_EXTRACTION_ENABLED` is on, and then only job pages and public posts are accepted (see "Page readers").
+1. **API:** URL syntax (http/https, ports 80 and 443, no credentials), literal private or loopback addresses and the **domain denylist** for pasted links and `PAGE` posts. A restricted domain is answered `422 SITE_RESTRICTED` and no task is created or queued. LinkedIn is restricted unless `LINKEDIN_EXTRACTION_ENABLED` is on, and then only job pages and public posts are accepted (see "Page readers"). In a batch, a `POST` must be a LinkedIn post address and a `JOB` a LinkedIn job address using the same LinkedIn classifier regardless of `LINKEDIN_EXTRACTION_ENABLED` (complete captured text opens no page); refusals are per-post `LINK_NOT_ALLOWED`, or `DESCRIPTION_NEEDED` for an empty-text `JOB` while LinkedIn reading is off. Captured text is untrusted: Zod checks lengths and shapes on the API, plain text is stored and Gemini is told it is untrusted page text. The extension origin with the exact `EXTENSION_ID` is allowed through the origin guard only for `POST /api/extractions/batch`.
 2. **Worker, stage `URL_VALIDATED`:** the same checks again, DNS resolution (every address must be public) and the **robots.txt** check for the page's origin. Anything that cannot be established reliably fails closed as `SITE_RESTRICTED`, unless the Chrome reader is on, which does not consult robots.txt.
 3. **Worker, stage `OPENING_PAGE`:** Chromium reaches the network only through a local pinning proxy that resolves each host, validates the address and connects to that exact address. Every request is also checked in Playwright routing: denylist, scheme, redirect count, and robots.txt for main-frame navigations. A redirect to a restricted or non-public destination is blocked and the final URL is validated again.
    *As built:* Playwright does not run request handlers for the redirect legs of a navigation, so the page fetcher follows main-frame redirects itself (automatic redirects off) and authorizes every hop before it is requested; the browser is then sent to the last validated URL (`docs/DECISIONS.md` J10). Subresources and iframes are checked against the URL guard only, and images, media and fonts are never loaded.
@@ -161,8 +162,8 @@ The worker opens a page with one of two readers, chosen by `CHROME_READER_ENABLE
 - **When neither is used.** For a refused URL (`URL_BLOCKED`: private address, bad scheme or port) or a domain in `EXTRACTION_BLOCKED_DOMAINS`, including after a redirect.
 - **LinkedIn.** Only job pages (`/jobs/view/...`, or a job list with `?currentJobId=`), `/posts/...` and `/feed/update/urn:li:activity:<digits>`, over https on `linkedin.com`, `www` or a two-letter country host, reduced to one canonical URL. `lnkd.in` short links are looked up by the worker (`linkedin-short-link.ts`: one request, not followed) and the place they lead to is then checked and read like a submitted URL. Every other LinkedIn page stays restricted. These pages have their own small reader (`linkedin-extractor.ts`) instead of the general parser, because they always embed a sign-in form and comments; a page showing neither a job nor a post is `ACCESS_RESTRICTED`.
 - **SSRF.** Every connection of both readers goes through the guarded proxy: public addresses only, checked at the moment of connecting, the denylist, ports 80 and 443, 15 MB for one task. WebRTC may not go around it. For a LinkedIn task of the Chrome reader the proxy admits `linkedin.com`, and for no other task.
-- **Limits.** No cookies, accounts, stealth modes, proxy rotation or CAPTCHA solving.
-- **Switches.** `CHROME_READER_ENABLED` (worker) and `LINKEDIN_EXTRACTION_ENABLED` (API and worker; needs the first).
+- **Limits.** No cookies, accounts, stealth modes, proxy rotation or CAPTCHA solving. Pasted links wait at most 5 minutes and at most 2 unfinished pasted links exist per user; extension posts wait up to 2 hours in the queue and 30 days in storage, and share the 50-per-24-hours daily limit. Extension jobs use BullMQ priority 10, so a pasted link goes first.
+- **Switches.** `CHROME_READER_ENABLED` (worker), `LINKEDIN_EXTRACTION_ENABLED` (API and worker; needs the first), and `EXTENSION_ID` (API; the single browser-extension origin allowed on the batch endpoint; empty turns it off).
 
 ### Extraction Stages
 
@@ -207,6 +208,7 @@ client/src/
     applications/
     communities/
     extraction/
+    pending/
     profile/
   components/
     ui/
@@ -237,7 +239,7 @@ Use:
 
 - The API and the worker communicate **only through BullMQ and Redis**. The queue payload is the task id and nothing else (no URL, no user data, no secrets). The worker never calls the API and the API never calls the worker.
 - After saving a change, the worker publishes the task id on the Redis channel `extraction:changed`. Each API process subscribes once and reads the task from MongoDB, the source of truth, for each open stream. A lost message is covered by the client's 30-second poll.
-- For extraction the worker may access MongoDB for **ExtractionTask lifecycle data only** (status, stage, final URL, extracted data, error code and message). It never writes `userId`, `jobId` or `expiresAt`.
+- For extraction the worker may access MongoDB for **ExtractionTask lifecycle data only** (status, stage, startedAt when claiming, final URL, extracted data, error code and message, and clearing `captured.text` on success). It never writes `userId`, `jobId`, `expiresAt`, `dismissedAt`, `origin`, `audience` or the captured metadata.
 - For resumes it may read `Resume` and write only its `status`, `draft` and `errorCode` (`docs/MATCHING_PLAN.md` stage 3).
 - For matching it may read `MatchRun`, write its progress fields, and write and delete `JobMatch`. It gets the jobs' text from the run, never from Jobs.
 - For ranking by meaning it may read `SearchVector` and write its `vector` and the removal of its `text` (stage 4b).
@@ -250,7 +252,8 @@ Use:
 - Enforce resource ownership.
 - Protect private jobs.
 - Secure authentication cookies.
-- Restrict CORS to trusted origins.
+- Restrict CORS to trusted origins; allow the single configured extension origin (`EXTENSION_ID`) on `POST /api/extractions/batch` only.
+- Treat browser-extension captured text as untrusted input: validate with Zod, store and render as plain text, and clear it after a successful read.
 - Prevent SSRF in URL extraction.
 - Block private and loopback IP destinations.
 - Revalidate redirect destinations.
@@ -267,9 +270,9 @@ The architecture above is implemented as follows. Status and verification: `docs
 
 **Processes.** Two Node processes share one codebase and one MongoDB database: the **API** (`server/src/server.ts`, Express 5) and the **extraction worker** (`server/src/workers/extraction.worker.ts`, started with `npm run dev:worker` / `npm run start:worker`). They communicate **only through BullMQ and Redis**; the queue payload is `{ taskId }` and nothing else. The worker never calls the API and the API never calls the worker. The API runs without Redis (only the extraction endpoints then answer `503 EXTRACTION_UNAVAILABLE`); the worker requires `REDIS_URL` and `MONGODB_URI` and reads none of the Google or session variables.
 
-**API.** `createApp()` mounts, in this order, helmet, CORS (only `CLIENT_URL`, credentials on), request logging, a 1 MB JSON parser, the MongoDB-backed session (`jobvault.sid`), Passport, then `/api/health`, `/api/auth`, `/api/jobs`, `/api/applications`, `/api/communities`, `/api/dashboard`, `/api/extractions`, `/api/ai-key`, the 404 handler and the central error handler. Each feature module has routes, a thin controller, a service and Zod validation; there is no repository layer. Every route requires a session and acts on the signed-in user, except `GET /api/health`, the two Google sign-in endpoints and `POST /api/auth/logout` (public and idempotent).
+**API.** `createApp()` mounts, in this order, helmet, CORS (only `CLIENT_URL`, credentials on), request logging, a 1 MB JSON parser, the MongoDB-backed session (`jobvault.sid`), Passport, then `/api/health`, `/api/auth`, `/api/jobs`, `/api/applications`, `/api/communities`, `/api/dashboard`, `/api/extractions`, `/api/ai-key`, the 404 handler and the central error handler. The origin guard before the JSON parser admits `CLIENT_URL` and, for exactly `POST /api/extractions/batch`, `chrome-extension://<EXTENSION_ID>`. Each feature module has routes, a thin controller, a service and Zod validation; there is no repository layer. Every route requires a session and acts on the signed-in user, except `GET /api/health`, the two Google sign-in endpoints and `POST /api/auth/logout` (public and idempotent).
 
-**Extraction as built.** (1) The API validates the URL and the restricted-domain list, creates an `ExtractionTask` and enqueues its id; it answers at once and the frontend polls. (2) The worker claims the task, re-validates, checks `robots.txt`, opens the page in Playwright Chromium through a per-task guarded proxy that resolves each host, validates every address and connects only to the validated address, follows main-frame redirects itself with every hop authorized first, reads JSON-LD, metadata and visible text, asks Gemini to read them, checks each value, validates the draft with Zod and stores it on the task. (3) The user reviews the draft and calls `POST /api/extractions/:id/confirm`, which **creates the Job through the existing Jobs service** (`createJob`), idempotently, with the visibility the user chose. A Job is never created by the worker. The worker may write only `ExtractionTask` lifecycle fields and the `status` of an `AiKey`; ESLint forbids it from importing the Jobs and Applications modules.
+**Extraction as built.** (1) The API validates the URL and the restricted-domain list, creates an `ExtractionTask` and enqueues its id; it answers at once and the frontend polls. (1b) The browser extension (Chrome/Brave, Manifest V3) sends up to 10 captured posts to `POST /api/extractions/batch`; the API validates each link and text, stores extension tasks (30-day expiry, background queue priority 10) and answers per-post results; `GET /api/extractions/pending` lists them for the Pending posts page, and failed posts can be retried or dismissed. (2) The worker claims the task, re-validates, checks `robots.txt`, opens the page in Playwright Chromium through a per-task guarded proxy that resolves each host, validates every address and connects only to the validated address, follows main-frame redirects itself with every hop authorized first, reads JSON-LD, metadata and visible text, asks Gemini to read them, checks each value, validates the draft with Zod and stores it on the task. When the task carries complete captured text, the worker skips opening the page, robots and short-link checks and sends that text through the same Gemini step and checks; a cut-off post tries its link first and falls back to captured text when the link fails for a non-AI reason or yields no job. (3) The user reviews the draft and calls `POST /api/extractions/:id/confirm`, which **creates the Job through the existing Jobs service** (`createJob`), idempotently, with the visibility the user chose (a `LIMITED` post can only be Private). A Job is never created by the worker. The worker may write only `ExtractionTask` lifecycle fields (including clearing `captured.text` on success) and the `status` of an `AiKey`; ESLint forbids it from importing the Jobs and Applications modules. The Pending posts page (`/pending`) refreshes every 4 seconds while a card is unfinished and stops when all are done.
 
 **Queue and Redis.** Queue `extraction`; two attempts with exponential backoff for transient faults only; worker concurrency 2 by default with a limit of 10 starts per minute; Redis for development from `docker-compose.yml` (`redis:7-alpine`, append-only file, `noeviction`, 256 MB, bound to `127.0.0.1`). Details: `docs/PROJECT_STATUS.md` §3.5.
 

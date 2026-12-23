@@ -15,6 +15,7 @@ import {
 } from './extraction.processor.js';
 import { createGeminiExtractor, type JobReading, type JobReadResult } from './gemini.client.js';
 import type { RobotsDecision } from './robots.service.js';
+import type { ICapturedPost } from './extraction.model.js';
 
 const URL_OK = 'https://careers.example.com/jobs/42';
 
@@ -212,7 +213,7 @@ describe('boundary: the worker never creates or reads Jobs', () => {
   });
 
   it('does not import the jobs or applications modules', () => {
-    const files = ['extraction.processor.ts', 'browser-host.ts', 'chrome-reader.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'page-text.ts', 'job-data.ts', 'read-job-page.ts', 'gemini.client.ts', 'gemini.answer.ts', 'gemini.prompt.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
+    const files = ['extraction.processor.ts', 'browser-host.ts', 'chrome-reader.ts', 'linkedin-extractor.ts', 'linkedin-short-link.ts', 'extractors.ts', 'page-text.ts', 'job-data.ts', 'read-job-page.ts', 'captured-page.ts', 'gemini.client.ts', 'gemini.answer.ts', 'gemini.prompt.ts', 'extraction.data.ts', '../ai/gemini.config.ts', '../ai/gemini.runner.ts', '../ai/gemini.transport.ts', '../ai/gemini.types.ts', '../ai-keys/user-key.reader.ts'];
     for (const file of files) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = source.split('\n').filter((line) => /^\s*(import|export)\b.*from\s/.test(line));
@@ -905,6 +906,253 @@ describe('announcing changes', () => {
     expect((await stored(id)).status).toBe('COMPLETED');
     expect(r.events).toContainEqual({ taskId: id, stage: 'NOTIFY', outcome: 'failed' });
     expect(JSON.stringify(r.events)).not.toContain('secret');
+  });
+});
+
+describe('captured text from the browser extension', () => {
+  const savedText = 'We are hiring a React Developer in Bengaluru. Send your resume to hr@acme.example.';
+  const captured = (overrides: Partial<ICapturedPost> = {}): ICapturedPost => ({
+    kind: 'POST',
+    text: savedText,
+    cutOff: false,
+    author: 'Asha R.',
+    title: null,
+    company: null,
+    location: null,
+    ...overrides,
+  });
+  async function newCapturedTask(
+    post: ICapturedPost,
+    sourceUrl: string | null = null,
+  ): Promise<string> {
+    const task = await ExtractionTask.create({
+      userId: new mongoose.Types.ObjectId(),
+      origin: 'EXTENSION',
+      sourceUrl,
+      captured: post,
+    });
+    return task.id;
+  }
+
+  it('reads complete captured text without opening a page, robots or a short link', async () => {
+    const id = await newCapturedTask(captured());
+    const r = rig({ aiResult: answer({ title: 'React Developer', company: 'Acme' }) });
+    const resolveShortLink = vi.fn(() => Promise.resolve(URL_OK));
+    r.deps.resolveShortLink = resolveShortLink;
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(task).toMatchObject({
+      status: 'COMPLETED',
+      stage: 'COMPLETED',
+      extractedData: { title: 'React Developer', company: 'Acme' },
+    });
+    expect(task.captured).toMatchObject({ kind: 'POST', cutOff: false, author: 'Asha R.', text: '' });
+    expect(r.fetched).toEqual([]);
+    expect(r.robotsCalls).toEqual([]);
+    expect(resolveShortLink).not.toHaveBeenCalled();
+    expect(r.events.map((event) => event.stage)).toEqual(['EXTRACTING_METADATA', 'NORMALIZING', 'COMPLETED']);
+    expect(String(r.ai.extract.mock.calls[0]?.[0])).toContain('Page title: LinkedIn post by Asha R.');
+    expect(String(r.ai.extract.mock.calls[0]?.[0])).toContain(savedText);
+  });
+
+  it('sets startedAt when claiming the task', async () => {
+    const id = await newCapturedTask(captured());
+    const before = Date.now();
+
+    await processExtractionTask(id, rig().deps);
+
+    const task = await stored(id);
+    expect(task.startedAt).toBeInstanceOf(Date);
+    expect(task.startedAt?.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('reads a job captured by the extension with its title, company and place', async () => {
+    const id = await newCapturedTask(
+      captured({
+        kind: 'JOB',
+        text: 'Build APIs.',
+        author: null,
+        title: 'Backend Engineer',
+        company: 'Acme',
+        location: 'Remote',
+      }),
+      URL_OK,
+    );
+    const r = rig();
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).extractedData).toMatchObject({
+      title: 'Backend Engineer',
+      company: 'Acme',
+      location: 'Remote',
+      description: 'Build APIs.',
+    });
+    expect(r.fetched).toEqual([]);
+  });
+
+  it('passes an email address in captured text through the Gemini check into contactEmails', async () => {
+    const text = 'We are hiring. Send your resume to hr@acme.example.';
+    const id = await newCapturedTask(captured({ text }));
+    const raw = { pageKind: 'ONE_JOB', contactEmails: ['hr@acme.example'] };
+    const ai = createGeminiExtractor({
+      transport: { generate: () => Promise.resolve(JSON.stringify(raw)) },
+      models: ['m'],
+    });
+    const r = rig();
+    r.deps.aiFor = () => Promise.resolve(ai);
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).extractedData).toMatchObject({
+      contactEmails: ['hr@acme.example'],
+      description: text,
+    });
+  });
+
+  it('opens the link when captured text is empty', async () => {
+    const id = await newCapturedTask(captured({ kind: 'JOB', text: '', title: null }), URL_OK);
+    const r = rig();
+
+    await processExtractionTask(id, r.deps);
+
+    expect(r.fetched).toEqual([URL_OK]);
+    expect((await stored(id)).extractedData).toMatchObject({ title: 'Backend Engineer', company: 'Acme Corp' });
+  });
+
+  it('reads a cut-off post from its link first, and clears the captured text on success', async () => {
+    const id = await newCapturedTask(captured({ cutOff: true, text: 'Fallback text' }), URL_OK);
+    const r = rig();
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(r.fetched).toEqual([URL_OK]);
+    expect(task).toMatchObject({ status: 'COMPLETED', captured: { text: '' } });
+    expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', company: 'Acme Corp' });
+    expect(String(r.ai.extract.mock.calls[0]?.[0])).not.toContain('Fallback text');
+  });
+
+  it('reads the captured text when a cut-off post has no link', async () => {
+    const id = await newCapturedTask(captured({ cutOff: true }), null);
+    const r = rig();
+    const resolveShortLink = vi.fn(() => Promise.resolve(URL_OK));
+    r.deps.resolveShortLink = resolveShortLink;
+
+    await processExtractionTask(id, r.deps);
+
+    expect(r.fetched).toEqual([]);
+    expect(r.robotsCalls).toEqual([]);
+    expect(resolveShortLink).not.toHaveBeenCalled();
+    expect((await stored(id)).status).toBe('COMPLETED');
+  });
+
+  it('reads the captured text when opening a cut-off link fails for a non-AI reason', async () => {
+    const id = await newCapturedTask(captured({ cutOff: true }), URL_OK);
+    const r = rig({ fetchError: new PageFetchError('ACCESS_RESTRICTED') });
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(r.fetched).toEqual([URL_OK]);
+    expect(task.status).toBe('COMPLETED');
+    expect(task.captured).toMatchObject({ text: '' });
+    expect(r.events).toContainEqual({ taskId: id, stage: 'LINK_NOT_READ', outcome: 'ACCESS_RESTRICTED' });
+  });
+
+  it('reads the captured text when an unexpected link failure happens, and logs no details of it', async () => {
+    const id = await newCapturedTask(captured({ cutOff: true }), URL_OK);
+    const r = rig({ fetchError: new Error('browser crashed at secret-place') });
+
+    await processExtractionTask(id, r.deps);
+
+    expect((await stored(id)).status).toBe('COMPLETED');
+    expect(r.events).toContainEqual({ taskId: id, stage: 'LINK_NOT_READ', outcome: 'unexpected error' });
+    expect(JSON.stringify(r.events)).not.toContain('secret-place');
+  });
+
+  it('does not read the captured text when the link was read but saving the draft failed', async () => {
+    const id = await newCapturedTask(captured({ cutOff: true }), URL_OK);
+    const r = rig();
+    const updateOne = ExtractionTask.updateOne.bind(ExtractionTask);
+    const spy = vi.spyOn(ExtractionTask, 'updateOne').mockImplementation(((filter: object, change: { $set?: { status?: string } }) => {
+      if (change.$set?.status === 'COMPLETED') {
+        throw new Error('database down');
+      }
+      return updateOne(filter, change);
+    }) as typeof ExtractionTask.updateOne);
+
+    await processExtractionTask(id, r.deps, { attempt: 1, maxAttempts: 1 });
+    spy.mockRestore();
+
+    expect(r.ai.extract).toHaveBeenCalledTimes(1);
+    expect(await stored(id)).toMatchObject({ status: 'FAILED', errorCode: 'WORKER_ERROR', captured: { text: savedText } });
+  });
+
+  it.each(['NO_JOB', 'JOB_LIST'] as const)(
+    'reads the captured text when the opened page yields %s',
+    async (pageKind) => {
+      const id = await newCapturedTask(captured({ cutOff: true, text: 'Captured fallback' }), URL_OK);
+      const r = rig({ page: { html: bareJobPage, finalUrl: URL_OK, status: 200 } });
+      r.ai.extract.mockResolvedValueOnce(answer({}, { pageKind }));
+      r.ai.extract.mockResolvedValueOnce(answer({ title: 'Fallback Designer' }));
+
+      await processExtractionTask(id, r.deps);
+
+      const task = await stored(id);
+      expect(r.fetched).toEqual([URL_OK]);
+      expect(task.status).toBe('COMPLETED');
+      expect(task.extractedData).toMatchObject({ title: 'Fallback Designer' });
+      expect(task.captured).toMatchObject({ text: '' });
+    },
+  );
+
+  it.each<[string, RigOptions, ExtractionErrorCode]>([
+    ['AI_KEY_MISSING', { withoutKey: true }, 'AI_KEY_MISSING'],
+    ['AI_KEY_REJECTED', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, aiResult: { ok: false, reason: 'AUTH' } }, 'AI_KEY_REJECTED'],
+    ['RATE_LIMITED', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, aiResult: { ok: false, reason: 'RATE_LIMIT' } }, 'RATE_LIMITED'],
+    ['AI_UNAVAILABLE', { page: { html: bareJobPage, finalUrl: URL_OK, status: 200 }, aiResult: { ok: false, reason: 'FAILED' } }, 'AI_UNAVAILABLE'],
+  ])('does not fall back to captured text when the link fails with %s', async (_name, options, code) => {
+    const id = await newCapturedTask(captured({ cutOff: true }), URL_OK);
+    const r = rig(options);
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(task).toMatchObject({ status: 'FAILED', stage: 'FAILED', errorCode: code });
+    expect(task.captured).toMatchObject({ text: savedText });
+  });
+
+  it('fails with NOTHING_EXTRACTED and keeps the text when Gemini says the post is no job', async () => {
+    const id = await newCapturedTask(captured(), null);
+    const r = rig({ aiResult: answer({}, { pageKind: 'NO_JOB' }) });
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(task).toMatchObject({ status: 'FAILED', stage: 'FAILED', errorCode: 'NOTHING_EXTRACTED' });
+    expect(task.captured).toMatchObject({ text: savedText });
+    expect(r.fetched).toEqual([]);
+  });
+
+  it('turns a post naming several jobs into a draft with its text as the description', async () => {
+    const id = await newCapturedTask(captured({ text: 'We are hiring two developers.' }), null);
+    const r = rig({ aiResult: answer({}, { pageKind: 'JOB_LIST' }) });
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(task.status).toBe('COMPLETED');
+    expect(task.extractedData).toMatchObject({
+      title: null,
+      company: null,
+      description: 'We are hiring two developers.',
+      usedAi: false,
+      aiModel: null,
+    });
+    expect(task.captured).toMatchObject({ text: '' });
   });
 });
 

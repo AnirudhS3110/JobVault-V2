@@ -6,7 +6,10 @@ import {
   EXTRACTION_STAGES,
   EXTRACTION_STATUSES,
   EXTRACTION_TASK_TTL_MS,
+  EXTENSION_TASK_TTL_MS,
+  MAX_QUEUE_WAIT_MS,
   ExtractionTask,
+  type ICapturedPost,
 } from './extraction.model.js';
 
 function base(): { userId: mongoose.Types.ObjectId; sourceUrl: string } {
@@ -113,6 +116,69 @@ describe('ExtractionTask model', () => {
     const task = await ExtractionTask.create({ ...base(), jobId });
 
     expect(task.jobId?.toString()).toBe(jobId.toString());
+  });
+
+  it('starts as a LINK task with the new defaults', async () => {
+    const before = Date.now();
+    const task = await ExtractionTask.create(base());
+
+    expect(task.origin).toBe('LINK');
+    expect(task.audience).toBe('UNKNOWN');
+    expect(task.captured).toBeNull();
+    expect(task.dismissedAt).toBeNull();
+    expect(task.startedAt).toBeNull();
+    expect(task.queuedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(task.queuedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('accepts an EXTENSION task without a source URL, with captured text, 30-day expiry and audience', async () => {
+    const before = Date.now();
+    const captured: ICapturedPost = {
+      kind: 'POST',
+      text: 'We are hiring a Backend Engineer.',
+      cutOff: false,
+      author: 'Asha R.',
+      title: null,
+      company: null,
+      location: null,
+    };
+    const task = await ExtractionTask.create({
+      userId: new mongoose.Types.ObjectId(),
+      origin: 'EXTENSION',
+      sourceUrl: null,
+      captured,
+      audience: 'LIMITED',
+      dismissedAt: new Date(),
+      startedAt: new Date(),
+    });
+
+    expect(EXTENSION_TASK_TTL_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(MAX_QUEUE_WAIT_MS).toBe(2 * 60 * 60 * 1000);
+    expect(task.sourceUrl).toBeNull();
+    expect(task.captured).toMatchObject(captured);
+    expect(task.audience).toBe('LIMITED');
+    expect(task.origin).toBe('EXTENSION');
+    expect(task.expiresAt.getTime()).toBeGreaterThanOrEqual(before + EXTENSION_TASK_TTL_MS - 1000);
+    expect(task.expiresAt.getTime()).toBeGreaterThan(before + 29 * 24 * 60 * 60 * 1000);
+  });
+
+  it('requires sourceUrl for a LINK task but not an EXTENSION task', async () => {
+    await expect(
+      ExtractionTask.create({ userId: new mongoose.Types.ObjectId(), origin: 'LINK' }),
+    ).rejects.toThrow(/validation failed/i);
+    await expect(
+      ExtractionTask.create({ userId: new mongoose.Types.ObjectId(), origin: 'EXTENSION', sourceUrl: null }),
+    ).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['origin', 'CHROME'],
+    ['audience', 'PRIVATE'],
+    ['captured', { kind: 'COMMENT', text: 'x', cutOff: false, author: null, title: null, company: null, location: null }],
+  ])('rejects an unknown %s', async (field, value) => {
+    await expect(ExtractionTask.create({ ...base(), origin: 'EXTENSION', sourceUrl: null, [field]: value })).rejects.toThrow(
+      /validation failed/i,
+    );
   });
 
   it('builds the cleanup TTL index on expiresAt and the per-user list index', async () => {

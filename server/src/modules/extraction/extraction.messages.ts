@@ -6,6 +6,22 @@ const NOT_FINISHED = 'Reading the link did not finish. Try again, or enter the d
 /** Shown when a link is submitted without a working key, and when a task finds that it is gone. */
 export const AI_KEY_REQUIRED_MESSAGE = 'Reading links needs a working Gemini key. Add one, or enter the details yourself.';
 
+/** Shown when the daily extraction limit is reached, for pasted links and for a batch. */
+export const EXTRACTION_LIMIT_REACHED_MESSAGE =
+  'You have reached the extraction limit. Wait for current extractions to finish, or enter the job manually.';
+
+/** A browser-extension refusal for a post or page link that is not the kind it claims to be. */
+export const LINK_NOT_ALLOWED_MESSAGE = "This link can't be read. Use a link to a LinkedIn post or job.";
+
+/** A job sent without text while LinkedIn pages cannot be opened. */
+export const DESCRIPTION_NEEDED_MESSAGE = 'Open this job on LinkedIn once, so that its description can be read.';
+
+/** A post only a limited LinkedIn audience can see. */
+export const POST_NOT_PUBLIC_MESSAGE = 'This post is not public on LinkedIn, so it can only be saved as private.';
+
+/** Only a failed extension post can be read again. */
+export const EXTRACTION_NOT_RETRYABLE_MESSAGE = 'Only a failed post can be tried again.';
+
 /**
  * The only text a user ever sees for a failed extraction. Fixed sentences: raw errors, URLs and
  * stack traces never reach the task document or the API response.

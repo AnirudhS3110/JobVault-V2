@@ -89,21 +89,29 @@ Implementation notes:
 
 ## 4. ExtractionTask
 
-Represents a background URL extraction operation.
+Represents a background URL extraction operation, or a LinkedIn post the browser extension sent to JobVault.
 
 Fields:
 - _id
 - userId: ObjectId -> User
-- sourceUrl: string
+- origin: LINK | EXTENSION
+- sourceUrl: string | null (null only for EXTENSION posts without a link)
 - status: QUEUED | PROCESSING | COMPLETED | FAILED
 - stage: string
 - extractedData: object | null
+- captured: object | null (kind, text, cutOff, author, title, company, location)
+- audience: PUBLIC | LIMITED | UNKNOWN
+- errorCode: string | null
 - errorMessage: string | null
+- jobId: ObjectId -> Job | null
+- dismissedAt: Date | null
+- queuedAt: Date
+- startedAt: Date | null
 - createdAt
 - updatedAt
-- expiresAt: Date | null
+- expiresAt: Date
 
-Extraction results are temporary until the user confirms and saves the job.
+Extraction results are temporary until the user confirms and saves the job. A LINK task expires 24 hours after creation; an EXTENSION task expires after 30 days. `captured.text` is the one exception to never storing raw page content: it is the untrusted text the extension sent, kept until reading succeeds (then cleared to an empty string) or the task is dismissed.
 
 Do not store secrets or raw API keys in this collection.
 
@@ -352,18 +360,24 @@ Model file: `server/src/modules/extraction/extraction.model.ts` (verified field 
 | Field | Type and default | Notes |
 |---|---|---|
 | `userId` | ObjectId -> User, required | never returned by the API |
-| `sourceUrl` | string, required, trimmed | canonical URL with the fragment removed; also the same-URL de-duplication key |
+| `origin` | `LINK` \| `EXTENSION`, required, default `LINK` | old documents without it are read as `LINK` |
+| `sourceUrl` | string (trimmed) or `null`, default `null`; required unless `origin` is `EXTENSION` | canonical URL with the fragment removed; `null` only for an extension post without a link; also the same-URL de-duplication key |
 | `finalUrl` | string or `null`, default `null` | **addition.** The URL after redirects, once the page was opened |
 | `status` | `QUEUED` \| `PROCESSING` \| `COMPLETED` \| `FAILED`, required, default `QUEUED` | |
 | `stage` | `QUEUED` \| `URL_VALIDATED` \| `OPENING_PAGE` \| `EXTRACTING_METADATA` \| `NORMALIZING` \| `COMPLETED` \| `FAILED`, required, default `QUEUED` | coarse steps; no percentage |
-| `extractedData` | mixed (object) or `null`, default `null` | the draft; validated by Zod (`extraction.data.ts`) before it is written; every value the page did not state is `null`; never raw page content |
-| `errorCode` | one of `SITE_RESTRICTED`, `ACCESS_RESTRICTED`, `URL_BLOCKED`, `PAGE_TIMEOUT`, `NAVIGATION_FAILED`, `UNSUPPORTED_CONTENT`, `NOTHING_EXTRACTED`, `TASK_TIMEOUT`, `WORKER_ERROR`, `QUEUE_UNAVAILABLE`, or `null` | **addition** |
+| `extractedData` | mixed (object) or `null`, default `null` | the draft; validated by Zod (`extraction.data.ts`) before it is written; every value the page did not state is `null`; no raw page content |
+| `captured` | `{ kind, text, cutOff, author, title, company, location }` or `null`, default `null` | **addition.** What the extension read from the post; `kind` is `POST`, `JOB` or `PAGE`; `text` is at most 20,000 characters of plain text and is the one exception to storing raw page content; the worker clears `text` to `""` on success; kept on failure |
+| `audience` | `PUBLIC` \| `LIMITED` \| `UNKNOWN`, default `UNKNOWN` | **addition.** Who could see the post on LinkedIn; old documents without it are read as `UNKNOWN` |
+| `errorCode` | one of `SITE_RESTRICTED`, `ACCESS_RESTRICTED`, `URL_BLOCKED`, `PAGE_TIMEOUT`, `NAVIGATION_FAILED`, `UNSUPPORTED_CONTENT`, `JOB_LIST`, `NOTHING_EXTRACTED`, `AI_KEY_MISSING`, `AI_KEY_REJECTED`, `RATE_LIMITED`, `AI_UNAVAILABLE`, `TASK_TIMEOUT`, `WORKER_ERROR`, `QUEUE_UNAVAILABLE`, or `null` | **addition** |
 | `errorMessage` | string or `null`, default `null` | a fixed user-safe sentence for `errorCode`; raw errors are never stored |
 | `jobId` | ObjectId -> Job or `null`, default `null` | **addition.** Set when the user confirms; makes confirmation idempotent. The worker never writes it |
-| `expiresAt` | Date, **required**, default creation time + 24 h | section 4 allows `null`; as built it is always set. Never written by the worker |
+| `dismissedAt` | Date or `null`, default `null` | **addition.** Set by Remove; dismissed tasks are hidden on every other endpoint but kept so the daily limit cannot be reset. Old documents without it are read as not dismissed |
+| `queuedAt` | Date, default creation time | **addition.** Last time the task was put in the queue; an extension task queued longer than 2 hours is reported as timed out |
+| `startedAt` | Date or `null`, default `null` | **addition.** When the worker claimed it; a processing task older than 5 minutes is reported as timed out |
+| `expiresAt` | Date, **required**, default creation time + 24 h (`LINK`) or + 30 days (`EXTENSION`) | section 4 allows `null`; as built it is always set. Never written by the worker |
 | `createdAt`, `updatedAt` | timestamps | |
 
-Indexes: TTL `{ expiresAt: 1 }` with `expireAfterSeconds: 0` (MongoDB removes expired tasks asynchronously, so **the application enforces expiry on every read, on confirm, on the worker's claim, and in the limits**; the index only cleans up), and `{ userId: 1, createdAt: -1 }` (the active-task limit, the daily cap, the same-URL check). Built by `ExtractionTask.init()` in `server.ts` and in the worker entry. There is no delete endpoint (deleting would let a user reset the 20-per-24-hours cap).
+Indexes: TTL `{ expiresAt: 1 }` with `expireAfterSeconds: 0` (MongoDB removes expired tasks asynchronously, so **the application enforces expiry on every read, on confirm, on retry, on dismiss, on the worker's claim, and in the limits**; the index only cleans up), and `{ userId: 1, createdAt: -1 }` (the active-task limit, the 24-hour daily cap, the same-URL and same-captured-text checks, and Pending posts listing). Built by `ExtractionTask.init()` in `server.ts` and in the worker entry. There is no delete endpoint (deleting would let a user reset the 50-per-24-hours cap).
 
 ### Dashboard 
 

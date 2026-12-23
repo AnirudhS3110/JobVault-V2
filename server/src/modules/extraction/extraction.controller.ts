@@ -6,6 +6,8 @@ import type { ExtractionStreams } from './extraction.stream.js';
 import {
   confirmExtractionSchema,
   extractionIdParamsSchema,
+  pendingQuerySchema,
+  submitBatchSchema,
   submitExtractionSchema,
 } from './extraction.validation.js';
 
@@ -19,8 +21,12 @@ function currentUserId(req: Request): string {
 
 export function createExtractionHandlers(service: ExtractionService, streams: ExtractionStreams | null): {
   submit: RequestHandler;
+  batch: RequestHandler;
+  pending: RequestHandler;
   get: RequestHandler;
   events: RequestHandler;
+  retry: RequestHandler;
+  dismiss: RequestHandler;
   confirm: RequestHandler;
 } {
   return {
@@ -28,6 +34,16 @@ export function createExtractionHandlers(service: ExtractionService, streams: Ex
       const { url } = submitExtractionSchema.parse(req.body);
       const { task, created } = await service.submitExtraction(currentUserId(req), url);
       res.status(created ? 202 : 200).json({ success: true, data: { task } });
+    },
+    batch: async (req, res) => {
+      const { posts } = submitBatchSchema.parse(req.body);
+      const results = await service.submitBatch(currentUserId(req), posts);
+      res.status(200).json({ success: true, data: { results } });
+    },
+    pending: async (req, res) => {
+      const query = pendingQuerySchema.parse(req.query);
+      const data = await service.listPending(currentUserId(req), query);
+      res.status(200).json({ success: true, data });
     },
     get: async (req, res) => {
       const { id } = extractionIdParamsSchema.parse(req.params);
@@ -43,6 +59,16 @@ export function createExtractionHandlers(service: ExtractionService, streams: Ex
         throw new AppError(503, 'EXTRACTION_UNAVAILABLE', EXTRACTION_ERROR_MESSAGES.QUEUE_UNAVAILABLE);
       }
       streams.open({ userId, taskId: id, read: () => service.getExtraction(userId, id), res });
+    },
+    retry: async (req, res) => {
+      const { id } = extractionIdParamsSchema.parse(req.params);
+      const task = await service.retryExtraction(currentUserId(req), id);
+      res.status(200).json({ success: true, data: { task } });
+    },
+    dismiss: async (req, res) => {
+      const { id } = extractionIdParamsSchema.parse(req.params);
+      await service.dismissExtraction(currentUserId(req), id);
+      res.status(204).end();
     },
     confirm: async (req, res) => {
       const { id } = extractionIdParamsSchema.parse(req.params);

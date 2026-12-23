@@ -32,6 +32,7 @@ export default defineConfig([
       'src/modules/extraction/job-data.ts',
       'src/modules/extraction/page-text.ts',
       'src/modules/extraction/read-job-page.ts',
+      'src/modules/extraction/captured-page.ts',
       'src/modules/extraction/extraction.data.ts',
       'src/modules/extraction/gemini.*.ts',
       'src/modules/ai/**/*.ts',

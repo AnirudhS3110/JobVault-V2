@@ -17,7 +17,12 @@ export function csrfGuard(req: Request, _res: Response, next: NextFunction): voi
 
   const origin = req.get('origin');
   if (origin !== undefined) {
-    if (origin !== new URL(env.CLIENT_URL).origin) {
+    const isExtensionBatch =
+      env.EXTENSION_ID !== null &&
+      req.method === 'POST' &&
+      req.originalUrl.split('?')[0] === '/api/extractions/batch' &&
+      origin === `chrome-extension://${env.EXTENSION_ID}`;
+    if (!isExtensionBatch && origin !== new URL(env.CLIENT_URL).origin) {
       next(new AppError(403, 'ORIGIN_NOT_ALLOWED', 'Request origin is not allowed'));
       return;
     }

@@ -307,7 +307,7 @@ describe('POST /api/extractions', () => {
     expect((await submit(limited.alice, 'https://example.com/jobs/3')).status).toBe(202);
   });
 
-  it('limits the tasks a user may create in 24 hours, and only counts unexpired ones', async () => {
+  it('limits the tasks a user may create in 24 hours, counting expired ones and freeing the slot after 24 hours', async () => {
     const limited = await harness({ extraction: { limits: { maxActivePerUser: 10, maxTasksPerUserPerDay: 3 } } });
     const ids: string[] = [];
     for (const n of [1, 2, 3]) {
@@ -319,7 +319,15 @@ describe('POST /api/extractions', () => {
     expect(blocked.status).toBe(429);
     expect((blocked.body as ErrorBody).error.code).toBe('EXTRACTION_LIMIT_REACHED');
 
+    // Expiry no longer frees the daily slot: only tasks older than 24 hours leave the count.
     await ExtractionTask.updateOne({ _id: ids[0] }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await submit(limited.alice, 'https://example.com/jobs/4')).status).toBe(429);
+
+    await ExtractionTask.updateOne(
+      { _id: ids[0] },
+      { $set: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } },
+      { overwriteImmutable: true },
+    );
     expect((await submit(limited.alice, 'https://example.com/jobs/4')).status).toBe(202);
   });
 

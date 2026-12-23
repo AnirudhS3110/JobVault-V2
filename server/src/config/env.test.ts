@@ -95,6 +95,37 @@ describe('LINKEDIN_EXTRACTION_ENABLED', () => {
   });
 });
 
+describe('EXTENSION_ID', () => {
+  const DEFAULT_EXTENSION_ID = 'dkbeagedmaoafbmjlfebanbjnopghmdc';
+
+  it('defaults to the JobVault extension ID when unset', async () => {
+    vi.stubEnv('EXTENSION_ID', undefined);
+
+    expect((await loadEnv()).EXTENSION_ID).toBe(DEFAULT_EXTENSION_ID);
+  });
+
+  it('is null when empty, turning the extension origin off', async () => {
+    vi.stubEnv('EXTENSION_ID', '');
+
+    expect((await loadEnv()).EXTENSION_ID).toBeNull();
+  });
+
+  it('accepts 32 letters from a to p', async () => {
+    vi.stubEnv('EXTENSION_ID', 'a'.repeat(32));
+
+    expect((await loadEnv()).EXTENSION_ID).toBe('a'.repeat(32));
+  });
+
+  it.each(['a'.repeat(31), 'a'.repeat(33), 'a'.repeat(31) + 'q', 'A'.repeat(32), '0'.repeat(32)])(
+    'rejects %j',
+    async (value) => {
+      vi.stubEnv('EXTENSION_ID', value);
+
+      await expect(loadEnv()).rejects.toThrow(/EXTENSION_ID/);
+    },
+  );
+});
+
 describe('AI_KEY_ENCRYPTION_SECRET', () => {
   it('is optional', async () => {
     vi.stubEnv('AI_KEY_ENCRYPTION_SECRET', '');

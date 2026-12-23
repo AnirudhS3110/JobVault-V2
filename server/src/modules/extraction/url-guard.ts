@@ -68,7 +68,8 @@ const LINKEDIN_HOST = /^((www|[a-z]{2})\.)?linkedin\.com$/;
 const LINKEDIN_JOB_PATH = /^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/;
 const LINKEDIN_JOB_LIST_PATH = /^\/jobs(\/(search|collections\/[^/]+))?\/?$/;
 const LINKEDIN_POST_PATH = /^\/posts\/([^/]+)\/?$/;
-const LINKEDIN_UPDATE_PATH = /^\/feed\/update\/urn(?::|%3A)li(?::|%3A)activity(?::|%3A)(\d+)\/?$/i;
+const LINKEDIN_UPDATE_PATH =
+  /^\/feed\/update\/urn(?::|%3A)li(?::|%3A)(activity|ugcPost|share)(?::|%3A)(\d+)\/?$/i;
 
 /**
  * The canonical URL of a public LinkedIn job or post page, or null for anything else. Tracking
@@ -87,8 +88,13 @@ export function classifyLinkedInUrl(url: URL): URL | null {
   if (postSlug) {
     return new URL(`https://www.linkedin.com/posts/${postSlug}`);
   }
-  const activityId = LINKEDIN_UPDATE_PATH.exec(url.pathname)?.[1];
-  return activityId ? new URL(`https://www.linkedin.com/feed/update/urn:li:activity:${activityId}`) : null;
+  const updateMatch = LINKEDIN_UPDATE_PATH.exec(url.pathname);
+  if (!updateMatch) {
+    return null;
+  }
+  const [, rawKind = '', activityId = ''] = updateMatch;
+  const kind = rawKind.toLowerCase() === 'ugcpost' ? 'ugcPost' : rawKind.toLowerCase();
+  return new URL(`https://www.linkedin.com/feed/update/urn:li:${kind}:${activityId}`);
 }
 
 const SHORT_LINK_PATH = /^\/(?:p\/)?[\w-]+\/?$/;

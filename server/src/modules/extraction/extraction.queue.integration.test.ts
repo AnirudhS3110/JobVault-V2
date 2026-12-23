@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Queue } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { Types } from 'mongoose';
 import { afterAll, describe, expect, it } from 'vitest';
 import { isReachable } from '../../test/service-available.js';
@@ -16,9 +16,13 @@ describe.skipIf(!available)('extraction producer against real Redis', () => {
   const inspectorConnection = createRedisClient(redisUrl, { maxRetriesPerRequest: null });
   const inspector = new Queue(EXTRACTION_QUEUE_NAME, { connection: inspectorConnection });
   const taskId = new Types.ObjectId().toString();
+  const backgroundId = new Types.ObjectId().toString();
+  const retriedId = new Types.ObjectId().toString();
 
   afterAll(async () => {
-    await (await inspector.getJob(taskId))?.remove();
+    for (const id of [taskId, backgroundId, retriedId, `${retriedId}-123`]) {
+      await (await inspector.getJob(id))?.remove();
+    }
     await inspector.close();
     inspectorConnection.disconnect();
     await producer.close();
@@ -31,6 +35,7 @@ describe.skipIf(!available)('extraction producer against real Redis', () => {
     expect(job?.id).toBe(taskId);
     expect(job?.data).toEqual({ taskId });
     expect(job?.opts.attempts).toBe(2);
+    expect(job?.opts.priority).toBeUndefined();
   });
 
   it('does not queue the same task twice', async () => {
@@ -39,6 +44,40 @@ describe.skipIf(!available)('extraction producer against real Redis', () => {
 
     const waiting = await inspector.getJobs(['waiting', 'delayed', 'active']);
     expect(waiting.filter((job) => job.id === taskId)).toHaveLength(1);
+  });
+
+  it('gives a background post the lower queue priority', async () => {
+    await producer.enqueue(backgroundId, { background: true });
+
+    const job = await inspector.getJob(backgroundId);
+    expect(job?.opts.priority).toBe(10);
+    expect(job?.data).toEqual({ taskId: backgroundId });
+  });
+
+  it('adds a retry as a new job after the first job finished', async () => {
+    await producer.enqueue(retriedId);
+    const workerConnection = createRedisClient(redisUrl, { maxRetriesPerRequest: null });
+    const worker = new Worker(EXTRACTION_QUEUE_NAME, () => Promise.resolve(), { connection: workerConnection });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('job did not finish')), 10_000);
+        worker.on('completed', (job) => {
+          if (job.id === retriedId) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+    } finally {
+      await worker.close();
+      workerConnection.disconnect();
+    }
+
+    await producer.enqueue(retriedId, { retry: 123 });
+
+    const retryJob = await inspector.getJob(`${retriedId}-123`);
+    expect(retryJob?.id).toBe(`${retriedId}-123`);
+    expect(retryJob?.data).toEqual({ taskId: retriedId });
   });
 });
 
