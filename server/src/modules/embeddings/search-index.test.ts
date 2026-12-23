@@ -185,7 +185,10 @@ describe('search index lifecycle', () => {
       expect(row?.vector).toBeNull();
     });
     const created = await SearchVector.findOne({ kind: 'JOB', ownerId: job.id }).lean();
-    expect(queue.batches.flat().map((item) => item.vectorId)).toContain(created?._id.toString());
+    // The row is stored first and queued a moment later.
+    await vi.waitFor(() => {
+      expect(queue.batches.flat().map((item) => item.vectorId)).toContain(created?._id.toString());
+    });
 
     await SearchVector.updateOne(
       { kind: 'JOB', ownerId: job.id },
