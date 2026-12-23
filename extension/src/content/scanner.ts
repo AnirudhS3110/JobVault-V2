@@ -1,5 +1,6 @@
 /**
- * LinkedIn page scanner. One MutationObserver, batches after 250 ms, remembers posts in memory
+ * LinkedIn page scanner. One MutationObserver; the feed is read as soon as it changes, at most
+ * every 100 ms, so that a post is read even when it is scrolled past quickly. Remembers posts in memory
  * (WeakMap by card element, never marks in the page). Adapted from ScrollCollector's observer
  * and expansion re-check (PolyForm Noncommercial 1.0.0).
  */
@@ -23,13 +24,24 @@ export interface Scanner {
   cardCount(): number
 }
 
-const DEBOUNCE_MS = 250
+const FEED_GAP_MS = 100
+/** The Jobs section fills in its cards bit by bit, so it is read a little later. */
+const JOBS_DELAY_MS = 250
+/** How long a post without a link is looked at again before it is taken without one. */
+const LINK_WAIT_MS = 250
 const GROWTH_MIN = 20
 const MAX_GREW = 20
 
 interface CardState {
   fingerprint: string
   key: string
+}
+
+/** A post that was read before LinkedIn showed its link. */
+interface WaitingPost {
+  fingerprint: string
+  post: CollectedPost
+  since: number
 }
 
 function hashText(text: string): string {
@@ -71,12 +83,14 @@ export function createScanner(options: ScannerOptions): Scanner {
   const changed = new Set<Element>()
   /** Posts without a job offer that were counted already. */
   const otherPosts = new Set<string>()
+  const waiting = new Map<Element, WaitingPost>()
   let observer: MutationObserver | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
   let started = false
   let stopped = false
   let lastCardCount = 0
   let reported = ''
+  let lastFlush = 0
 
   const recordGrew = (before: number, after: number) => {
     // A job card has no text until the job is opened: that is not "see more".
@@ -99,16 +113,34 @@ export function createScanner(options: ScannerOptions): Scanner {
     out.push(updated)
   }
 
-  const processFeed = (out: CollectedPost[]) => {
+  const collectPost = (card: Element, fingerprint: string, post: CollectedPost, out: CollectedPost[]) => {
+    waiting.delete(card)
+    cardState.set(card, { fingerprint, key: post.key })
+    if (emitted.has(post.key)) return
+    stats.hiring += 1
+    recordNewPost(post)
+    emitted.set(post.key, post)
+    out.push(post)
+  }
+
+  const processFeed = (out: CollectedPost[], initial: boolean) => {
     const cards = findFeedCards(root)
     lastCardCount = cards.length
+    const now = Date.now()
+    for (const [card, { fingerprint, post }] of [...waiting]) {
+      // Gone from the page: its link can no longer be found.
+      if (!card.isConnected) collectPost(card, fingerprint, post, out)
+    }
     for (const card of cards) {
-      if (cardState.has(card) && !changed.has(card)) continue
+      if (cardState.has(card) && !changed.has(card) && !waiting.has(card)) continue
       const draft = readFeedCard(card)
       if (!draft) continue
       const fingerprint = `${draft.kind}|${draft.attachedJobId ?? ''}|${draft.author ?? ''}|${draft.audience}|${draft.text}`
       const previous = cardState.get(card)
-      if (previous && previous.fingerprint === fingerprint) continue
+      const held = waiting.get(card)
+      // LinkedIn put another post into the same card.
+      if (held && held.fingerprint !== fingerprint) collectPost(card, held.fingerprint, held.post, out)
+      else if (previous && previous.fingerprint === fingerprint) continue
 
       if (draft.kind === 'JOB' && draft.attachedJobId) {
         const fitted = fitText(draft.text)
@@ -198,16 +230,16 @@ export function createScanner(options: ScannerOptions): Scanner {
         company: null,
         location: null,
         audience: draft.audience,
-        collectedAt: Date.now(),
+        collectedAt: now,
       }
-      stats.seen += 1
-      stats.hiring += 1
-      stats.links[post.linkSource] += 1
-      stats.audience[post.audience] += 1
-      if (post.cutOff) stats.cutOff += 1
-      emitted.set(key, post)
-      out.push(post)
-      cardState.set(card, { fingerprint, key })
+      if (!post.url && !initial) {
+        const since = held?.fingerprint === fingerprint ? held.since : now
+        if (now - since < LINK_WAIT_MS) {
+          waiting.set(card, { fingerprint, post, since })
+          continue
+        }
+      }
+      collectPost(card, fingerprint, post, out)
     }
   }
 
@@ -254,21 +286,42 @@ export function createScanner(options: ScannerOptions): Scanner {
     }
   }
 
+  const onJobsPage = (): boolean => {
+    const { pathname } = (root.defaultView ?? window).location
+    return pathname === '/jobs' || pathname.startsWith('/jobs/')
+  }
+
   const flush = (initial: boolean) => {
     if (stopped) return
+    lastFlush = Date.now()
     const out: CollectedPost[] = []
-    const win = root.defaultView ?? window
-    const pathname = new URL(win.location.href).pathname
-    if (pathname === '/jobs' || pathname.startsWith('/jobs/')) {
+    if (onJobsPage()) {
+      // Posts that were waiting on the feed the person just left.
+      for (const [card, { fingerprint, post }] of [...waiting]) collectPost(card, fingerprint, post, out)
       processJobs(out)
     } else {
-      processFeed(out)
+      processFeed(out, initial)
     }
     changed.clear()
+    if (waiting.size > 0) schedule()
     // Also when nothing was collected, so that the popup knows whether posts are recognised here.
     const numbers = `${lastCardCount}|${stats.seen}`
     if (initial || out.length > 0 || numbers !== reported) onPosts(out, stats)
     reported = numbers
+  }
+
+  /** Reads the feed at once when it was quiet, and otherwise as soon as the gap is over. */
+  const schedule = () => {
+    if (timer !== null || !started || stopped) return
+    const delay = onJobsPage() ? JOBS_DELAY_MS : lastFlush + FEED_GAP_MS - Date.now()
+    if (delay <= 0) {
+      flush(false)
+      return
+    }
+    timer = setTimeout(() => {
+      timer = null
+      flush(false)
+    }, delay)
   }
 
   return {
@@ -285,12 +338,7 @@ export function createScanner(options: ScannerOptions): Scanner {
             card = card.parentElement?.closest(ANY_FEED_CARD)
           }
         }
-        if (timer !== null) return
-        timer = setTimeout(() => {
-          timer = null
-          if (!started || stopped) return
-          flush(false)
-        }, DEBOUNCE_MS)
+        schedule()
       })
       const target = root.body ?? root.documentElement
       if (target) {

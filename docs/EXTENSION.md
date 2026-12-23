@@ -35,17 +35,14 @@ icons and `THIRD_PARTY_NOTICES.md`. The manifest's fixed `key` gives the extensi
 
 1. Sign in to JobVault in the same browser at the JobVault address the extension was built for.
 2. Click the JobVault icon on any page to open the popup.
-3. On a LinkedIn page, turn **Scanning** on. The browser asks its own question for access to
-   `https://www.linkedin.com/*`. The popup may close while that question is open; scanning still turns on when you
-   allow it, because the background worker handles the permission.
-4. Turning **Scanning** off removes the LinkedIn permission again.
+3. Press **Start scan**. It starts at once in every open LinkedIn tab, and stays on until you press **Stop scan**.
 
 If you are not signed in, the popup shows **Sign in**. If no Gemini key is saved, the popup links to **Profile** and
 sends nothing.
 
 ## Use
 
-- Scroll LinkedIn's feed and Jobs section with **Scanning** on. The icon shows how many posts have been collected.
+- Scroll LinkedIn's feed and Jobs section while the scan is on. The icon shows how many posts have been collected.
   Nothing is added to LinkedIn's page.
 - Click the icon to see the list, newest first. Tick the posts you want (**Select all** ticks or unticks every row).
   **Send** sends the ticked posts in groups of 10. Posts that are refused stay in the list with the reason and stay
@@ -66,7 +63,7 @@ load.
 
 The first test uses only the scanner and the popup; nothing is sent.
 
-1. Build and load the extension, open `https://www.linkedin.com/feed/` and turn **Scanning** on.
+1. Build and load the extension, open `https://www.linkedin.com/feed/` and press **Start scan**.
 2. Scroll for a few minutes, then open the popup.
 3. Open **Scan report** at the bottom of the popup and press **Copy report**. It copies numbers only (no post text or
    names): cards on the page, posts seen, hiring posts, jobs, cut off, links by source, audience marks and how much
@@ -85,7 +82,7 @@ Re-run `npm test` before and after changes; the unit tests use made-up markup an
 | `activeTab` | Reads the current tab's address and title when you open the popup, for **Add this page** |
 | `scripting` | Registers and removes the LinkedIn content scripts when scanning is turned on or off |
 | Host permission for the JobVault address | Sends posts and checks sign-in with your existing JobVault session cookie |
-| Optional `https://www.linkedin.com/*` | Asked for only when scanning is turned on, and given back when it is turned off |
+| `https://www.linkedin.com/*` | Reads posts while the scan is on. Given when the extension is loaded, so **Start scan** asks nothing |
 
 The extension never reads passwords or API keys; it uses the existing JobVault sign-in cookie. It never runs on sites
 other than LinkedIn except when you click **Add this page**.

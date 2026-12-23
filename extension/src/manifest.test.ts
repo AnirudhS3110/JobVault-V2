@@ -11,8 +11,8 @@ describe('manifest', () => {
     expect(manifest.key).toBe(EXTENSION_KEY)
     expect(manifest.minimum_chrome_version).toBe('120')
     expect(manifest.permissions).toEqual(['storage', 'activeTab', 'scripting'])
-    expect(manifest.host_permissions).toEqual(['http://localhost/*'])
-    expect(manifest.optional_host_permissions).toEqual(['https://www.linkedin.com/*'])
+    expect(manifest.host_permissions).toEqual(['http://localhost/*', 'https://www.linkedin.com/*'])
+    expect(manifest.optional_host_permissions).toBeUndefined()
     expect(manifest.action?.default_popup).toBe('popup.html')
     expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' })
     expect(manifest.content_scripts).toBeUndefined()
@@ -23,9 +23,9 @@ describe('manifest', () => {
     vi.resetModules()
     const { createManifest } = await import('./manifest')
     const manifest = createManifest('http://localhost:4000')
-    expect(manifest.host_permissions).toEqual(['http://localhost/*'])
+    expect(manifest.host_permissions?.[0]).toBe('http://localhost/*')
     const live = createManifest('https://jobs.example.org:8443/app')
-    expect(live.host_permissions).toEqual(['https://jobs.example.org/*'])
+    expect(live.host_permissions?.[0]).toBe('https://jobs.example.org/*')
   })
 
   it('refuses addresses that are neither https nor http localhost', async () => {

@@ -26,7 +26,7 @@ async function load(initial: Record<string, unknown> = {}) {
   vi.stubGlobal('chrome', {
     runtime: { id: ID, onMessage: event, onInstalled: event, onStartup: event },
     storage: { local: area(data), session: area({}) },
-    permissions: { onAdded: event, onRemoved: event, contains: () => Promise.resolve(true) },
+    permissions: { onRemoved: event, contains: () => Promise.resolve(true) },
     scripting: { getRegisteredContentScripts: () => Promise.resolve([]), registerContentScripts: () => Promise.resolve() },
     action: { setBadgeText: () => Promise.resolve() },
   })

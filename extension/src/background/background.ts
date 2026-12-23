@@ -1,7 +1,6 @@
 import { isAllowedSender, parseExtensionMessage, type ExtensionMessage, type PopupState, type ScanReport } from '../messages'
 import type { CollectedPost } from '../types'
 import {
-  handlePermissionsAdded,
   handlePermissionsRemoved,
   initScanning,
   LINKEDIN_ORIGIN,
@@ -126,10 +125,6 @@ chrome.runtime.onMessage.addListener(
     return true
   },
 )
-
-chrome.permissions.onAdded.addListener((permissions) => {
-  void handlePermissionsAdded(permissions).catch(logError)
-})
 
 chrome.permissions.onRemoved.addListener((permissions) => {
   void handlePermissionsRemoved(permissions).catch(logError)

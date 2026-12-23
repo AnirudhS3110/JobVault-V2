@@ -175,13 +175,16 @@ export function Popup() {
         await loadState()
         return
       }
+      // Already given when the extension was loaded, so this asks only if the person took it away.
       const granted = await chrome.permissions.request({ origins: [LINKEDIN_ORIGIN] })
-      if (granted) {
-        await chrome.runtime.sendMessage({ type: 'SET_SCANNING', on: true })
-        await loadState()
+      if (!granted) {
+        setActionError('The browser did not grant access to LinkedIn.')
+        return
       }
+      await chrome.runtime.sendMessage({ type: 'SET_SCANNING', on: true })
+      await loadState()
     } catch {
-      setActionError('The browser did not grant access to LinkedIn.')
+      setActionError(state.scanning ? 'Could not stop scanning.' : 'Could not start scanning.')
     }
   }
 
@@ -292,16 +295,14 @@ export function Popup() {
     <div className="popup">
       <header className="header">
         <h1>JobVault</h1>
-        <label className="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={state?.scanning ?? false}
-            disabled={!state}
-            onChange={() => void toggleScanning()}
-          />
-          <span>Scanning</span>
-        </label>
+        <button
+          type="button"
+          className={state?.scanning ? undefined : 'primary'}
+          disabled={!state}
+          onClick={() => void toggleScanning()}
+        >
+          {state?.scanning ? 'Stop scan' : 'Start scan'}
+        </button>
       </header>
 
       {banner}
@@ -336,7 +337,11 @@ export function Popup() {
           ))}
         </ul>
       ) : (
-        <p className="empty">No posts yet. Scroll LinkedIn with scanning on.</p>
+        <p className="empty">
+          {state.scanning
+            ? 'Scanning. Scroll LinkedIn and job posts appear here.'
+            : 'No posts yet. Press Start scan, then scroll LinkedIn.'}
+        </p>
       )}
 
       {state?.sendState.status === 'sending' ? (

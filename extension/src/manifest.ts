@@ -42,8 +42,8 @@ export function createManifest(appUrl: string): chrome.runtime.ManifestV3 {
     key: EXTENSION_KEY,
     minimum_chrome_version: '120',
     permissions: ['storage', 'activeTab', 'scripting'],
-    host_permissions: [appHostPermission(app)],
-    optional_host_permissions: [LINKEDIN_HOST_PERMISSION],
+    // Given when the extension is loaded, so starting a scan asks nothing.
+    host_permissions: [appHostPermission(app), LINKEDIN_HOST_PERMISSION],
     icons: {
       '192': 'icons/icon-192.png',
       '512': 'icons/icon-512.png',

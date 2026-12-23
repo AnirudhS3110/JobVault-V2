@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  handlePermissionsAdded,
   handlePermissionsRemoved,
   initScanning,
   LINKEDIN_ORIGIN,
@@ -136,21 +135,10 @@ describe('startScanning', () => {
     expect(fake.executeScript).toHaveBeenCalledTimes(2)
     expect(fake.storageSet).toHaveBeenCalledTimes(1)
   })
-
-  it('starts when the LinkedIn permission arrives in the background', async () => {
-    await handlePermissionsAdded({ origins: [LINKEDIN_ORIGIN] })
-    expect(fake.data.scanning).toBe(true)
-    expect(fake.register).toHaveBeenCalledTimes(1)
-
-    const other = installChrome()
-    await handlePermissionsAdded({ origins: ['https://example.test/*'] })
-    expect(other.register).not.toHaveBeenCalled()
-    expect(other.data.scanning).toBeUndefined()
-  })
 })
 
 describe('stopScanning', () => {
-  it('tells open LinkedIn tabs to stop, unregisters the scripts and gives the permission back', async () => {
+  it('tells open LinkedIn tabs to stop, unregisters the scripts and keeps the permission', async () => {
     await startScanning()
     fake.sendMessage.mockClear()
     await stopScanning()
@@ -158,17 +146,15 @@ describe('stopScanning', () => {
     expect(fake.sendMessage).toHaveBeenCalledWith(1, { type: 'SCANNING_OFF' })
     expect(fake.unregister).toHaveBeenCalledWith({ ids: ['jobvault-page-ids', 'jobvault-feed'] })
     expect(fake.data.scanning).toBe(false)
-    expect(fake.removePermission).toHaveBeenCalledWith({ origins: [LINKEDIN_ORIGIN] })
+    expect(fake.removePermission).not.toHaveBeenCalled()
   })
 
-  it('turns off when the permission is removed in the browser settings, without removing it again', async () => {
+  it('turns off when the permission is removed in the browser settings', async () => {
     await startScanning()
-    fake.removePermission.mockClear()
     await handlePermissionsRemoved({ origins: [LINKEDIN_ORIGIN] })
     expect(fake.sendMessage).toHaveBeenCalledWith(1, { type: 'SCANNING_OFF' })
     expect(fake.unregister).toHaveBeenCalledWith({ ids: ['jobvault-page-ids', 'jobvault-feed'] })
     expect(fake.data.scanning).toBe(false)
-    expect(fake.removePermission).not.toHaveBeenCalled()
   })
 
   it('ignores removal of other permissions', async () => {

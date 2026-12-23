@@ -207,7 +207,7 @@ describe('Popup', () => {
     expect(await screen.findByText('3 collected')).toBeInTheDocument()
     const checkboxes = screen.getAllByRole('checkbox')
     expect(checkboxes).toHaveLength(3)
-    expect(screen.getByRole('switch', { name: 'Scanning' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Start scan' })).toBeInTheDocument()
     for (const checkbox of checkboxes) expect(checkbox).not.toBeChecked()
 
     const jobBox = screen.getByRole('checkbox', { name: /React Developer · Acme · Bengaluru/ })
@@ -300,22 +300,29 @@ describe('Popup', () => {
     expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
   })
 
-  it('turns scanning on and asks for the LinkedIn permission, and off without asking again', async () => {
+  it('starts and stops scanning with one button', async () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     const user = userEvent.setup()
     render(<Popup />)
-    const toggle = await screen.findByRole('switch', { name: 'Scanning' })
-    expect(toggle).not.toBeChecked()
-    await waitFor(() => expect(toggle).toBeEnabled())
-    await user.click(toggle)
-    await waitFor(() => expect(harness.requestPermission).toHaveBeenCalledWith({ origins: ['https://www.linkedin.com/*'] }))
+    expect(await screen.findByText('No posts yet. Press Start scan, then scroll LinkedIn.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Start scan' }))
+    const stop = await screen.findByRole('button', { name: 'Stop scan' })
     expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: true })
-    await waitFor(() => expect(toggle).toBeChecked())
+    expect(screen.getByText('Scanning. Scroll LinkedIn and job posts appear here.')).toBeInTheDocument()
 
-    await user.click(toggle)
-    await waitFor(() => expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: false }))
-    expect(harness.requestPermission).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(toggle).not.toBeChecked())
+    await user.click(stop)
+    expect(await screen.findByRole('button', { name: 'Start scan' })).toBeInTheDocument()
+    expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: false })
+  })
+
+  it('says so when the browser blocks LinkedIn for the extension', async () => {
+    const harness = installHarness({ state: { scanning: false, posts: [] } })
+    harness.requestPermission.mockResolvedValue(false)
+    const user = userEvent.setup()
+    render(<Popup />)
+    await user.click(await screen.findByRole('button', { name: 'Start scan' }))
+    expect(await screen.findByText('The browser did not grant access to LinkedIn.')).toBeInTheDocument()
+    expect(harness.messages).not.toContainEqual({ type: 'SET_SCANNING', on: true })
   })
 
   it('offers Add this page on other http(s) pages, not on LinkedIn or JobVault', async () => {

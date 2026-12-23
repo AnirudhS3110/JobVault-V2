@@ -511,3 +511,44 @@ describe('createScanner after the first look', () => {
     expect(untouched).not.toHaveBeenCalled()
   })
 })
+
+describe('createScanner during fast scrolling', () => {
+  const offer = (n: number) => `We are hiring engineer number ${n}. Role: Engineer ${n}. Send your resume today.`
+  const urn = (n: number) => `urn:li:activity:73000000000000${String(2000 + n)}`
+
+  it('collects posts that are on the page for only a moment', async () => {
+    feed('')
+    const harness = start()
+    const main = document.querySelector('main') as Element
+    for (let n = 0; n < 12; n += 1) {
+      main.innerHTML = card({ token: `F${n}`, author: 'Asha Rao', urn: urn(n), body: offer(n) })
+      await sleep(130)
+    }
+    await sleep(300)
+    expect(new Set(harness.posts().map((post) => post.key)).size).toBe(12)
+  })
+
+  it('collects a post without a link that is gone before its link was found', async () => {
+    feed('')
+    const harness = start()
+    await sleep(150)
+    const main = document.querySelector('main') as Element
+    main.innerHTML = card({ token: 'N', author: 'Asha Rao', body: offer(1) })
+    await sleep(60)
+    main.innerHTML = ''
+    await sleep(400)
+    expect(harness.posts()).toHaveLength(1)
+    expect(harness.posts()[0]).toMatchObject({ url: null, text: offer(1) })
+  })
+
+  it('waits a moment for a link that LinkedIn adds after the text', async () => {
+    feed('')
+    const harness = start()
+    const main = document.querySelector('main') as Element
+    main.innerHTML = card({ token: 'L', author: 'Asha Rao', body: offer(2) })
+    await sleep(80)
+    main.firstElementChild?.insertAdjacentHTML('beforeend', `<div data-urn="${urn(2)}"></div>`)
+    await sleep(500)
+    expect(harness.posts().map((post) => post.key)).toEqual([`post:${urn(2)}`])
+  })
+})

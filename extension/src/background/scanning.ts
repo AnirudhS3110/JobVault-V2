@@ -74,12 +74,8 @@ export async function startScanning(): Promise<void> {
   }
 }
 
-export interface StopOptions {
-  removePermission?: boolean
-}
-
-/** Turns scanning off: stops the tabs, unregisters the scripts, and optionally gives the permission back. */
-export async function stopScanning(options: StopOptions = {}): Promise<void> {
+/** Turns scanning off: stops the tabs and unregisters the scripts. */
+export async function stopScanning(): Promise<void> {
   for (const tab of await linkedInTabs()) {
     if (typeof tab.id !== 'number') continue
     try {
@@ -94,19 +90,12 @@ export async function stopScanning(options: StopOptions = {}): Promise<void> {
     .filter((id): id is string => typeof id === 'string' && SCRIPT_IDS.includes(id))
   if (ids.length > 0) await chrome.scripting.unregisterContentScripts({ ids })
   await chrome.storage.local.set({ [SCANNING_KEY]: false })
-  if (options.removePermission !== false) {
-    await chrome.permissions.remove({ origins: [LINKEDIN_ORIGIN] })
-  }
 }
 
-export async function handlePermissionsAdded(permissions: chrome.permissions.Permissions): Promise<void> {
-  if (!permissions.origins?.includes(LINKEDIN_ORIGIN)) return
-  await startScanning()
-}
-
+/** The person can take the permission away in the browser's own settings. */
 export async function handlePermissionsRemoved(permissions: chrome.permissions.Permissions): Promise<void> {
   if (!permissions.origins?.includes(LINKEDIN_ORIGIN)) return
-  await stopScanning({ removePermission: false })
+  await stopScanning()
 }
 
 /** On service worker startup: keep the registered scripts in step, or turn off if the permission is gone. */
@@ -115,7 +104,7 @@ export async function initScanning(): Promise<void> {
   if (stored[SCANNING_KEY] !== true) return
   const hasPermission = await chrome.permissions.contains({ origins: [LINKEDIN_ORIGIN] })
   if (!hasPermission) {
-    await stopScanning({ removePermission: false })
+    await stopScanning()
     return
   }
   await registerContentScripts()

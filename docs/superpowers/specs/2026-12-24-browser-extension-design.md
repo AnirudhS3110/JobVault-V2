@@ -19,7 +19,7 @@ People find jobs while scrolling LinkedIn. Adding each one by copying its link i
 
 ## What people see
 
-**First use.** The person clicks the icon. If they are not signed in to JobVault in that browser, there is a "Sign in" link. LinkedIn scanning is off. Turning it on brings up only the browser's own permission question. The extension shows no warning about LinkedIn's rules (the user's decision, 2026-12-24); the install guide has one sentence about them.
+**First use.** The person clicks the icon. If they are not signed in to JobVault in that browser, there is a "Sign in" link. Scanning is off until they press "Start scan", which starts at once without a question (changed on 2026-12-24, user; before, the browser asked for access to LinkedIn at this point). The extension shows no warning about LinkedIn's rules (the user's decision, 2026-12-24); the install guide has one sentence about them.
 
 **Scrolling.** The icon shows how many jobs were collected. Nothing is added to LinkedIn's page.
 
@@ -91,7 +91,7 @@ New folder `extension/`: TypeScript, Vite, React for the popup, Vitest. Manifest
 | `activeTab` | The address and title for "Add this page" |
 | `scripting` | Registers the LinkedIn script when scanning is turned on |
 | JobVault's own address | To send posts with the person's existing sign-in |
-| `https://www.linkedin.com/*`, **optional** | Asked for only when scanning is turned on, and given back when it is turned off |
+| `https://www.linkedin.com/*` | To read posts while scanning. Given when the extension is loaded |
 
 **Parts**
 

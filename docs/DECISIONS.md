@@ -1465,7 +1465,16 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Source:** Assistant, found while reviewing.
 - **Reason:** a pasted link that was read but not saved is not on Pending posts. Counting it would tell the person that a post waits there when it does not.
 
+### AK9. One Start scan button, no question
+- **Source:** User, on first use.
+- **Detail:** access to LinkedIn is a normal permission, given when the extension is loaded, instead of one the browser asks for at the first scan. **Start scan** starts at once and **Stop scan** stops; the permission stays. Nothing is read on LinkedIn until the button is pressed.
+
+### AK10. The feed is read as soon as it changes
+- **Source:** Assistant, after the user saw posts missed while scrolling fast.
+- **Detail:** there is no fixed interval. A change on the page is read at once, at most every 100 ms (before: 250 ms after the change). A post without a link is looked at again for 250 ms, and is taken without one when it leaves the page. A report that does not reach the background is sent again.
+- **Measured** with 120 made-up posts, each on the page for 120 ms: 40 collected before, 120 after.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
-- Once by hand with a script outside the repository: the built extension in Chromium, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.
-- **Not checked yet:** LinkedIn's real pages, Brave, the browser's own permission question, and a real Gemini answer for a post.
+- Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.
+- **Not checked yet:** LinkedIn's real pages and a real Gemini answer for a post.
