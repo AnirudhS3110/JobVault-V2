@@ -1407,3 +1407,23 @@ Design: `docs/superpowers/specs/2026-12-22-mobile-app-design.md`, approved by th
 - **Source:** User. Changes AH1.
 - **Detail:** below 1024 px, Tracker, Explore, For you and Communities stand in a bar between Profile and Add job. The menu button above Profile opens only My contributions and HR contacts. The new-jobs count moved from the menu button to Communities in the bar.
 - **Assistant:** the sidebar on wide screens lists the pages in the same order. On the Add job page, where that button is hidden, the bar takes its space.
+
+## AJ. CI/CD (2026-12-23)
+
+How it works and how to use it: `docs/DEPLOYMENT.md`. Replaces "deploying from GitHub automatically" as a non-goal in the deployment design.
+
+### AJ1. A push to `main` goes online by itself, after the checks
+- **Source:** User, including that both the frontend and the backend are built and tested first.
+
+### AJ2. The server fetches; GitHub does not log in
+- **Source:** Assistant.
+- **Reason:** GitHub's machines have no fixed address, so logging in would need SSH open to the internet and a server key on GitHub. The deployment design allows SSH from the user's address only.
+- **Detail:** the workflow moves the `production` branch, and a timer on the server follows it.
+
+### AJ3. A bad version goes back by itself
+- **Source:** Assistant.
+- **Detail:** the images of the running and the previous version are kept. `/version` names the commit that is online.
+
+### AJ4. Tests wait for the session index
+- **Source:** Assistant.
+- **Detail:** on Linux `app.test.ts` closed the database while connect-mongo was still creating its index: every test passed and the run failed. The shared test helper now waits. No production code changed.

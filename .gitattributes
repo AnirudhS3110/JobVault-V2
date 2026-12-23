@@ -1,0 +1,4 @@
+# These run on Linux, where Windows line endings break them.
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf

@@ -6,7 +6,8 @@
 #   Google sign-in needs https://localhost/api/auth/google/callback as a redirect URI, and the browser
 #   warns about the certificate once.
 #
-# On a server: copy deploy/.env.example to deploy/.env, fill it in, then
+# On a server that updates itself: docs/DEPLOYMENT.md. By hand: copy deploy/.env.example to deploy/.env,
+# fill it in, then
 #   docker compose -f deploy/compose.yml up -d --build
 #
 # Stop with "down" and the same options. "down -v" also deletes the queue and the certificates.
@@ -26,10 +27,11 @@ services:
   web:
     <<: *common
     build: ../client
-    image: jobvault-web
+    image: jobvault-web:${APP_VERSION:-latest}
     ports: ["80:80", "443:443"]
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      APP_VERSION: ${APP_VERSION:-dev}
     volumes:
       - caddy-data:/data
     networks: [web]
@@ -38,7 +40,7 @@ services:
   api:
     <<: *common
     build: { context: ../server, target: api }
-    image: jobvault-api
+    image: jobvault-api:${APP_VERSION:-latest}
     environment:
       PORT: 5000
       CLIENT_URL: https://${SITE_ADDRESS:-localhost}
@@ -67,7 +69,7 @@ services:
   worker:
     <<: *common
     build: { context: ../server, target: worker }
-    image: jobvault-worker
+    image: jobvault-worker:${APP_VERSION:-latest}
     mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
     environment:
       MONGODB_URI: ${MONGODB_URI:?is missing}

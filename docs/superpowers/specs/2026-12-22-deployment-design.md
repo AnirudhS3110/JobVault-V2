@@ -14,7 +14,7 @@ JobVault has only run on the user's laptop. It should be online, free or close t
 2. The server size is chosen from measurements.
 3. The setup does not depend on one cloud provider.
 
-**Not goals:** several servers, automatic scaling, zero-downtime updates, deploying from GitHub automatically, monitoring dashboards, getting around sites that refuse cloud addresses.
+**Not goals:** several servers, automatic scaling, zero-downtime updates, deploying from GitHub automatically (added later: `docs/DEPLOYMENT.md`), monitoring dashboards, getting around sites that refuse cloud addresses.
 
 ## Approaches
 
