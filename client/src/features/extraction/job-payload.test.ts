@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { requireVisibility, toCreatePayload, toJobPayload } from '@/features/extraction/job-payload'
+import { requireVisibility, toConfirmPayload, toCreatePayload, toJobPayload } from '@/features/extraction/job-payload'
 import type { JobFormValues } from '@/features/jobs/job-form-schema'
 import { emptyJobFormValues } from '@/features/jobs/job-form-values'
+
+const POST_URL = 'https://www.linkedin.com/feed/update/urn:li:activity:1'
 
 function values(overrides: Partial<JobFormValues> = {}): JobFormValues {
   return { ...emptyJobFormValues(), title: 'Backend Engineer', company: 'Acme', sourceUrl: 'https://example.com/jobs/1', visibility: 'PRIVATE', ...overrides }
@@ -66,5 +68,13 @@ describe('toJobPayload', () => {
 describe('toCreatePayload', () => {
   it('adds the address of the posting for a job typed in by hand', () => {
     expect(toCreatePayload(values())).toMatchObject({ sourceUrl: 'https://example.com/jobs/1', title: 'Backend Engineer', visibility: 'PRIVATE' })
+  })
+})
+
+describe('toConfirmPayload', () => {
+  it('sends sourceUrl only when the task had no link', () => {
+    const filled = values({ sourceUrl: POST_URL })
+    expect(toConfirmPayload(filled, false)).not.toHaveProperty('sourceUrl')
+    expect(toConfirmPayload(filled, true)).toMatchObject({ sourceUrl: POST_URL, title: 'Backend Engineer', visibility: 'PRIVATE' })
   })
 })

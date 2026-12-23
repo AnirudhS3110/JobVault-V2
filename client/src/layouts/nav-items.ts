@@ -1,4 +1,4 @@
-import { Compass, FolderOpen, Mail, Plus, Sparkles, SquareKanban, Users, type LucideIcon } from 'lucide-react'
+import { Compass, FolderOpen, Inbox, Mail, Plus, Sparkles, SquareKanban, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -19,6 +19,7 @@ export const BAR_NAV_ITEMS: readonly NavItem[] = [
 /** The pages behind the phone's menu button. */
 export const MENU_NAV_ITEMS: readonly NavItem[] = [
   { label: 'My contributions', to: '/contributions', icon: FolderOpen },
+  { label: 'Pending posts', to: '/pending', icon: Inbox },
   { label: 'HR contacts', to: '/contacts', icon: Mail },
 ]
 

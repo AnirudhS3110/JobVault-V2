@@ -145,6 +145,25 @@ describe('JobForm', () => {
     expect(onSubmit.mock.calls[0]?.[0].closingDate).toBe('')
   })
 
+  it('shows a sourceUrl help override and the audience notice, limiting visibility when privateOnly', () => {
+    render(
+      <JobForm
+        initialValues={{ ...emptyJobFormValues(), title: 'A', company: 'B', sourceUrl: '', visibility: 'PRIVATE' }}
+        submitLabel="Add job"
+        submittingLabel="Adding…"
+        onSubmit={() => Promise.resolve()}
+        privateOnly
+        visibilityNotice="This post is not public on LinkedIn, so only you can keep it."
+        sourceUrlHelp="LinkedIn showed no link for this post. Paste one."
+      />,
+    )
+    expect(screen.getByText('LinkedIn showed no link for this post. Paste one.')).toBeInTheDocument()
+    expect(screen.getByText('This post is not public on LinkedIn, so only you can keep it.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Private/ })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: /Public/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Community/ })).not.toBeInTheDocument()
+  })
+
   it('makes a new job choose who can see it', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(() => Promise.resolve())

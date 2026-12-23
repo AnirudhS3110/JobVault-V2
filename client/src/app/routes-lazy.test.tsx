@@ -40,6 +40,7 @@ describe('the route table', () => {
       'jobs/:id',
       'tracker',
       'contributions',
+      'pending',
       'communities',
       'communities/:id',
       'contacts',

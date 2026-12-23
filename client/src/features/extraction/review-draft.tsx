@@ -1,12 +1,21 @@
 import { Info, Sparkles } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
-import { draftToFormValues, missingRequiredLabels, usedAi } from '@/features/extraction/draft-values'
+import {
+  audienceNotice,
+  draftToFormValues,
+  limitedToPrivate,
+  missingRequiredLabels,
+  needsLink,
+  usedAi,
+  withTaskAudience,
+} from '@/features/extraction/draft-values'
 import {
   ADD_JOB,
   ADDING_JOB,
   AI_NOTICE_BODY,
   AI_NOTICE_TITLE,
+  LINK_NEEDED_HINT,
   missingNotice,
   REVIEW_TITLE,
   reviewDescription,
@@ -26,6 +35,8 @@ interface ReviewDraftProps {
   /** Saves the checked values as a job. A `VALIDATION_ERROR` it throws is shown by the form next to the fields. */
   onSubmit: (values: JobFormValues) => Promise<unknown>
   onUseAnotherLink: () => void
+  /** Changes the second button's words, e.g. "Back to Pending posts" for a post from the extension. */
+  secondaryLabel?: string
 }
 
 /**
@@ -33,10 +44,13 @@ interface ReviewDraftProps {
  * the visibility stays unchosen: the form refuses to save until one is picked (docs/DECISIONS.md J4). The exception is
  * a person who came from a community to share a job there.
  */
-export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink }: ReviewDraftProps) {
-  const initialValues = useMemo(() => sharedInCommunity(draftToFormValues(task), community), [task, community])
+export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink, secondaryLabel }: ReviewDraftProps) {
+  const initialValues = useMemo(
+    () => withTaskAudience(sharedInCommunity(draftToFormValues(task), community), task),
+    [task, community],
+  )
   const missing = missingRequiredLabels(task)
-  const host = parseWebUrl(task.sourceUrl)?.host ?? task.sourceUrl
+  const host = task.sourceUrl === null ? 'this post' : (parseWebUrl(task.sourceUrl)?.host ?? task.sourceUrl)
 
   return (
     <section aria-labelledby="review-title" className="flex flex-col gap-5">
@@ -59,9 +73,12 @@ export function ReviewDraft({ task, community, onSubmit, onUseAnotherLink }: Rev
         submitLabel={ADD_JOB}
         submittingLabel={ADDING_JOB}
         onSubmit={onSubmit}
+        privateOnly={limitedToPrivate(task)}
+        visibilityNotice={audienceNotice(task)}
+        sourceUrlHelp={needsLink(task) ? LINK_NEEDED_HINT : undefined}
         actions={
           <Button type="button" variant="ghost" onClick={onUseAnotherLink}>
-            {USE_ANOTHER_LINK}
+            {secondaryLabel ?? USE_ANOTHER_LINK}
           </Button>
         }
       />

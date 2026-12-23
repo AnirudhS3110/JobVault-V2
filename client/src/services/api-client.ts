@@ -15,7 +15,11 @@ export const apiClient = axios.create({
 
 const UNEXPECTED_RESPONSE_MESSAGE = 'The server sent an unexpected response. Please try again.'
 
-function unwrap<T>(response: AxiosResponse<unknown>): T {
+export function unwrap<T>(response: AxiosResponse<unknown>): T {
+  // Endpoints such as dismiss answer 204 with no body.
+  if (response.status === 204) {
+    return undefined as T
+  }
   const envelope = successEnvelopeSchema.safeParse(response.data)
   if (!envelope.success) {
     throw new ApiError({ status: response.status, code: 'INVALID_RESPONSE', message: UNEXPECTED_RESPONSE_MESSAGE })

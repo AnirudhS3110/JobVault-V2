@@ -1,5 +1,5 @@
 import { extractionTaskResponseSchema, type ExtractionTask } from '@/features/extraction/extraction-schemas'
-import type { CreateJobPayload, JobPayload } from '@/features/extraction/job-payload'
+import type { ConfirmJobPayload, CreateJobPayload } from '@/features/extraction/job-payload'
 import { jobDetailSchema, type Job } from '@/features/jobs/job-schemas'
 import { apiGet, apiPost } from '@/services/api-client'
 import { parseResponse } from '@/services/parse-response'
@@ -8,6 +8,8 @@ import { parseResponse } from '@/services/parse-response'
 export const extractionKeys = {
   all: ['extractions'] as const,
   detail: (id: string) => ['extractions', id] as const,
+  pendingAll: ['extractions', 'pending'] as const,
+  pending: (page: number) => ['extractions', 'pending', page] as const,
 }
 
 /** A task id is 24 hex characters; anything else would be a 400 from the server, so it is never requested. */
@@ -31,9 +33,20 @@ export async function fetchExtraction(id: string, signal?: AbortSignal): Promise
 }
 
 /** `POST /api/extractions/:id/confirm`: 201 for the new job, 200 with the same job when confirmed before. */
-export async function confirmExtraction(id: string, payload: JobPayload): Promise<Job> {
+export async function confirmExtraction(id: string, payload: ConfirmJobPayload): Promise<Job> {
   const body = await apiPost<unknown>(`/extractions/${id}/confirm`, payload)
   return parseResponse(jobDetailSchema, body).job
+}
+
+/** `POST /api/extractions/:id/retry`: reads a failed extension post again and returns it queued. */
+export async function retryExtraction(id: string): Promise<ExtractionTask> {
+  const body = await apiPost<unknown>(`/extractions/${id}/retry`)
+  return parseResponse(extractionTaskResponseSchema, body).task
+}
+
+/** `POST /api/extractions/:id/dismiss`: hides a pending post (204). */
+export async function dismissExtraction(id: string): Promise<void> {
+  await apiPost<unknown>(`/extractions/${id}/dismiss`)
 }
 
 /** `POST /api/jobs`: a job typed in by hand. */

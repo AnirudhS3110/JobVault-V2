@@ -4,7 +4,7 @@ import { confirmExtraction, extractionKeys } from '@/features/extraction/add-job
 import { ADD_FAILED, CONFIRM_NOT_COMPLETED, JOB_ADDED } from '@/features/extraction/extraction-copy'
 import type { ExtractionTask } from '@/features/extraction/extraction-schemas'
 import { invalidateAfterJobAdded } from '@/features/extraction/invalidate-after-add'
-import { toJobPayload } from '@/features/extraction/job-payload'
+import { toConfirmPayload } from '@/features/extraction/job-payload'
 import type { JobFormValues } from '@/features/jobs/job-form-schema'
 import { describeError } from '@/lib/describe-error'
 import { isApiError } from '@/services/api-error'
@@ -27,12 +27,13 @@ export function confirmFailureOf(error: unknown): ConfirmFailure {
  * server's message next to the field; an expired or already-used draft is shown by the page; the rest is a toast.
  * Runs in the mutation options, so it completes even if the form is unmounted.
  */
-export function useConfirmExtraction(taskId: string) {
+export function useConfirmExtraction(taskId: string, includeSourceUrl = false) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (values: JobFormValues) => confirmExtraction(taskId, toJobPayload(values)),
+    mutationFn: (values: JobFormValues) => confirmExtraction(taskId, toConfirmPayload(values, includeSourceUrl)),
     onSuccess: (job) => {
       queryClient.setQueryData<ExtractionTask>(extractionKeys.detail(taskId), (task) => (task ? { ...task, jobId: job.id } : task))
+      void queryClient.invalidateQueries({ queryKey: extractionKeys.pendingAll })
       toast.success(JOB_ADDED)
     },
     onError: (error) => {

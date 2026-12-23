@@ -19,6 +19,7 @@ interface FailedTaskProps {
   onRetry: () => void
   onPasteLink: () => void
   onSubmit: (values: JobFormValues) => Promise<unknown>
+  secondaryLabel?: string
 }
 
 /**
@@ -27,7 +28,17 @@ interface FailedTaskProps {
  * add one sits between them, and "Try again" appears once a working key is saved. The form is always the same element
  * in the same place, so what was typed stays when the key state or the task is looked at again.
  */
-export function FailedTask({ task, community, keyRequired, problem, isRetrying, onRetry, onPasteLink, onSubmit }: FailedTaskProps) {
+export function FailedTask({
+  task,
+  community,
+  keyRequired,
+  problem,
+  isRetrying,
+  onRetry,
+  onPasteLink,
+  onSubmit,
+  secondaryLabel,
+}: FailedTaskProps) {
   const info = describeTaskFailure(task.error)
   const { data: keyState } = useAiKey()
   const hasWorkingKey = keyState?.available === true && keyState.key?.status === 'ACTIVE'
@@ -38,7 +49,8 @@ export function FailedTask({ task, community, keyRequired, problem, isRetrying, 
     <div className="flex flex-col gap-4">
       {problem && <StartProblem problem={problem} onRetry={onRetry} isRetrying={isRetrying} />}
       <ManualEntry
-        url={task.sourceUrl}
+        url={task.sourceUrl ?? ''}
+        task={task}
         community={community}
         notice={info.message}
         noticeActions={
@@ -49,6 +61,7 @@ export function FailedTask({ task, community, keyRequired, problem, isRetrying, 
           ) : undefined
         }
         beforeForm={needsKey ? <AiKeyCard state={keyState} /> : undefined}
+        secondaryLabel={secondaryLabel}
         onSubmit={onSubmit}
         onPasteLink={onPasteLink}
       />

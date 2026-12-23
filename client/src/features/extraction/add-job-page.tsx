@@ -109,7 +109,7 @@ export function AddJobPage() {
           startFailure={startFailure}
           onStartAgain={goLink}
           onEnterByHand={goManual}
-          onAddByHand={addByHand}
+          onAddByHand={(values) => createJob.mutateAsync(values)}
         />
       )}
       {view.kind === 'manual' && <ManualEntry url={view.url} community={community} notice={notice} onSubmit={addByHand} onPasteLink={goLink} />}

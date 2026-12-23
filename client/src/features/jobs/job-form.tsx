@@ -61,6 +61,12 @@ interface JobFormProps {
   requireChanges?: boolean
   /** Editing: the communities the job is in now. */
   sharedIn?: Job['communities']
+  /** For a LIMITED LinkedIn post: only Private can be chosen, with `visibilityNotice` explaining why. */
+  privateOnly?: boolean
+  /** A sentence about who can see a post, shown above the visibility choices. */
+  visibilityNotice?: string | null
+  /** Replaces the help text under Original posting, e.g. when the post had no link. */
+  sourceUrlHelp?: string
   /** Buttons next to the save button, for example a link back to the list. */
   actions?: ReactNode
 }
@@ -94,8 +100,18 @@ export function JobForm({
   onDirtyChange,
   requireChanges = false,
   sharedIn = NOT_SHARED,
+  privateOnly = false,
+  visibilityNotice = null,
+  sourceUrlHelp,
   actions,
 }: JobFormProps) {
+  const visibilityOptions = privateOnly
+    ? ([{ value: 'PRIVATE', label: VISIBILITY_PRIVATE_LABEL, help: VISIBILITY_PRIVATE_HELP }] as const)
+    : ([
+        { value: 'PUBLIC', label: VISIBILITY_PUBLIC_LABEL, help: VISIBILITY_PUBLIC_HELP },
+        { value: 'PRIVATE', label: VISIBILITY_PRIVATE_LABEL, help: VISIBILITY_PRIVATE_HELP },
+        { value: 'COMMUNITY', label: VISIBILITY_COMMUNITY_LABEL, help: VISIBILITY_COMMUNITY_HELP },
+      ] as const)
   const form = useForm<JobFormInput, unknown, JobFormValues>({
     resolver: zodResolver(jobFormSchema),
     defaultValues: initialValues,
@@ -148,7 +164,7 @@ export function JobForm({
         <JobFormField id="job-company" label={FIELD_LABELS.company} required error={message('company')}>
           <Input id="job-company" autoComplete="off" {...text('company')} />
         </JobFormField>
-        <JobFormField id="job-sourceUrl" label={FIELD_LABELS.sourceUrl} required help={FIELD_HELP.sourceUrl} error={message('sourceUrl')}>
+        <JobFormField id="job-sourceUrl" label={FIELD_LABELS.sourceUrl} required help={sourceUrlHelp ?? FIELD_HELP.sourceUrl} error={message('sourceUrl')}>
           <Input id="job-sourceUrl" type="url" inputMode="url" autoComplete="off" {...text('sourceUrl')} />
         </JobFormField>
         <JobFormField id="job-applicationUrl" label={FIELD_LABELS.applicationUrl} help={FIELD_HELP.applicationUrl} error={message('applicationUrl')}>
@@ -298,13 +314,8 @@ export function JobForm({
 
       <fieldset className="flex flex-col gap-3" aria-describedby={errors.visibility ? 'job-visibility-error' : undefined}>
         <legend className="pb-1 text-lg font-semibold">{FIELD_LABELS.visibility}</legend>
-        {(
-          [
-            { value: 'PUBLIC', label: VISIBILITY_PUBLIC_LABEL, help: VISIBILITY_PUBLIC_HELP },
-            { value: 'PRIVATE', label: VISIBILITY_PRIVATE_LABEL, help: VISIBILITY_PRIVATE_HELP },
-            { value: 'COMMUNITY', label: VISIBILITY_COMMUNITY_LABEL, help: VISIBILITY_COMMUNITY_HELP },
-          ] as const
-        ).map((option) => (
+        {visibilityNotice && <p className="text-sm text-muted-foreground">{visibilityNotice}</p>}
+        {visibilityOptions.map((option) => (
           <label
             key={option.value}
             className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"

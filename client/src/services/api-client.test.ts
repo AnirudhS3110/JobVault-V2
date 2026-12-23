@@ -24,6 +24,12 @@ describe('api client: success', () => {
     await expect(apiGet<typeof health>('/health')).resolves.toEqual(health)
   })
 
+  it('treats a 204 No Content as success with no body', async () => {
+    server.use(http.post('*/api/extractions/:id/dismiss', () => new HttpResponse(null, { status: 204 })))
+
+    await expect(apiPost('/extractions/x/dismiss')).resolves.toBeUndefined()
+  })
+
   it('sends a JSON body and unwraps the answer for POST, PATCH and DELETE', async () => {
     let received: unknown
     server.use(

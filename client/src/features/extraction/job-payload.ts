@@ -29,6 +29,11 @@ export interface CreateJobPayload extends JobPayload {
   sourceUrl: string
 }
 
+/** Confirming sends `sourceUrl` only when the task had none (a post without a link). */
+export interface ConfirmJobPayload extends JobPayload {
+  sourceUrl?: string
+}
+
 /**
  * The form refuses an unchosen visibility, so this only fails if that check is ever bypassed. Failing here keeps
  * a job from being created with a visibility nobody chose (docs/DECISIONS.md H12, J4).
@@ -62,4 +67,8 @@ export function toJobPayload(values: JobFormValues): JobPayload {
 
 export function toCreatePayload(values: JobFormValues): CreateJobPayload {
   return { ...toJobPayload(values), sourceUrl: values.sourceUrl }
+}
+
+export function toConfirmPayload(values: JobFormValues, includeSourceUrl: boolean): ConfirmJobPayload {
+  return { ...toJobPayload(values), ...(includeSourceUrl ? { sourceUrl: values.sourceUrl } : {}) }
 }

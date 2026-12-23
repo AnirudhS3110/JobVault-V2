@@ -46,7 +46,7 @@ describe('desktop shell', () => {
     await trackerHeading()
 
     const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/tracker', '/explore', '/for-you', '/communities', '/contributions', '/contacts', '/jobs/new'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/tracker', '/explore', '/for-you', '/communities', '/contributions', '/pending', '/contacts', '/jobs/new'])
   })
 
   it('has one main landmark, the skip link, and the user in the menu button', async () => {
@@ -108,8 +108,8 @@ describe.each([
     expect(close.nextElementSibling).toBe(menu)
     expect(menu).toHaveAttribute('id', 'mobile-menu')
     const links = within(menu).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['My contributions', 'HR contacts'])
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/contributions', '/contacts'])
+    expect(links.map((link) => link.textContent)).toEqual(['My contributions', 'Pending posts', 'HR contacts'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/contributions', '/pending', '/contacts'])
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 

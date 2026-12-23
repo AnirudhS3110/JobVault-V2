@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { ExtractedData, ExtractionTask } from '@/features/extraction/extraction-schemas'
+import type { CapturedPost, ExtractedData, ExtractionTask } from '@/features/extraction/extraction-schemas'
 import { makeJob } from '@/test/jobs-handlers'
 
 // Bodies follow docs/API.md "Extraction". Ids are 24 hex characters, as the server issues them.
@@ -31,6 +31,20 @@ export function makeDraft(overrides: Partial<ExtractedData> = {}): ExtractedData
   }
 }
 
+/** A captured post as the extension sent it. */
+export function makeCaptured(overrides: Partial<CapturedPost> = {}): CapturedPost {
+  return {
+    kind: 'POST',
+    text: 'We are hiring a React Developer in Bengaluru.',
+    cutOff: false,
+    author: 'Asha R.',
+    title: null,
+    company: null,
+    location: null,
+    ...overrides,
+  }
+}
+
 /** A task as the API returns it (docs/API.md); `status` and `stage` default to a freshly queued one. */
 export function makeTask(overrides: Partial<ExtractionTask> = {}): ExtractionTask {
   return {
@@ -41,6 +55,9 @@ export function makeTask(overrides: Partial<ExtractionTask> = {}): ExtractionTas
     extractedData: null,
     error: null,
     jobId: null,
+    origin: 'LINK',
+    audience: 'UNKNOWN',
+    captured: null,
     createdAt: '2026-12-16T10:00:00.000Z',
     expiresAt: '2026-12-17T10:00:00.000Z',
     ...overrides,
@@ -160,8 +177,18 @@ export function fakeExtractionServer({ outcome = { kind: 'completed', data: make
       confirms.push({ id, body })
       const task = tasks.get(id)
       if (!task) return errorEnvelope(404, 'NOT_FOUND', 'Extraction task not found')
-      if ('sourceUrl' in body) {
-        return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path: '', message: 'Unrecognized key: "sourceUrl"' }])
+      if (task.sourceUrl !== null && 'sourceUrl' in body) {
+        return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [
+          { path: 'sourceUrl', message: 'This task already has its link.' },
+        ])
+      }
+      if (task.sourceUrl === null && !('sourceUrl' in body)) {
+        return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [
+          { path: 'sourceUrl', message: 'This post needs a link before it can be saved.' },
+        ])
+      }
+      if (task.audience === 'LIMITED' && body.visibility !== 'PRIVATE') {
+        return errorEnvelope(409, 'POST_NOT_PUBLIC', 'This post is not public on LinkedIn, so it can only be saved as private.')
       }
       const shared = body.visibility === 'COMMUNITY' && Array.isArray(body.communityIds) && body.communityIds.length > 0
       if (body.visibility !== 'PUBLIC' && body.visibility !== 'PRIVATE' && !shared) {
@@ -169,7 +196,11 @@ export function fakeExtractionServer({ outcome = { kind: 'completed', data: make
       }
       const repeat = task.jobId !== null && task.jobId !== undefined
       tasks.set(id, { ...task, jobId: NEW_JOB_ID })
-      const job = makeJob({ ...(body as object), id: NEW_JOB_ID, sourceUrl: task.sourceUrl, isOwner: true, description: typeof body.description === 'string' && body.description !== '' ? body.description : null })
+      const sourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl : task.sourceUrl
+      if (!sourceUrl) {
+        return errorEnvelope(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path: 'sourceUrl', message: 'A link is required.' }])
+      }
+      const job = makeJob({ ...(body as object), id: NEW_JOB_ID, sourceUrl, isOwner: true, description: typeof body.description === 'string' && body.description !== '' ? body.description : null })
       return HttpResponse.json({ success: true, data: { job } }, { status: repeat ? 200 : 201 })
     }),
     http.post('*/api/jobs', async ({ request }) => {

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { draftToFormValues, missingRequiredLabels, usedAi } from '@/features/extraction/draft-values'
-import { makeDraft, makeTask, PAGE_URL } from '@/test/extraction-handlers'
+import {
+  audienceNotice,
+  capturedToFormValues,
+  draftToFormValues,
+  limitedToPrivate,
+  missingRequiredLabels,
+  needsLink,
+  usedAi,
+  withTaskAudience,
+} from '@/features/extraction/draft-values'
+import { makeCaptured, makeDraft, makeTask, PAGE_URL } from '@/test/extraction-handlers'
+
+const POST_URL = 'https://www.linkedin.com/feed/update/urn:li:activity:1'
 
 const completed = (data = makeDraft()) => makeTask({ status: 'COMPLETED', stage: 'COMPLETED', extractedData: data })
 
@@ -78,5 +89,55 @@ describe('usedAi', () => {
     expect(usedAi(completed(makeDraft({ usedAi: true })))).toBe(true)
     expect(usedAi(completed(makeDraft({ usedAi: false })))).toBe(false)
     expect(usedAi(makeTask())).toBe(false)
+  })
+})
+
+describe('extension post values', () => {
+  it('fills an empty posting field with the draft applicationUrl', () => {
+    const task = completed(makeDraft({ applicationUrl: 'https://acme.example/apply' }))
+    task.sourceUrl = null
+    expect(draftToFormValues(task).sourceUrl).toBe('https://acme.example/apply')
+    expect(needsLink(task)).toBe(true)
+  })
+
+  it('chooses Private for a LIMITED post and clears any community', () => {
+    const task = makeTask({ origin: 'EXTENSION', audience: 'LIMITED' })
+    expect(limitedToPrivate(task)).toBe(true)
+    expect(draftToFormValues(completed()).visibility).toBe('')
+    expect(draftToFormValues({ ...task, status: 'COMPLETED', extractedData: makeDraft() })).toMatchObject({
+      visibility: 'PRIVATE',
+      communityIds: [],
+    })
+    expect(withTaskAudience({ ...draftToFormValues(completed()), visibility: 'COMMUNITY', communityIds: ['c1'] }, task)).toMatchObject({
+      visibility: 'PRIVATE',
+      communityIds: [],
+    })
+  })
+
+  it('explains LIMITED and an UNKNOWN POST, and says nothing for a LINK task', () => {
+    const limited = makeTask({ origin: 'EXTENSION', audience: 'LIMITED', captured: makeCaptured() })
+    const unknownPost = makeTask({ origin: 'EXTENSION', audience: 'UNKNOWN', captured: makeCaptured({ kind: 'POST' }) })
+    const unknownJob = makeTask({ origin: 'EXTENSION', audience: 'UNKNOWN', captured: makeCaptured({ kind: 'JOB' }) })
+    expect(audienceNotice(limited)).toBe('This post is not public on LinkedIn, so only you can keep it.')
+    expect(audienceNotice(unknownPost)).toBe('Check that this post is public on LinkedIn before you share it.')
+    expect(audienceNotice(unknownJob)).toBeNull()
+    expect(audienceNotice(makeTask({ origin: 'LINK', audience: 'UNKNOWN' }))).toBeNull()
+  })
+
+  it('starts the manual form from the captured title, company, place and text', () => {
+    const task = makeTask({
+      origin: 'EXTENSION',
+      sourceUrl: POST_URL,
+      audience: 'PUBLIC',
+      captured: makeCaptured({ title: 'Captured Role', company: 'Captured Co', location: 'Pune', text: 'Captured text.' }),
+    })
+    expect(capturedToFormValues(task)).toMatchObject({
+      title: 'Captured Role',
+      company: 'Captured Co',
+      location: 'Pune',
+      description: 'Captured text.',
+      sourceUrl: POST_URL,
+      visibility: '',
+    })
   })
 })
