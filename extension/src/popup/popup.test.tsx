@@ -1,0 +1,419 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PopupMessage, PopupState, StoredPost } from '../messages'
+import type { ScanStats } from '../types'
+import { Popup } from './popup'
+
+const APP = 'http://localhost:5173'
+
+const STATS: ScanStats = {
+  seen: 5,
+  hiring: 2,
+  jobs: 1,
+  cutOff: 1,
+  links: { element: 2, comment: 0, address: 1, 'page-data': 0, none: 2 },
+  audience: { PUBLIC: 1, LIMITED: 0, UNKNOWN: 4 },
+  grew: [{ before: 80, after: 120 }],
+}
+
+function stored(overrides: Partial<StoredPost> & { key: string }): StoredPost {
+  return {
+    kind: 'POST',
+    url: 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000003001',
+    linkSource: 'element',
+    text: "We're hiring React devs, 2+ years experience. Send your resume to jobs@acme.test",
+    cutOff: false,
+    author: 'Asha Rao',
+    title: null,
+    company: null,
+    location: null,
+    audience: 'PUBLIC',
+    collectedAt: Date.now(),
+    problem: null,
+    ...overrides,
+  }
+}
+
+const jobPost = stored({
+  key: 'job:4012345678',
+  kind: 'JOB',
+  url: 'https://www.linkedin.com/jobs/view/4012345678/',
+  text: '',
+  author: null,
+  title: 'React Developer',
+  company: 'Acme',
+  location: 'Bengaluru',
+})
+
+const feedPost = stored({ key: 'post:urn:li:activity:7300000000000003001' })
+
+const pagePost = stored({
+  key: 'page:https://example.test/careers/list',
+  kind: 'PAGE',
+  url: 'https://example.test/careers/list',
+  linkSource: 'address',
+  text: '',
+  title: 'Careers at Example',
+  author: null,
+})
+
+type Session = 'ready' | 'signed-out' | 'no-key' | 'unreachable'
+
+interface Harness {
+  state: PopupState
+  messages: PopupMessage[]
+  requestPermission: ReturnType<typeof vi.fn>
+  createTab: ReturnType<typeof vi.fn>
+  emitChange: (keys: string[]) => void
+  onSend: ((message: Extract<PopupMessage, { type: 'SEND_POSTS' }>) => void) | null
+}
+
+function installHarness(options: {
+  state?: Partial<PopupState>
+  tab?: { id: number; url: string; title: string }
+  session?: Session
+} = {}): Harness {
+  const state: PopupState = {
+    scanning: false,
+    posts: [],
+    sendState: { status: 'idle' },
+    scanReport: null,
+    ...options.state,
+  }
+  const listeners: ((changes: Record<string, chrome.storage.StorageChange>, area: string) => void)[] = []
+  const messages: PopupMessage[] = []
+  const requestPermission = vi.fn(() => Promise.resolve(true))
+  const createTab = vi.fn(() => Promise.resolve({}))
+  const harness: Harness = {
+    state,
+    messages,
+    requestPermission,
+    createTab,
+    emitChange: (keys) => {
+      const changes: Record<string, chrome.storage.StorageChange> = {}
+      for (const key of keys) changes[key] = {}
+      for (const listener of listeners) listener(changes, 'local')
+    },
+    onSend: null,
+  }
+  const tab = options.tab ?? { id: 1, url: 'https://www.linkedin.com/feed/foryou/', title: 'Feed | LinkedIn' }
+  const respond = (raw: unknown): unknown => {
+    const message = raw as PopupMessage
+    messages.push(message)
+    switch (message.type) {
+      case 'GET_STATE':
+        return { ok: true, state: structuredClone(state) }
+      case 'SET_SCANNING':
+        state.scanning = message.on
+        return { ok: true }
+      case 'SEND_POSTS':
+        if (harness.onSend) harness.onSend(message)
+        else state.posts = state.posts.filter((post) => !message.keys.includes(post.key))
+        return { ok: true }
+      case 'CLEAR_LIST':
+        state.posts = []
+        return { ok: true }
+      case 'ADD_PAGE':
+        state.posts = [
+          stored({
+            key: `page:${message.page.url}`,
+            kind: 'PAGE',
+            url: message.page.url,
+            linkSource: 'address',
+            text: '',
+            title: message.page.title,
+            author: null,
+            collectedAt: Date.now() + 1,
+          }),
+          ...state.posts,
+        ]
+        return { ok: true }
+      default:
+        return { ok: true }
+    }
+  }
+  const chromeFake = {
+    runtime: {
+      sendMessage: vi.fn((raw: unknown) => Promise.resolve(respond(raw))),
+      getURL: () => 'chrome-extension://dkbeagedmaoafbmjlfebanbjnopghmdc/',
+    },
+    tabs: {
+      query: vi.fn(() => Promise.resolve([{ ...tab }])),
+      create: createTab,
+    },
+    permissions: {
+      request: requestPermission,
+    },
+    storage: {
+      onChanged: {
+        addListener: (listener: (changes: Record<string, chrome.storage.StorageChange>, area: string) => void) => {
+          listeners.push(listener)
+        },
+        removeListener: (listener: (changes: Record<string, chrome.storage.StorageChange>, area: string) => void) => {
+          const index = listeners.indexOf(listener)
+          if (index >= 0) listeners.splice(index, 1)
+        },
+      },
+    },
+  }
+  ;(globalThis as unknown as { chrome: unknown }).chrome = chromeFake
+
+  const session = options.session ?? 'ready'
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => Promise.resolve(body),
+    }) as unknown as Response
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url === `${APP}/api/auth/me`) {
+        if (session === 'unreachable') return Promise.reject(new TypeError('Failed to fetch'))
+        if (session === 'signed-out') return Promise.resolve(jsonResponse({}, 401))
+        return Promise.resolve(jsonResponse({ success: true, data: { user: { id: 'u1' } } }))
+      }
+      if (url === `${APP}/api/ai-key`) {
+        if (session === 'no-key') {
+          return Promise.resolve(jsonResponse({ success: true, data: { available: true, key: null } }))
+        }
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            data: { available: true, key: { lastFour: '1a2b', status: 'ACTIVE', savedAt: '2026-12-24T00:00:00.000Z' } },
+          }),
+        )
+      }
+      return Promise.reject(new Error(`Unexpected fetch ${url}`))
+    }),
+  )
+  return harness
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('Popup', () => {
+  it('lists the collected posts newest first with real checkboxes, nothing ticked at first', async () => {
+    installHarness({
+      state: { posts: [jobPost, feedPost, pagePost] },
+      tab: { id: 1, url: 'https://example.test/page', title: 'Example page' },
+    })
+    const user = userEvent.setup()
+    render(<Popup />)
+    expect(await screen.findByText('3 collected')).toBeInTheDocument()
+    const checkboxes = screen.getAllByRole('checkbox')
+    expect(checkboxes).toHaveLength(3)
+    expect(screen.getByRole('switch', { name: 'Scanning' })).not.toBeChecked()
+    for (const checkbox of checkboxes) expect(checkbox).not.toBeChecked()
+
+    const jobBox = screen.getByRole('checkbox', { name: /React Developer · Acme · Bengaluru/ })
+    const feedBox = screen.getByRole('checkbox', { name: /We're hiring React devs/ })
+    const pageBox = screen.getByRole('checkbox', { name: /Careers at Example/ })
+    expect(jobBox).toBeInTheDocument()
+    expect(screen.getByText('Post by Asha Rao')).toBeInTheDocument()
+    expect(pageBox).toBeInTheDocument()
+
+    await user.click(feedBox)
+    expect(feedBox).toBeChecked()
+    expect(await screen.findByRole('button', { name: 'Send 1 to JobVault' })).toBeEnabled()
+    await user.click(jobBox)
+    expect(await screen.findByRole('button', { name: 'Send 2 to JobVault' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear list' })).toBeEnabled()
+  })
+
+  it('sends ticked keys, supports Select all and Clear list', async () => {
+    const harness = installHarness({ state: { posts: [jobPost, feedPost] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    await screen.findByText('2 collected')
+    await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send 1 to JobVault' }))
+    expect(harness.messages).toContainEqual({ type: 'SEND_POSTS', keys: [jobPost.key] })
+    expect(await screen.findByText('1 collected')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByRole('checkbox', { name: /We're hiring/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByRole('checkbox', { name: /We're hiring/ })).not.toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Clear list' }))
+    expect(harness.messages).toContainEqual({ type: 'CLEAR_LIST' })
+    expect(await screen.findByText('0 collected')).toBeInTheDocument()
+    expect(screen.getByText(/No posts yet/)).toBeInTheDocument()
+  })
+
+  it('keeps refused posts ticked with their sentence', async () => {
+    const harness = installHarness({ state: { posts: [jobPost, feedPost] } })
+    harness.onSend = () => {
+      harness.state.posts = [
+        { ...feedPost, problem: 'Daily limit reached. Try again tomorrow.' },
+      ]
+    }
+    const user = userEvent.setup()
+    render(<Popup />)
+    await screen.findByText('2 collected')
+    await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
+    await user.click(screen.getByRole('checkbox', { name: /We're hiring/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send 2 to JobVault' }))
+    expect(await screen.findByText('Daily limit reached. Try again tomorrow.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /We're hiring/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeEnabled()
+  })
+
+  it('shows a signed-out sentence with a Sign in button and disables sending', async () => {
+    installHarness({ session: 'signed-out', state: { posts: [jobPost] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    expect(await screen.findByText(/not signed in/i)).toBeInTheDocument()
+    const sendButton = screen.getByRole('button', { name: 'Send 0 to JobVault' })
+    expect(sendButton).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
+    expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    const chromeFake = (globalThis as unknown as { chrome: { tabs: { create: ReturnType<typeof vi.fn> } } }).chrome
+    expect(chromeFake.tabs.create).toHaveBeenCalledWith({ url: `${APP}/login` })
+  })
+
+  it('links to Profile when no Gemini key is saved and disables sending', async () => {
+    installHarness({ session: 'no-key', state: { posts: [jobPost] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    expect(await screen.findByText(/No Gemini key/)).toBeInTheDocument()
+    const profile = screen.getByRole('link', { name: /Profile/ })
+    expect(profile).toHaveAttribute('href', `${APP}/profile`)
+    await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
+    expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
+  })
+
+  it('says JobVault could not be reached and disables sending', async () => {
+    installHarness({ session: 'unreachable', state: { posts: [jobPost] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    expect(await screen.findByText('JobVault could not be reached.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
+    expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
+  })
+
+  it('turns scanning on and asks for the LinkedIn permission, and off without asking again', async () => {
+    const harness = installHarness({ state: { scanning: false, posts: [] } })
+    const user = userEvent.setup()
+    render(<Popup />)
+    const toggle = await screen.findByRole('switch', { name: 'Scanning' })
+    expect(toggle).not.toBeChecked()
+    await waitFor(() => expect(toggle).toBeEnabled())
+    await user.click(toggle)
+    await waitFor(() => expect(harness.requestPermission).toHaveBeenCalledWith({ origins: ['https://www.linkedin.com/*'] }))
+    expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: true })
+    await waitFor(() => expect(toggle).toBeChecked())
+
+    await user.click(toggle)
+    await waitFor(() => expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: false }))
+    expect(harness.requestPermission).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(toggle).not.toBeChecked())
+  })
+
+  it('offers Add this page on other http(s) pages, not on LinkedIn or JobVault', async () => {
+    installHarness({
+      tab: { id: 2, url: 'https://example.test/careers/list', title: 'Careers at Example' },
+      state: { posts: [jobPost] },
+    })
+    const user = userEvent.setup()
+    const first = render(<Popup />)
+    const chromeFake = (globalThis as unknown as { chrome: { runtime: { sendMessage: ReturnType<typeof vi.fn> } } }).chrome
+    await user.click(await screen.findByRole('button', { name: 'Add this page' }))
+    expect(chromeFake.runtime.sendMessage).toHaveBeenCalledWith({
+      type: 'ADD_PAGE',
+      page: { url: 'https://example.test/careers/list', title: 'Careers at Example' },
+    })
+    expect(await screen.findByText('2 collected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Careers at Example/ })).toBeInTheDocument()
+    first.unmount()
+
+    installHarness({ tab: { id: 1, url: 'https://www.linkedin.com/feed/', title: 'Feed' } })
+    const second = render(<Popup />)
+    await screen.findByText('0 collected')
+    expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
+    second.unmount()
+
+    installHarness({ tab: { id: 3, url: `${APP}/pending`, title: 'Pending posts' } })
+    render(<Popup />)
+    await screen.findByText('0 collected')
+    expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
+  })
+
+  it('shows the zero-cards sentence, the closed scan report and copies numbers only', async () => {
+    installHarness({
+      state: { scanning: true, scanReport: { cardCount: 0, stats: STATS }, posts: [feedPost] },
+    })
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<Popup />)
+    expect(await screen.findByText('Scanning, but no posts recognised on this page')).toBeInTheDocument()
+    const details = document.querySelector('details')
+    expect(details).not.toBeNull()
+    expect(details?.open).toBe(false)
+    const summary = screen.getByText('Scan report')
+    expect(summary).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copy report' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const copied = writeText.mock.calls[0]?.[0] as string
+    expect(copied).toContain('Posts seen: 5')
+    expect(copied).toContain('Hiring posts: 2')
+    expect(copied).toContain('element: 2')
+    expect(copied).toContain('UNKNOWN: 4')
+    expect(copied).not.toContain('We\'re hiring')
+    expect(copied).not.toContain('Asha Rao')
+  })
+
+  it('opens Pending posts and shows progress and the finished state after reopening', async () => {
+    const harness = installHarness({
+      state: {
+        scanning: true,
+        posts: [jobPost],
+        sendState: { status: 'sending', total: 12, done: 3 },
+      },
+    })
+    const user = userEvent.setup()
+    const { unmount } = render(<Popup />)
+    expect(await screen.findByText('Sending 3 of 12…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear list' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Open Pending posts' }))
+    expect(harness.createTab).toHaveBeenCalledWith({ url: `${APP}/pending` })
+    unmount()
+
+    harness.state.sendState = {
+      status: 'done',
+      counts: { total: 12, sent: 10, refused: 1, failed: 1 },
+      reason: null,
+    }
+    render(<Popup />)
+    expect(await screen.findByText('Sent 10. 1 refused. 1 not sent.')).toBeInTheDocument()
+    expect(screen.getByText('1 collected')).toBeInTheDocument()
+  })
+
+  it('shows a stopped reason and updates when storage changes', async () => {
+    const harness = installHarness({
+      state: {
+        scanning: true,
+        posts: [jobPost],
+        sendState: {
+          status: 'done',
+          counts: { total: 1, sent: 0, refused: 0, failed: 1 },
+          reason: 'Sign in to JobVault to send posts.',
+        },
+      },
+    })
+    render(<Popup />)
+    expect(await screen.findByText('Sent 0. 1 not sent. Sign in to JobVault to send posts.')).toBeInTheDocument()
+    harness.state.posts = [jobPost, feedPost]
+    harness.emitChange(['posts'])
+    expect(await screen.findByText('2 collected')).toBeInTheDocument()
+  })
+})

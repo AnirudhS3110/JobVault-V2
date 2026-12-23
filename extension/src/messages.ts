@@ -1,0 +1,204 @@
+import type {
+  Audience,
+  CollectedPost,
+  LinkSource,
+  PostKind,
+  ScanStats,
+} from './types'
+
+export interface SendCounts {
+  total: number
+  sent: number
+  refused: number
+  failed: number
+}
+
+export type SendState =
+  | { status: 'idle' }
+  | { status: 'sending'; total: number; done: number }
+  | { status: 'done'; counts: SendCounts; reason: string | null }
+
+export interface StoredPost extends CollectedPost {
+  problem: string | null
+}
+
+export interface ScanReport {
+  cardCount: number
+  stats: ScanStats
+}
+
+export interface PopupState {
+  scanning: boolean
+  posts: StoredPost[]
+  sendState: SendState
+  scanReport: ScanReport | null
+}
+
+export type PopupMessage =
+  | { type: 'GET_STATE'; tabId: number | null }
+  | { type: 'SET_SCANNING'; on: boolean }
+  | { type: 'SEND_POSTS'; keys: string[] }
+  | { type: 'CLEAR_LIST' }
+  | { type: 'ADD_PAGE'; page: { url: string; title: string } }
+
+export type ContentMessage = {
+  type: 'REPORT_POSTS'
+  posts: CollectedPost[]
+  stats: ScanStats
+  cardCount: number
+}
+
+export type BackgroundMessage = { type: 'SCANNING_OFF' }
+
+export type ExtensionMessage = PopupMessage | ContentMessage | BackgroundMessage
+
+export interface SenderInfo {
+  id?: string
+  tab?: { id?: number }
+  url?: string
+}
+
+const KINDS: readonly PostKind[] = ['POST', 'JOB', 'PAGE']
+const AUDIENCES: readonly Audience[] = ['PUBLIC', 'LIMITED', 'UNKNOWN']
+const LINK_SOURCES: readonly LinkSource[] = ['element', 'comment', 'address', 'page-data', 'none']
+const MAX_TEXT = 20_000
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string'
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+}
+
+function isCollectedPost(value: unknown): value is CollectedPost {
+  if (!isRecord(value)) return false
+  return (
+    isString(value.key) &&
+    value.key.length > 0 &&
+    value.key.length <= 2000 &&
+    isOneOf(value.kind, KINDS) &&
+    isNullableString(value.url) &&
+    isOneOf(value.linkSource, LINK_SOURCES) &&
+    isString(value.text) &&
+    value.text.length <= MAX_TEXT &&
+    typeof value.cutOff === 'boolean' &&
+    isNullableString(value.author) &&
+    isNullableString(value.title) &&
+    isNullableString(value.company) &&
+    isNullableString(value.location) &&
+    isOneOf(value.audience, AUDIENCES) &&
+    typeof value.collectedAt === 'number' &&
+    Number.isFinite(value.collectedAt)
+  )
+}
+
+function isStats(value: unknown): value is ScanStats {
+  if (!isRecord(value)) return false
+  if (
+    !isNonNegativeInt(value.seen) ||
+    !isNonNegativeInt(value.hiring) ||
+    !isNonNegativeInt(value.jobs) ||
+    !isNonNegativeInt(value.cutOff)
+  ) {
+    return false
+  }
+  if (!isRecord(value.links) || !isRecord(value.audience)) return false
+  for (const source of LINK_SOURCES) {
+    if (!isNonNegativeInt(value.links[source])) return false
+  }
+  for (const audience of AUDIENCES) {
+    if (!isNonNegativeInt(value.audience[audience])) return false
+  }
+  if (!Array.isArray(value.grew) || value.grew.length > 20) return false
+  return value.grew.every(
+    (entry) => isRecord(entry) && isNonNegativeInt(entry.before) && isNonNegativeInt(entry.after),
+  )
+}
+
+export function isSendState(value: unknown): value is SendState {
+  if (!isRecord(value)) return false
+  if (value.status === 'idle') return true
+  if (value.status === 'sending') {
+    return isNonNegativeInt(value.total) && isNonNegativeInt(value.done)
+  }
+  if (value.status === 'done') {
+    if (!isRecord(value.counts)) return false
+    return (
+      isNonNegativeInt(value.counts.total) &&
+      isNonNegativeInt(value.counts.sent) &&
+      isNonNegativeInt(value.counts.refused) &&
+      isNonNegativeInt(value.counts.failed) &&
+      isNullableString(value.reason)
+    )
+  }
+  return false
+}
+
+export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
+  if (!isRecord(raw) || !isString(raw.type)) return null
+  switch (raw.type) {
+    case 'GET_STATE': {
+      if (raw.tabId !== null && !isNonNegativeInt(raw.tabId)) return null
+      return { type: 'GET_STATE', tabId: raw.tabId }
+    }
+    case 'SET_SCANNING': {
+      if (typeof raw.on !== 'boolean') return null
+      return { type: 'SET_SCANNING', on: raw.on }
+    }
+    case 'SEND_POSTS': {
+      if (!Array.isArray(raw.keys) || raw.keys.length > 300) return null
+      const keys: string[] = []
+      for (const key of raw.keys) {
+        if (!isString(key) || key.length === 0 || key.length > 2000) return null
+        keys.push(key)
+      }
+      return { type: 'SEND_POSTS', keys }
+    }
+    case 'CLEAR_LIST':
+      return { type: 'CLEAR_LIST' }
+    case 'ADD_PAGE': {
+      if (!isRecord(raw.page) || !isString(raw.page.url) || !isString(raw.page.title)) return null
+      if (raw.page.url.length > 2000 || raw.page.title.length > MAX_TEXT) return null
+      return { type: 'ADD_PAGE', page: { url: raw.page.url, title: raw.page.title } }
+    }
+    case 'REPORT_POSTS': {
+      if (!Array.isArray(raw.posts) || raw.posts.length > 300) return null
+      const posts: CollectedPost[] = []
+      for (const post of raw.posts) {
+        if (!isCollectedPost(post)) return null
+        posts.push(post)
+      }
+      if (!isStats(raw.stats) || !isNonNegativeInt(raw.cardCount)) return null
+      return { type: 'REPORT_POSTS', posts, stats: raw.stats, cardCount: raw.cardCount }
+    }
+    case 'SCANNING_OFF':
+      return { type: 'SCANNING_OFF' }
+    default:
+      return null
+  }
+}
+
+const POPUP_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'CLEAR_LIST', 'ADD_PAGE'])
+
+/** Only this extension's own senders are accepted; content scripts (which have a tab) can only report posts. */
+export function isAllowedSender(message: ExtensionMessage, sender: SenderInfo, extensionId: string): boolean {
+  if (!sender.id || sender.id !== extensionId) return false
+  const ownExtensionPage =
+    typeof sender.url === 'string' && sender.url.startsWith(`chrome-extension://${extensionId}/`)
+  if (ownExtensionPage) return POPUP_TYPES.has(message.type)
+  if (sender.tab !== undefined) return message.type === 'REPORT_POSTS'
+  return POPUP_TYPES.has(message.type)
+}

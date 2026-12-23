@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyStats, type CollectedPost } from '../types'
+
+const ID = 'dkbeagedmaoafbmjlfebanbjnopghmdc'
+const POPUP: chrome.runtime.MessageSender = { id: ID, url: `chrome-extension://${ID}/popup.html` }
+const FEED_TAB = { id: ID, url: 'https://www.linkedin.com/feed/', tab: { id: 7 } } as chrome.runtime.MessageSender
+
+let data: Record<string, unknown>
+
+function area(target: Record<string, unknown>) {
+  return {
+    get: (keys: string | string[]) =>
+      Promise.resolve(
+        Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((k) => k in target).map((k) => [k, structuredClone(target[k])])),
+      ),
+    set: (items: Record<string, unknown>) => {
+      Object.assign(target, structuredClone(items))
+      return Promise.resolve()
+    },
+  }
+}
+
+async function load(initial: Record<string, unknown> = {}) {
+  data = { ...initial }
+  const event = { addListener: vi.fn() }
+  vi.stubGlobal('chrome', {
+    runtime: { id: ID, onMessage: event, onInstalled: event, onStartup: event },
+    storage: { local: area(data), session: area({}) },
+    permissions: { onAdded: event, onRemoved: event, contains: () => Promise.resolve(true) },
+    scripting: { getRegisteredContentScripts: () => Promise.resolve([]), registerContentScripts: () => Promise.resolve() },
+    action: { setBadgeText: () => Promise.resolve() },
+  })
+  vi.resetModules()
+  return import('./background')
+}
+
+const post: CollectedPost = {
+  key: 'post:urn:li:activity:7300000000000000001',
+  kind: 'POST',
+  url: 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000001',
+  linkSource: 'page-data',
+  text: 'We are hiring. Role: Analyst.',
+  cutOff: false,
+  author: null,
+  title: null,
+  company: null,
+  location: null,
+  audience: 'UNKNOWN',
+  collectedAt: Date.now(),
+}
+const report = { type: 'REPORT_POSTS', posts: [post], stats: emptyStats(), cardCount: 1 }
+
+beforeEach(() => vi.unstubAllGlobals())
+
+describe('the background', () => {
+  it('adds a page with its title and no text, so that JobVault opens the page', async () => {
+    const { handleMessage } = await load()
+    await handleMessage({ type: 'ADD_PAGE', page: { url: 'https://careers.example.test/1', title: 'Analyst at Acme' } }, POPUP)
+    expect(data.posts).toMatchObject([{ kind: 'PAGE', url: 'https://careers.example.test/1', title: 'Analyst at Acme', text: '' }])
+  })
+
+  it('adds a page again when the person asks for it after clearing the list', async () => {
+    const { handleMessage } = await load()
+    const add = { type: 'ADD_PAGE', page: { url: 'https://careers.example.test/1', title: 'Analyst' } }
+    await handleMessage(add, POPUP)
+    await handleMessage({ type: 'CLEAR_LIST' }, POPUP)
+    await handleMessage(add, POPUP)
+    expect(data.posts).toHaveLength(1)
+  })
+
+  it('takes posts from a tab only while scanning is on, and tells the tab to stop otherwise', async () => {
+    const { handleMessage } = await load({ scanning: false })
+    expect(await handleMessage(report, FEED_TAB)).toEqual({ ok: false, stop: true })
+    expect(data.posts ?? []).toEqual([])
+    data.scanning = true
+    expect(await handleMessage(report, FEED_TAB)).toEqual({ ok: true })
+    expect(data.posts).toHaveLength(1)
+  })
+
+  it('ends a sending state left behind when the browser stopped the extension', async () => {
+    await load({ sendState: { status: 'sending', total: 12, done: 10 } })
+    await vi.waitFor(() =>
+      expect(data.sendState).toEqual({
+        status: 'done',
+        counts: { total: 12, sent: 10, refused: 0, failed: 2 },
+        reason: 'Sending was interrupted. Send the rest again.',
+      }),
+    )
+  })
+})

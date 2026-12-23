@@ -1,0 +1,93 @@
+# JobVault browser extension
+
+The extension collects job posts while you scroll LinkedIn and sends the ones you tick to JobVault, where they wait on
+the **Pending posts** page for review. It runs in Chrome and Brave (Manifest V3, Chrome 120 or newer).
+
+## Build
+
+Requirements: Node.js 24 or newer.
+
+```sh
+cd extension
+npm ci
+npm run build    # writes dist/
+npm run package  # builds, then writes jobvault-extension.zip
+npm test
+```
+
+The extension talks to JobVault at `JOBVAULT_URL`. It defaults to `http://localhost:5173` for development. For a live
+site, build with an `https://` address, for example `JOBVAULT_URL=https://jobs.example.com npm run build`. Any other
+address stops the build.
+
+`dist/` contains `manifest.json`, the popup, `background.js`, the classic content scripts `feed.js` and `page-ids.js`,
+icons and `THIRD_PARTY_NOTICES.md`. The manifest's fixed `key` gives the extension the same ID
+(`dkbeagedmaoafbmjlfebanbjnopghmdc`) in every browser. The extension does not scroll, click or change LinkedIn's page.
+
+## Install in Chrome or Brave
+
+1. Open `chrome://extensions` (Chrome) or `brave://extensions` (Brave).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `extension/dist` folder. To install the zip instead, unzip
+   `jobvault-extension.zip` and load that folder.
+4. Pin **JobVault** to the toolbar if you want to see the count on its icon.
+
+## First use
+
+1. Sign in to JobVault in the same browser at the JobVault address the extension was built for.
+2. Click the JobVault icon on any page to open the popup.
+3. On a LinkedIn page, turn **Scanning** on. The browser asks its own question for access to
+   `https://www.linkedin.com/*`. The popup may close while that question is open; scanning still turns on when you
+   allow it, because the background worker handles the permission.
+4. Turning **Scanning** off removes the LinkedIn permission again.
+
+If you are not signed in, the popup shows **Sign in**. If no Gemini key is saved, the popup links to **Profile** and
+sends nothing.
+
+## Use
+
+- Scroll LinkedIn's feed and Jobs section with **Scanning** on. The icon shows how many posts have been collected.
+  Nothing is added to LinkedIn's page.
+- Click the icon to see the list, newest first. Tick the posts you want (**Select all** ticks or unticks every row).
+  **Send** sends the ticked posts in groups of 10. Posts that are refused stay in the list with the reason and stay
+  ticked; choose **Clear list** to remove everything and remember those posts so they are not collected again.
+- **Add this page** appears on other `http(s)` pages, not on LinkedIn or JobVault, and adds the page's address and
+  title.
+- **Open Pending posts** opens JobVault's Pending posts page. Review each post there, fill in anything missing, choose
+  who can see it and post it. Nothing is published before that step.
+- The browser keeps at most 300 posts for 7 days. Each post is sent only when you press **Send**.
+
+## Update
+
+Pull the new version, then run `npm ci && npm run build` in `extension/`. On `chrome://extensions` or
+`brave://extensions`, click **Reload** on JobVault, then reload any open LinkedIn tabs so the new content scripts
+load.
+
+## Test on the real feed
+
+The first test uses only the scanner and the popup; nothing is sent.
+
+1. Build and load the extension, open `https://www.linkedin.com/feed/` and turn **Scanning** on.
+2. Scroll for a few minutes, then open the popup.
+3. Open **Scan report** at the bottom of the popup and press **Copy report**. It copies numbers only (no post text or
+   names): cards on the page, posts seen, hiring posts, jobs, cut off, links by source, audience marks and how much
+   longer a post became after "see more".
+4. For a few long posts, note the numbers, open "see more" on LinkedIn and compare the growth lines (`before -> after`).
+5. On the Jobs section, check that job cards and an opened job's description are collected, and that the popup says
+   "Scanning, but no posts recognised on this page" only when the page has no recognised cards.
+
+Re-run `npm test` before and after changes; the unit tests use made-up markup and never contact LinkedIn.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `storage` | Keeps the collected list, remembered keys and the sending status in the browser |
+| `activeTab` | Reads the current tab's address and title when you open the popup, for **Add this page** |
+| `scripting` | Registers and removes the LinkedIn content scripts when scanning is turned on or off |
+| Host permission for the JobVault address | Sends posts and checks sign-in with your existing JobVault session cookie |
+| Optional `https://www.linkedin.com/*` | Asked for only when scanning is turned on, and given back when it is turned off |
+
+The extension never reads passwords or API keys; it uses the existing JobVault sign-in cookie. It never runs on sites
+other than LinkedIn except when you click **Add this page**.
+
+LinkedIn's rules do not allow extensions like this, and LinkedIn may limit an account.

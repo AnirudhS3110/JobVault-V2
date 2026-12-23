@@ -1,0 +1,52 @@
+import { describe, expect, it, vi } from 'vitest'
+
+describe('manifest', () => {
+  it('is an MV3 manifest with the fixed key and exact permissions', async () => {
+    vi.resetModules()
+    const { createManifest, EXTENSION_KEY } = await import('./manifest')
+    const manifest = createManifest('http://localhost:5173')
+
+    expect(manifest.manifest_version).toBe(3)
+    expect(manifest.name).toBe('JobVault')
+    expect(manifest.key).toBe(EXTENSION_KEY)
+    expect(manifest.minimum_chrome_version).toBe('120')
+    expect(manifest.permissions).toEqual(['storage', 'activeTab', 'scripting'])
+    expect(manifest.host_permissions).toEqual(['http://localhost/*'])
+    expect(manifest.optional_host_permissions).toEqual(['https://www.linkedin.com/*'])
+    expect(manifest.action?.default_popup).toBe('popup.html')
+    expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' })
+    expect(manifest.content_scripts).toBeUndefined()
+    expect(manifest.web_accessible_resources).toBeUndefined()
+  })
+
+  it('keeps only the scheme and host of the app address, without a port', async () => {
+    vi.resetModules()
+    const { createManifest } = await import('./manifest')
+    const manifest = createManifest('http://localhost:4000')
+    expect(manifest.host_permissions).toEqual(['http://localhost/*'])
+    const live = createManifest('https://jobs.example.org:8443/app')
+    expect(live.host_permissions).toEqual(['https://jobs.example.org/*'])
+  })
+
+  it('refuses addresses that are neither https nor http localhost', async () => {
+    vi.resetModules()
+    const { validateAppUrl } = await import('./manifest')
+    expect(validateAppUrl('https://jobs.example.org')).toBe('https://jobs.example.org')
+    expect(validateAppUrl('http://localhost:5173')).toBe('http://localhost:5173')
+    expect(() => validateAppUrl('http://example.org')).toThrow()
+    expect(() => validateAppUrl('http://192.168.1.4:5173')).toThrow()
+    expect(() => validateAppUrl('ftp://localhost')).toThrow()
+    expect(() => validateAppUrl('not a url')).toThrow()
+  })
+
+  it('the fixed key gives the agreed extension ID', async () => {
+    vi.resetModules()
+    const { EXTENSION_ID, EXTENSION_KEY } = await import('./manifest')
+    const hash = await crypto.subtle.digest('SHA-256', Uint8Array.from(atob(EXTENSION_KEY), (c) => c.charCodeAt(0)))
+    const id = [...new Uint8Array(hash).slice(0, 16)]
+      .map((b) => String.fromCharCode(97 + Math.floor(b / 16)) + String.fromCharCode(97 + (b % 16)))
+      .join('')
+    expect(id).toBe(EXTENSION_ID)
+    expect(EXTENSION_ID).toBe('dkbeagedmaoafbmjlfebanbjnopghmdc')
+  })
+})

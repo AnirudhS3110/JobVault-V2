@@ -41,6 +41,25 @@ jobs:
       # Includes the type check.
       - run: npm run build
 
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run: { working-directory: extension }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   server:
     name: Backend
     runs-on: ubuntu-24.04
@@ -81,7 +100,7 @@ jobs:
 
   release:
     name: Release to production
-    needs: [client, server, images]
+    needs: [client, extension, server, images]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
