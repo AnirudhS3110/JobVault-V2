@@ -212,6 +212,17 @@ Many posts, on LinkedIn above all, give the email address or phone number of HR.
 
 Not included: names of HR people, sending email, export and checking that a contact works.
 
+### 4.5 Browser extension and Pending posts
+
+People find jobs while scrolling LinkedIn. A browser extension for Chrome and Brave collects them, so that they can be added together later. Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`.
+
+- Scanning LinkedIn is off until the person turns it on. It collects feed posts that offer a job, and every job in LinkedIn's Jobs section.
+- The person ticks the posts to send. Until then the list stays in the browser.
+- The post's text is sent, so the page does not have to be opened again. Gemini, with the person's own key, sorts the text into fields.
+- Results wait on the **Pending posts** page. The person reviews each one, chooses private, public or communities, and posts it. Nothing is visible to others before that.
+- A post known not to be public on LinkedIn can only be saved as private.
+- The extension never scrolls or clicks on LinkedIn.
+
 ## 5. V3 — Future Scope
 
 - Employer accounts.

@@ -1427,3 +1427,45 @@ How it works and how to use it: `docs/DEPLOYMENT.md`. Replaces "deploying from G
 ### AJ4. Tests wait for the session index
 - **Source:** Assistant.
 - **Detail:** on Linux `app.test.ts` closed the database while connect-mongo was still creating its index: every test passed and the run failed. The shared test helper now waits. No production code changed.
+
+## AK. Browser extension and Pending posts (2026-12-24)
+
+Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approved by the user. Plan: `docs/superpowers/plans/2026-12-24-browser-extension.md`.
+
+### AK1. The extension sends the text, not only the link
+- **Source:** User.
+- **Reason:** the worker is not signed in to LinkedIn, so it cannot open every post, and LinkedIn refuses some requests. The page is opened only when the text is missing or cut off.
+- **Consequence:** the task keeps the captured text until reading succeeds. This is the one exception to "never store raw page content".
+
+### AK2. One worker and one queue
+- **Source:** Assistant, approved.
+- **Reason:** the Gemini step, its checks, the review form and confirming are the same. Posts from the extension have a lower priority, so a pasted link does not wait behind a batch.
+
+### AK3. Visibility is chosen after reading
+- **Source:** User. Results wait on Pending posts for up to 30 days, and nothing is published before the review.
+- **Assistant:** a post known not to be public on LinkedIn can only be saved as private.
+
+### AK4. The post's address is read inside LinkedIn's page
+- **Source:** User, after a test with ScrollCollector on their own feed: 23 of 23 posts had a link.
+- **Reason:** the feed shows no post address, and JobVault needs one for each job.
+- **Risk, known to the user:** LinkedIn's own code could notice the script, its rules do not allow such extensions, and it may limit an account. The extension shows no warning (User); `docs/EXTENSION.md` has one sentence. Nothing tries to hide the extension.
+
+### AK5. No AI in the extension
+- **Source:** User (Gemini fills the fields); the word check is Assistant.
+- **Detail:** a post needs two signs of a job offer to be collected. The person ticks the posts, and Gemini turns away what is not a job.
+
+### AK6. One extension may call one address
+- **Source:** Assistant, approved.
+- **Detail:** the request guard lets `EXTENSION_ID` through for `POST /api/extractions/batch` only. The ID is public and follows from the `key` in the manifest; an empty value turns it off.
+
+### AK7. Parts of ScrollCollector are adapted
+- **Source:** User. JobVault is a non-commercial capstone project, which its licence (PolyForm Noncommercial 1.0.0) allows. The licence and its notice ship with the extension in `THIRD_PARTY_NOTICES.md`. Commercial use would need new code or permission.
+
+### AK8. Only posts from the extension count as "already pending"
+- **Source:** Assistant, found while reviewing.
+- **Reason:** a pasted link that was read but not saved is not on Pending posts. Counting it would tell the person that a post waits there when it does not.
+
+### How it was checked
+- Unit and API tests in `server/`, `client/` and `extension/`.
+- Once by hand with a script outside the repository: the built extension in Chromium, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.
+- **Not checked yet:** LinkedIn's real pages, Brave, the browser's own permission question, and a real Gemini answer for a post.
