@@ -16,6 +16,12 @@
 		reverse_proxy api:5000
 	}
 
+	# The commit that is online. The deployment checks it.
+	handle /version {
+		header Cache-Control no-store
+		respond "{$APP_VERSION:dev}"
+	}
+
 	handle {
 		root * /srv
 

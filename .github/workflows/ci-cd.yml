@@ -1,0 +1,119 @@
+# Every pull request to main, and every push to main: lint, type check, tests and builds of the client
+# and the server, then the Docker images. Nothing is put online from a pull request.
+#
+# When everything passes on main, the "production" branch moves to that commit. The server watches that
+# branch and updates itself (deploy/deploy.sh), so no key to the server is kept on GitHub and its SSH
+# port can stay closed to GitHub.
+
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of an older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run: { working-directory: client }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      # Includes the type check.
+      - run: npm run build
+
+  server:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run: { working-directory: server }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      # The build leaves out the test files; this checks them too.
+      - run: npm run typecheck
+      # The tests bring their own MongoDB and need no secrets.
+      - run: npm test
+      - run: npm run build
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the website, API and worker
+        # Compose wants its settings even for a build, which uses none of them.
+        env:
+          MONGODB_URI: unused
+          SESSION_SECRET: unused
+          GOOGLE_CLIENT_ID: unused
+          GOOGLE_CLIENT_SECRET: unused
+          AI_KEY_ENCRYPTION_SECRET: unused
+          GEMINI_MODEL_PRIMARY: unused
+        run: docker compose -f deploy/compose.yml build
+
+  release:
+    name: Release to production
+    needs: [client, server, images]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Without force: production only ever moves forward.
+      - run: git push origin "$GITHUB_SHA:refs/heads/production"
+
+  # Runs once the repository variable SITE_ADDRESS exists (Settings > Secrets and variables > Actions >
+  # Variables), so releases before there is a server are not reported as failed.
+  online:
+    name: Check the live site
+    needs: release
+    if: vars.SITE_ADDRESS != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions: {}
+    steps:
+      - name: Wait until the server runs this commit
+        env:
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+        run: |
+          for _ in $(seq 1 120); do
+            version=$(curl -fsS --max-time 10 "https://$SITE_ADDRESS/version" || true)
+            if [ "$version" = "$GITHUB_SHA" ] && curl -fsS --max-time 10 "https://$SITE_ADDRESS/api/health"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The site does not run $GITHUB_SHA (it answers: ${version:-nothing}). On the server: journalctl -u jobvault-deploy -n 100"
+          exit 1
