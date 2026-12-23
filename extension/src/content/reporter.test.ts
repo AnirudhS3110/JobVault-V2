@@ -50,6 +50,8 @@ describe('createReporter', () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(send).toHaveBeenCalledTimes(2)
     expect(keysOf(send, 1)).toEqual(['a'])
+    // The browser lists every warning as an error, and nothing was lost.
+    expect(console.warn).not.toHaveBeenCalled()
   })
 
   it('adds posts that did not arrive to the next report, and keeps the newer text of the same post', async () => {
@@ -75,6 +77,9 @@ describe('createReporter', () => {
     failing.report([post('a')], emptyStats(), 1)
     await vi.advanceTimersByTimeAsync(600_000)
     expect(send.mock.calls.length).toBeLessThanOrEqual(6)
+    failing.report([post('b')], emptyStats(), 2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(console.warn).toHaveBeenCalledTimes(1)
   })
 
   it('sends nothing after it is stopped', async () => {

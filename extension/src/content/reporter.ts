@@ -25,15 +25,21 @@ export function createReporter({ send, onStop }: ReporterOptions): Reporter {
   let timer: ReturnType<typeof setTimeout> | null = null
   let retries = 0
   let stopped = false
+  let warned = false
 
   const failed = (posts: CollectedPost[], error: unknown) => {
     if (stopped) return
-    console.warn('[JobVault] A scan report was not delivered', error)
     for (const post of posts) {
       // A newer copy of the same post may be waiting already.
       if (!undelivered.has(post.key)) undelivered.set(post.key, post)
     }
-    if (timer !== null || undelivered.size === 0 || retries >= MAX_RETRIES) return
+    if (timer !== null || undelivered.size === 0) return
+    if (retries >= MAX_RETRIES) {
+      // One failure is normal: the browser stops and starts the background as it likes.
+      if (!warned) console.warn('[JobVault] Scan reports do not arrive. They are sent again with the next one.', error)
+      warned = true
+      return
+    }
     retries += 1
     timer = setTimeout(() => {
       timer = null
@@ -56,6 +62,7 @@ export function createReporter({ send, onStop }: ReporterOptions): Reporter {
           return
         }
         retries = 0
+        warned = false
       },
       (error: unknown) => failed(posts, error),
     )
