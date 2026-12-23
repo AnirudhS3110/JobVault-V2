@@ -23,12 +23,22 @@ address stops the build.
 icons and `THIRD_PARTY_NOTICES.md`. The manifest's fixed `key` gives the extension the same ID
 (`dkbeagedmaoafbmjlfebanbjnopghmdc`) in every browser. The extension does not scroll, click or change LinkedIn's page.
 
-## Install in Chrome or Brave
+## Install from JobVault
+
+The **Get the extension** page (`/extension`, linked from Pending posts) has the download and the steps, and says when
+the extension is installed. A website cannot install an extension itself; that needs the Chrome Web Store.
+
+- **Live site:** the download is built with the site, for its `SITE_ADDRESS` (`client/Dockerfile`).
+- **Development:** it is the file that `npm run package` made. Run that first, and again after a change.
+
+The page asks the extension for its version through `externally_connectable`, which allows JobVault's address only. The
+extension answers nothing else there.
+
+## Install from the code
 
 1. Open `chrome://extensions` (Chrome) or `brave://extensions` (Brave).
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and choose the `extension/dist` folder. To install the zip instead, unzip
-   `jobvault-extension.zip` and load that folder.
+3. Click **Load unpacked** and choose the `extension/dist` folder.
 4. Pin **JobVault** to the toolbar if you want to see the count on its icon.
 
 ## First use
@@ -58,7 +68,8 @@ sends nothing.
 
 ## Update
 
-Pull the new version, then run `npm ci && npm run build` in `extension/`. On `chrome://extensions` or
+An extension installed from JobVault does not update itself: download it again and load the new folder. It replaces the
+old one. When you work on the code, pull the new version, then run `npm ci && npm run build` in `extension/`. On `chrome://extensions` or
 `brave://extensions`, click **Reload** on JobVault. If the scan was on, it goes on in open LinkedIn tabs by itself.
 
 ## Test on the real feed

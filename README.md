@@ -9,7 +9,7 @@ Two things in one place:
 
 Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone, share it in a community or keep it private, then follow your own application for it from Saved to Offer.
 
-> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,460 server tests, 1,239 client tests, 130 extension tests) and a written test plan.
+> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,460 server tests, 1,246 client tests, 132 extension tests) and a written test plan.
 
 ## Contents
 
@@ -62,7 +62,7 @@ The numbered steps are explained under [Application architecture](#application-a
 | **Tap to copy** | Tap an email address or phone number in a job's description, or on the HR contacts page, to copy it. |
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **Phone app** | On a phone a bar at the bottom holds Tracker, Explore, For you and Communities, between a round Profile button and a round Add job button. A menu button above Profile opens My contributions and HR contacts. The tracker is a list of cards. Install JobVault from the Profile page or the browser menu. On Android it then appears in the Share menu of apps such as LinkedIn, and the shared link is filled in on the Add job page. Elsewhere, copy the link and tap **Paste link**. It needs a connection and, except on localhost, HTTPS. |
-| **Browser extension** | For Chrome and Brave. While you scroll LinkedIn it collects job posts into a list. You tick the ones you want, and they wait on the Pending posts page until you review and post them. How to install it: [docs/EXTENSION.md](docs/EXTENSION.md). |
+| **Browser extension** | For Chrome and Brave. While you scroll LinkedIn it collects job posts into a list. You tick the ones you want, and they wait on the Pending posts page until you review and post them. Install it from the **Get the extension** page. More: [docs/EXTENSION.md](docs/EXTENSION.md). |
 | **My contributions** | See, edit and delete the jobs you added. |
 | **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. Turning on the Chrome reader lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
 
@@ -303,7 +303,7 @@ Version 1 has these limits on purpose.
 - **Communities (built).** See [Features](#features).
 - **LinkedIn within its rules.** Replace the Chrome reader for LinkedIn with a route that respects each site's terms, for example AI-assisted extraction from content the user provides.
 - **Built since:** job matching with resume upload, Explore filters, new-job counts and HR contacts. See [Features](#features).
-- **Also planned:** email or push notifications, expired-job detection and a browser extension.
+- **Also planned:** email or push notifications, expired-job detection and the browser extension in the Chrome Web Store.
 
 
 

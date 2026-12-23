@@ -222,6 +222,7 @@ People find jobs while scrolling LinkedIn. A browser extension for Chrome and Br
 - Results wait on the **Pending posts** page. The person reviews each one, chooses private, public or communities, and posts it. Nothing is visible to others before that.
 - A post known not to be public on LinkedIn can only be saved as private.
 - The extension never scrolls or clicks on LinkedIn.
+- A **Get the extension** page has the download, the steps to install it, and says when it is installed.
 
 ## 5. V3 — Future Scope
 

@@ -47,6 +47,8 @@ GitHub has no key to the server, and the server's SSH port stays closed to every
 | Undo a version that works but is wrong | `git revert` it on `main` |
 | Stop automatic updates | `sudo systemctl disable --now jobvault-deploy.timer` |
 
+The browser extension that people download from the site is built with it, for `SITE_ADDRESS`. After a change of the domain, everyone has to download it again.
+
 An update takes the site offline for a few seconds. Going back changes the code only, never the database.
 
 Not here yet: nightly database backups.

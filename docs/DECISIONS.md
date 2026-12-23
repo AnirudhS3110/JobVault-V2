@@ -1482,7 +1482,14 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Source:** Assistant, from the user's report and an error on Brave's extensions page.
 - **Detail:** reloading the extension left open LinkedIn tabs unscanned while the popup said that the scan was on, and registered its scripts twice ("Duplicate script ID"). Both were reproduced in the browser with the old build and are gone with the new one.
 
+### AK13. JobVault offers the extension as a download
+- **Source:** User, who asked for a one-click install and chose this for now.
+- **Why not one click:** Chrome lets no website install an extension. The nearest thing is the Chrome Web Store, which needs a paid developer account and a review by Google.
+- **Detail (Assistant):** the page `/extension` has the download, three steps and a message once the extension is there. The extension talks to one address only, so the website's image builds the file for its own `SITE_ADDRESS`. The page can ask the extension for its version and nothing else.
+- **Limits:** no automatic updates, Developer mode stays on, and not on phones.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.
-- **Not checked yet:** LinkedIn's real pages and a real Gemini answer for a post.
+- The install steps, by the same kind of script in Chromium and Brave: download, unzip, load the folder, and the open page says that it is installed.
+- **Not checked yet:** a real Gemini answer for a post, and the Docker build of the download (its commands were run by hand). LinkedIn's real feed was tried by the user only.
