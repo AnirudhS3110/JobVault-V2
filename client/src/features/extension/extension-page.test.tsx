@@ -53,10 +53,9 @@ describe('Get the extension page', () => {
     expect(await navigator.clipboard.readText()).toBe('chrome://extensions')
   })
 
-  it('says for which browsers it is, and that LinkedIn may limit an account', async () => {
+  it('says for which browsers it is', async () => {
     await openPage()
     expect(screen.getByText(/Chrome and Brave on a computer/)).toBeInTheDocument()
-    expect(screen.getByText(/LinkedIn.s rules do not allow/)).toHaveTextContent('may limit your account')
   })
 
   it('does not say it is installed when the browser has no extension', async () => {

@@ -82,9 +82,6 @@ export function ExtensionPage() {
           <p>Click Load unpacked and choose the unzipped folder. Then come back here: this page tells you when it worked.</p>
         </Step>
       </ol>
-      <p className="border-t border-border pt-5 text-sm text-muted-foreground">
-        LinkedIn’s rules do not allow extensions that collect posts, so it may limit your account.
-      </p>
     </>
   )
 }
