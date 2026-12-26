@@ -21,7 +21,7 @@ const SWATCHES = [
   ['Sheet', 'bg-card'],
   ['Margin', 'bg-muted'],
   ['Accent', 'bg-accent'],
-  ['Teal', 'bg-primary'],
+  ['Copper', 'bg-primary'],
   ['Ink', 'bg-foreground'],
   ['Destructive', 'bg-destructive'],
 ] as const

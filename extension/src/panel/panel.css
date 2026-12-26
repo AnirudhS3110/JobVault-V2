@@ -1,12 +1,12 @@
 /* The website's colours (client/src/index.css). */
 :root {
   color-scheme: light dark;
-  --bg: #f2f5f3;
-  --surface: #ffffff;
-  --text: #14292b;
-  --muted: #4a5f60;
-  --border: #cbd6d2;
-  --accent: #0e6b6b;
+  --bg: #f5f0e8;
+  --surface: #fffdf9;
+  --text: #2c2825;
+  --muted: #5f5145;
+  --border: #d4c9b5;
+  --accent: #8a4f1d;
   --accent-text: #ffffff;
   --danger: #b3261e;
   --notice: #5c4813;
@@ -15,13 +15,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1b1c;
-    --surface: #162829;
-    --text: #e6efed;
-    --muted: #9db5b2;
-    --border: #2a4143;
-    --accent: #5cc4be;
-    --accent-text: #0a1718;
+    --bg: #1c1917;
+    --surface: #292420;
+    --text: #f3ece1;
+    --muted: #b8a896;
+    --border: #443b33;
+    --accent: #d99a5b;
+    --accent-text: #2c1c0e;
     --danger: #ff9c9c;
     --notice: #f2d78c;
     --notice-bg: #2b2514;

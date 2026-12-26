@@ -41,8 +41,8 @@ describe('the web app manifest and install assets', () => {
     expect(manifest.start_url).toBe('/')
     expect(manifest.scope).toBe('/')
     expect(manifest.display).toBe('standalone')
-    expect(manifest.background_color).toBe('#f2f5f3')
-    expect(manifest.theme_color).toBe('#f2f5f3')
+    expect(manifest.background_color).toBe('#f5f0e8')
+    expect(manifest.theme_color).toBe('#f5f0e8')
     expect(manifest.shortcuts).toEqual([expect.objectContaining({ name: 'Add job', url: '/jobs/new' })])
     expect(manifest.share_target).toEqual({
       action: '/share',

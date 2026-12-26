@@ -7,9 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * "Archive" theme (docs/DECISIONS.md section O). Tokens are plain sRGB hex so the contrast of every
+ * "Archive" theme in copper (docs/DECISIONS.md sections O and AL). Tokens are plain sRGB hex so the contrast of every
  * text/background pair can be checked exactly; the pairs and ratios are reported in
- * docs/PROJECT_STATUS.md section 13. Surfaces separate by tone (Paper, Margin, Sheet) and a 1 px rule,
+ * docs/DECISIONS.md AL1. Surfaces separate by tone (Paper, Margin, Sheet) and a 1 px rule,
  * not by shadows.
  */
 @theme inline {
@@ -79,38 +79,38 @@
 
 :root {
     color-scheme: light;
-    --background: #f2f5f3;
-    --foreground: #14292b;
-    --card: #ffffff;
-    --card-foreground: #14292b;
-    --popover: #ffffff;
-    --popover-foreground: #14292b;
-    --primary: #0e6b6b;
+    --background: #f5f0e8;
+    --foreground: #2c2825;
+    --card: #fffdf9;
+    --card-foreground: #2c2825;
+    --popover: #fffdf9;
+    --popover-foreground: #2c2825;
+    --primary: #8a4f1d;
     --primary-foreground: #ffffff;
-    --secondary: #e6ece9;
-    --secondary-foreground: #14292b;
-    --muted: #e6ece9;
-    --muted-foreground: #4a5f60;
-    --accent: #dde8e5;
-    --accent-foreground: #14292b;
+    --secondary: #ede6d6;
+    --secondary-foreground: #2c2825;
+    --muted: #ede6d6;
+    --muted-foreground: #5f5145;
+    --accent: #e9dfcc;
+    --accent-foreground: #2c2825;
     --destructive: #b3261e;
-    --border: #cbd6d2;
-    --input: #6f8782;
-    --ring: #0e6b6b;
-    --chart-1: #0e6b6b;
+    --border: #d4c9b5;
+    --input: #8c7b6b;
+    --ring: #8a4f1d;
+    --chart-1: #8a4f1d;
     --chart-2: #2b6cb0;
-    --chart-3: #b07400;
+    --chart-3: #958000;
     --chart-4: #6b4fb3;
     --chart-5: #2f7d32;
     --radius: 0.5rem;
-    --sidebar: #e6ece9;
-    --sidebar-foreground: #14292b;
-    --sidebar-primary: #0e6b6b;
+    --sidebar: #ede6d6;
+    --sidebar-foreground: #2c2825;
+    --sidebar-primary: #8a4f1d;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #d5e1dd;
-    --sidebar-accent-foreground: #14292b;
-    --sidebar-border: #cbd6d2;
-    --sidebar-ring: #0e6b6b;
+    --sidebar-accent: #e3d9c6;
+    --sidebar-accent-foreground: #2c2825;
+    --sidebar-border: #d4c9b5;
+    --sidebar-ring: #8a4f1d;
 
     /* Status tabs: tinted fill, dark text, coloured foot. Each status also has an icon and a label. */
     --status-saved: #e4e9ee;
@@ -119,9 +119,9 @@
     --status-applied: #e1ecf7;
     --status-applied-foreground: #1b4f82;
     --status-applied-foot: #2b6cb0;
-    --status-assessment: #f6ead2;
-    --status-assessment-foreground: #7a4a00;
-    --status-assessment-foot: #b07400;
+    --status-assessment: #f5edb8;
+    --status-assessment-foreground: #5c4f00;
+    --status-assessment-foot: #958000;
     --status-interview: #ece6f8;
     --status-interview-foreground: #4b3590;
     --status-interview-foot: #6b4fb3;
@@ -138,37 +138,37 @@
 
 .dark {
     color-scheme: dark;
-    --background: #0f1b1c;
-    --foreground: #e6efed;
-    --card: #162829;
-    --card-foreground: #e6efed;
-    --popover: #162829;
-    --popover-foreground: #e6efed;
-    --primary: #5cc4be;
-    --primary-foreground: #0a1718;
-    --secondary: #1e3436;
-    --secondary-foreground: #e6efed;
-    --muted: #1e3436;
-    --muted-foreground: #9db5b2;
-    --accent: #243d3f;
-    --accent-foreground: #e6efed;
+    --background: #1c1917;
+    --foreground: #f3ece1;
+    --card: #292420;
+    --card-foreground: #f3ece1;
+    --popover: #292420;
+    --popover-foreground: #f3ece1;
+    --primary: #d99a5b;
+    --primary-foreground: #2c1c0e;
+    --secondary: #362f29;
+    --secondary-foreground: #f3ece1;
+    --muted: #362f29;
+    --muted-foreground: #b8a896;
+    --accent: #40372f;
+    --accent-foreground: #f3ece1;
     --destructive: #f0857d;
-    --border: #2a4143;
-    --input: #5f7c7d;
-    --ring: #5cc4be;
-    --chart-1: #5cc4be;
+    --border: #443b33;
+    --input: #857566;
+    --ring: #d99a5b;
+    --chart-1: #d99a5b;
     --chart-2: #6ea8e0;
-    --chart-3: #d9a441;
+    --chart-3: #cdb93c;
     --chart-4: #9b86e0;
     --chart-5: #6dbe72;
-    --sidebar: #0b1516;
-    --sidebar-foreground: #e6efed;
-    --sidebar-primary: #5cc4be;
-    --sidebar-primary-foreground: #0a1718;
-    --sidebar-accent: #1e3436;
-    --sidebar-accent-foreground: #e6efed;
-    --sidebar-border: #2a4143;
-    --sidebar-ring: #5cc4be;
+    --sidebar: #151210;
+    --sidebar-foreground: #f3ece1;
+    --sidebar-primary: #d99a5b;
+    --sidebar-primary-foreground: #2c1c0e;
+    --sidebar-accent: #332c26;
+    --sidebar-accent-foreground: #f3ece1;
+    --sidebar-border: #443b33;
+    --sidebar-ring: #d99a5b;
 
     --status-saved: #23313d;
     --status-saved-foreground: #c3d2df;
@@ -176,9 +176,9 @@
     --status-applied: #1b3350;
     --status-applied-foreground: #bbd8f5;
     --status-applied-foot: #6ea8e0;
-    --status-assessment: #43320f;
-    --status-assessment-foreground: #f3d79b;
-    --status-assessment-foot: #d9a441;
+    --status-assessment: #3a340b;
+    --status-assessment-foreground: #efe39b;
+    --status-assessment-foot: #cdb93c;
     --status-interview: #312a52;
     --status-interview-foreground: #d5cbf5;
     --status-interview-foot: #9b86e0;
