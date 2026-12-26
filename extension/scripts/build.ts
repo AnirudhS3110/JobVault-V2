@@ -15,9 +15,9 @@ async function buildEntries() {
   await rm(dist, { recursive: true, force: true })
   await mkdir(dist, { recursive: true })
 
-  // Popup: React page with a module script.
+  // Panel: React page with a module script.
   await build({
-    root: join(root, 'src/popup'),
+    root: join(root, 'src/panel'),
     configFile: false,
     logLevel: 'warn',
     plugins: [react()],
@@ -26,7 +26,7 @@ async function buildEntries() {
     build: {
       outDir: dist,
       emptyOutDir: false,
-      rollupOptions: { input: join(root, 'src/popup/popup.html') },
+      rollupOptions: { input: join(root, 'src/panel/panel.html') },
     },
   })
 

@@ -19,7 +19,7 @@ The extension talks to JobVault at `JOBVAULT_URL`. It defaults to `http://localh
 site, build with an `https://` address, for example `JOBVAULT_URL=https://jobs.example.com npm run build`. Any other
 address stops the build.
 
-`dist/` contains `manifest.json`, the popup, `background.js`, the classic content scripts `feed.js` and `page-ids.js`,
+`dist/` contains `manifest.json`, the side panel, `background.js`, the classic content scripts `feed.js` and `page-ids.js`,
 icons and `THIRD_PARTY_NOTICES.md`. The manifest's fixed `key` gives the extension the same ID
 (`dkbeagedmaoafbmjlfebanbjnopghmdc`) in every browser. The extension does not scroll, click or change LinkedIn's page.
 
@@ -44,24 +44,24 @@ extension answers nothing else there.
 ## First use
 
 1. Sign in to JobVault in the same browser at the JobVault address the extension was built for.
-2. Click the JobVault icon on any page to open the popup.
+2. Click the JobVault icon to open the side panel. It stays open while you scroll; click the icon again to close it.
 3. Press **Start scan**. It starts at once in every open LinkedIn tab, and stays on until you press **Stop scan**.
 
-If you are not signed in, the popup shows **Sign in**. If no Gemini key is saved, the popup links to **Profile** and
+If you are not signed in, the panel shows **Sign in**. If no Gemini key is saved, the panel links to **Profile** and
 sends nothing.
 
 ## Use
 
 - Scroll LinkedIn's feed and Jobs section while the scan is on. The icon shows how many posts have been collected.
   Nothing is added to LinkedIn's page.
-- Click the icon to see the list, newest first. Tick the posts you want (**Select all** ticks or unticks every row).
+- The panel lists the posts, newest first. Tick the posts you want (**Select all** ticks or unticks every row).
   **Send** sends the ticked posts in groups of 10. Posts that are refused stay in the list with the reason and stay
   ticked; choose **Clear list** to remove everything and remember those posts so they are not collected again.
-- **Read more** on a row shows the whole text that was collected.
+- **Read more** on a row shows the whole text that was collected. **Open post** opens it on LinkedIn.
 - Press **×** on a row to remove a post that is not a job or not for you. It is not collected again.
-  When posts on the page are hidden because you sent or removed them before, the popup says how many.
-- **Add this page** appears on other `http(s)` pages, not on LinkedIn or JobVault, and adds the page's address and
-  title.
+  When posts on the page are hidden because you sent or removed them before, the panel says how many.
+- **Add this page** is for other `http(s)` pages, not LinkedIn or JobVault, and adds the page's address and title. Click
+  the JobVault icon on that page first: only then may the extension see its address.
 - **Open Pending posts** opens JobVault's Pending posts page. Review each post there, fill in anything missing, choose
   who can see it and post it. Nothing is published before that step.
 - The browser keeps at most 300 posts for 7 days. Each post is sent only when you press **Send**.
@@ -74,15 +74,15 @@ old one. When you work on the code, pull the new version, then run `npm ci && np
 
 ## Test on the real feed
 
-The first test uses only the scanner and the popup; nothing is sent.
+The first test uses only the scanner and the panel; nothing is sent.
 
 1. Build and load the extension, open `https://www.linkedin.com/feed/` and press **Start scan**.
-2. Scroll for a few minutes, then open the popup.
-3. Open **Scan report** at the bottom of the popup and press **Copy report**. It copies numbers only (no post text or
+2. Scroll for a few minutes, then look at the panel.
+3. Open **Scan report** at the bottom of the panel and press **Copy report**. It copies numbers only (no post text or
    names): cards on the page, posts seen, hiring posts, jobs, cut off, links by source, audience marks and how much
    longer a post became after "see more".
 4. For a few long posts, note the numbers, open "see more" on LinkedIn and compare the growth lines (`before -> after`).
-5. On the Jobs section, check that job cards and an opened job's description are collected, and that the popup says
+5. On the Jobs section, check that job cards and an opened job's description are collected, and that the panel says
    "Scanning, but no posts recognised on this page" only when the page has no recognised cards.
 
 Re-run `npm test` before and after changes; the unit tests use made-up markup and never contact LinkedIn.
@@ -92,7 +92,8 @@ Re-run `npm test` before and after changes; the unit tests use made-up markup an
 | Permission | Why |
 |---|---|
 | `storage` | Keeps the collected list, remembered keys and the sending status in the browser |
-| `activeTab` | Reads the current tab's address and title when you open the popup, for **Add this page** |
+| `activeTab` | Reads the current tab's address and title after you click the icon there, for **Add this page** |
+| `sidePanel` | Shows the panel next to the page |
 | `scripting` | Registers and removes the LinkedIn content scripts when scanning is turned on or off |
 | Host permission for the JobVault address | Sends posts and checks sign-in with your existing JobVault session cookie |
 | `https://www.linkedin.com/*` | Reads posts while the scan is on. Given when the extension is loaded, so **Start scan** asks nothing |

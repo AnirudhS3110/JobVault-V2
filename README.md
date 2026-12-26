@@ -9,7 +9,7 @@ Two things in one place:
 
 Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone, share it in a community or keep it private, then follow your own application for it from Saved to Offer.
 
-> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,460 server tests, 1,246 client tests, 150 extension tests) and a written test plan.
+> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,460 server tests, 1,246 client tests, 158 extension tests) and a written test plan.
 
 ## Contents
 

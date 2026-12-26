@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isSendState, type PopupMessage, type PopupState, type SendState } from '../messages'
+import { isPanelShown, isSendState, type PanelMessage, type PanelState, type SendState } from '../messages'
 import type { ScanStats } from '../types'
 import { PostRow } from './post-row'
 
@@ -12,7 +12,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readStateResponse(raw: unknown): PopupState | null {
+function readStateResponse(raw: unknown): PanelState | null {
   if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.state)) return null
   const state = raw.state
   if (typeof state.scanning !== 'boolean') return null
@@ -21,7 +21,7 @@ function readStateResponse(raw: unknown): PopupState | null {
     if (!isRecord(state.scanReport) || typeof state.scanReport.cardCount !== 'number') return null
     if (!isRecord(state.scanReport.stats) || !Array.isArray(state.scanReport.known)) return null
   }
-  return state as unknown as PopupState
+  return state as unknown as PanelState
 }
 
 function isAiKeyState(raw: unknown): boolean {
@@ -78,16 +78,18 @@ function scanReportText(stats: ScanStats, cardCount: number): string {
   ].join('\n')
 }
 
-export function Popup() {
+export function Panel() {
   const [tab, setTab] = useState<chrome.tabs.Tab | null>(null)
-  const [state, setState] = useState<PopupState | null>(null)
+  const [state, setState] = useState<PanelState | null>(null)
   const [session, setSession] = useState<SessionState>('checking')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const tabIdRef = useRef<number | null>(null)
+  /** The latest tab and session, for the listeners below. */
+  const tabRef = useRef<chrome.tabs.Tab | null>(null)
+  const sessionRef = useRef<SessionState>('checking')
 
-  const applyState = useCallback((next: PopupState) => {
+  const applyState = useCallback((next: PanelState) => {
     setState(next)
     setSelected((previous) => {
       const keys = new Set(next.posts.map((post) => post.key))
@@ -97,7 +99,7 @@ export function Popup() {
   }, [])
 
   const loadState = useCallback(async () => {
-    const message: PopupMessage = { type: 'GET_STATE', tabId: tabIdRef.current }
+    const message: PanelMessage = { type: 'GET_STATE', tabId: tabRef.current?.id ?? null }
     try {
       const response: unknown = await chrome.runtime.sendMessage(message)
       const next = readStateResponse(response)
@@ -107,38 +109,60 @@ export function Popup() {
     }
   }, [applyState])
 
+  const refreshSession = useCallback(async () => {
+    sessionRef.current = await checkSession()
+    setSession(sessionRef.current)
+  }, [])
+
+  // The panel stays open while the person goes to other tabs and pages, and signs in.
   useEffect(() => {
-    let cancelled = false
-    const init = async () => {
+    let closing = false
+    const refresh = async () => {
       try {
-        const tabs = await chrome.tabs.query({ active: true, currentWindow: true })
-        const active = tabs[0] ?? null
-        if (cancelled) return
-        tabIdRef.current = typeof active?.id === 'number' ? active.id : null
-        setTab(active)
-        await loadState()
-        const nextSession = await checkSession()
-        if (!cancelled) setSession(nextSession)
+        const [active] = await chrome.tabs.query({ active: true, currentWindow: true })
+        tabRef.current = active ?? null
+        setTab(tabRef.current)
       } catch {
-        if (!cancelled) setSession('unreachable')
+        setActionError('Could not read the current tab.')
       }
+      await loadState()
+      if (sessionRef.current !== 'ready') await refreshSession()
     }
-    void init()
-    const onChanged = (
-      changes: Record<string, chrome.storage.StorageChange>,
-      areaName: string,
-    ) => {
-      if (areaName !== 'local') return
-      if ('posts' in changes || 'sendState' in changes || 'scanning' in changes || 'problems' in changes) {
-        void loadState()
-      }
+    const onActivated = () => void refresh()
+    const onUpdated = (_tabId: number, change: chrome.tabs.OnUpdatedInfo, updated: chrome.tabs.Tab) => {
+      if (updated.active && change.status) void refresh()
     }
+    const onIconClicked = (clicked: chrome.tabs.Tab) => {
+      const shown = tabRef.current
+      if (!shown || clicked.windowId !== shown.windowId) return
+      // The click let the extension see this page, so it can be added now. Otherwise it closes the panel.
+      if (shown.url === undefined) void refresh()
+      else closing = true
+    }
+    // The background asks for the panel at every click. The browser ignores a close that meets that request, and
+    // every later one, so this waits until it is done.
+    const onMessage = (raw: unknown) => {
+      const windowId = tabRef.current?.windowId
+      if (closing && windowId !== undefined && isPanelShown(raw, windowId)) window.close()
+    }
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+      const watched = areaName === 'local' ? ['posts', 'sendState', 'scanning', 'problems'] : areaName === 'session' ? ['scanReports'] : []
+      if (watched.some((key) => key in changes)) void loadState()
+    }
+    void refresh()
+    chrome.tabs.onActivated.addListener(onActivated)
+    chrome.tabs.onUpdated.addListener(onUpdated)
+    chrome.action.onClicked.addListener(onIconClicked)
+    chrome.runtime.onMessage.addListener(onMessage)
     chrome.storage.onChanged.addListener(onChanged)
     return () => {
-      cancelled = true
+      chrome.tabs.onActivated.removeListener(onActivated)
+      chrome.tabs.onUpdated.removeListener(onUpdated)
+      chrome.action.onClicked.removeListener(onIconClicked)
+      chrome.runtime.onMessage.removeListener(onMessage)
       chrome.storage.onChanged.removeListener(onChanged)
     }
-  }, [loadState])
+  }, [loadState, refreshSession])
 
   const openInTab = (url: string) => {
     void chrome.tabs.create({ url })
@@ -167,7 +191,7 @@ export function Popup() {
   }
 
   /** Asks the background to do something, then shows the list as it is afterwards. */
-  const ask = async (message: PopupMessage) => {
+  const ask = async (message: PanelMessage) => {
     setActionError(null)
     try {
       await chrome.runtime.sendMessage(message)
@@ -178,7 +202,9 @@ export function Popup() {
   }
 
   const send = async () => {
-    if (selected.size > 0) await ask({ type: 'SEND_POSTS', keys: [...selected] })
+    if (selected.size === 0) return
+    await ask({ type: 'SEND_POSTS', keys: [...selected] })
+    await refreshSession()
   }
 
   const clear = () => ask({ type: 'CLEAR_LIST' })
@@ -271,7 +297,7 @@ export function Popup() {
   const summary = state ? sendSummary(state.sendState) : null
 
   return (
-    <div className="popup">
+    <div className="panel">
       <header className="header">
         <h1>JobVault</h1>
         <button
@@ -338,6 +364,8 @@ export function Popup() {
             Add this page
           </button>
         </div>
+      ) : tab && tab.url === undefined ? (
+        <p className="known">To add this page, click the JobVault icon in the toolbar.</p>
       ) : null}
 
       <div className="actions">

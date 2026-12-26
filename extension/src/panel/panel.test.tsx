@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PopupMessage, PopupState, StoredPost } from '../messages'
+import type { PanelMessage, PanelState, StoredPost } from '../messages'
 import type { ScanStats } from '../types'
-import { Popup } from './popup'
+import { Panel } from './panel'
 
 const APP = 'http://localhost:5173'
 
@@ -60,21 +60,36 @@ const pagePost = stored({
 
 type Session = 'ready' | 'signed-out' | 'no-key' | 'unreachable'
 
+interface TestTab {
+  id: number
+  /** Missing for pages the extension may not see. */
+  url?: string
+  title?: string
+}
+
 interface Harness {
-  state: PopupState
-  messages: PopupMessage[]
+  state: PanelState
+  messages: PanelMessage[]
   requestPermission: ReturnType<typeof vi.fn>
   createTab: ReturnType<typeof vi.fn>
-  emitChange: (keys: string[]) => void
-  onSend: ((message: Extract<PopupMessage, { type: 'SEND_POSTS' }>) => void) | null
+  emitChange: (keys: string[], area?: string) => void
+  /** The person goes to another tab, or to another page in the same tab. */
+  showTab: (tab: TestTab) => void
+  /** The browser finished loading the page in the current tab. */
+  finishLoading: () => void
+  clickIcon: (tab: TestTab) => void
+  /** The background's message after a click: the browser has finished opening the panel. */
+  panelShown: (windowId: number) => void
+  setSession: (session: Session) => void
+  onSend: ((message: Extract<PanelMessage, { type: 'SEND_POSTS' }>) => void) | null
 }
 
 function installHarness(options: {
-  state?: Partial<PopupState>
-  tab?: { id: number; url: string; title: string }
+  state?: Partial<PanelState>
+  tab?: TestTab
   session?: Session
 } = {}): Harness {
-  const state: PopupState = {
+  const state: PanelState = {
     scanning: false,
     posts: [],
     sendState: { status: 'idle' },
@@ -82,7 +97,15 @@ function installHarness(options: {
     ...options.state,
   }
   const listeners: ((changes: Record<string, chrome.storage.StorageChange>, area: string) => void)[] = []
-  const messages: PopupMessage[] = []
+  const activated: (() => void)[] = []
+  const updated: ((tabId: number, change: { status?: string }, tab: { active: boolean }) => void)[] = []
+  const clicked: ((tab: TestTab & { windowId: number }) => void)[] = []
+  const received: ((message: unknown) => void)[] = []
+  const event = <T,>(list: T[]) => ({
+    addListener: (listener: T) => void list.push(listener),
+    removeListener: (listener: T) => void list.splice(list.indexOf(listener), 1),
+  })
+  const messages: PanelMessage[] = []
   const requestPermission = vi.fn(() => Promise.resolve(true))
   const createTab = vi.fn(() => Promise.resolve({}))
   const harness: Harness = {
@@ -90,16 +113,33 @@ function installHarness(options: {
     messages,
     requestPermission,
     createTab,
-    emitChange: (keys) => {
+    showTab: (next) => {
+      tab = next
+      for (const listener of activated) listener()
+    },
+    finishLoading: () => {
+      for (const listener of updated) listener(tab.id, { status: 'complete' }, { active: true })
+    },
+    clickIcon: (next) => {
+      tab = next
+      for (const listener of clicked) listener({ ...next, windowId: 1 })
+    },
+    panelShown: (windowId) => {
+      for (const listener of received) listener({ type: 'PANEL_SHOWN', windowId })
+    },
+    setSession: (next) => {
+      session = next
+    },
+    emitChange: (keys, area = 'local') => {
       const changes: Record<string, chrome.storage.StorageChange> = {}
       for (const key of keys) changes[key] = {}
-      for (const listener of listeners) listener(changes, 'local')
+      for (const listener of listeners) listener(changes, area)
     },
     onSend: null,
   }
-  const tab = options.tab ?? { id: 1, url: 'https://www.linkedin.com/feed/foryou/', title: 'Feed | LinkedIn' }
+  let tab: TestTab = options.tab ?? { id: 1, url: 'https://www.linkedin.com/feed/foryou/', title: 'Feed | LinkedIn' }
   const respond = (raw: unknown): unknown => {
-    const message = raw as PopupMessage
+    const message = raw as PanelMessage
     messages.push(message)
     switch (message.type) {
       case 'GET_STATE':
@@ -139,12 +179,16 @@ function installHarness(options: {
   const chromeFake = {
     runtime: {
       sendMessage: vi.fn((raw: unknown) => Promise.resolve(respond(raw))),
+      onMessage: event(received),
       getURL: () => 'chrome-extension://dkbeagedmaoafbmjlfebanbjnopghmdc/',
     },
     tabs: {
-      query: vi.fn(() => Promise.resolve([{ ...tab }])),
+      query: vi.fn(() => Promise.resolve([{ ...tab, windowId: 1 }])),
+      onActivated: event(activated),
+      onUpdated: event(updated),
       create: createTab,
     },
+    action: { onClicked: event(clicked) },
     permissions: {
       request: requestPermission,
     },
@@ -162,7 +206,7 @@ function installHarness(options: {
   }
   ;(globalThis as unknown as { chrome: unknown }).chrome = chromeFake
 
-  const session = options.session ?? 'ready'
+  let session = options.session ?? 'ready'
   const jsonResponse = (body: unknown, status = 200): Response =>
     ({
       ok: status >= 200 && status < 300,
@@ -199,14 +243,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Popup', () => {
+describe('Panel', () => {
   it('lists the collected posts newest first with real checkboxes, nothing ticked at first', async () => {
     installHarness({
       state: { posts: [jobPost, feedPost, pagePost] },
       tab: { id: 1, url: 'https://example.test/page', title: 'Example page' },
     })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('3 collected')).toBeInTheDocument()
     const checkboxes = screen.getAllByRole('checkbox')
     expect(checkboxes).toHaveLength(3)
@@ -232,7 +276,7 @@ describe('Popup', () => {
   it('sends ticked keys, supports Select all and Clear list', async () => {
     const harness = installHarness({ state: { posts: [jobPost, feedPost] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     await screen.findByText('2 collected')
     await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
     await user.click(await screen.findByRole('button', { name: 'Send 1 to JobVault' }))
@@ -259,7 +303,7 @@ describe('Popup', () => {
       ]
     }
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     await screen.findByText('2 collected')
     await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
     await user.click(screen.getByRole('checkbox', { name: /We're hiring/ }))
@@ -272,7 +316,7 @@ describe('Popup', () => {
   it('shows a signed-out sentence with a Sign in button and disables sending', async () => {
     installHarness({ session: 'signed-out', state: { posts: [jobPost] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText(/not signed in/i)).toBeInTheDocument()
     const sendButton = screen.getByRole('button', { name: 'Send 0 to JobVault' })
     expect(sendButton).toBeDisabled()
@@ -286,7 +330,7 @@ describe('Popup', () => {
   it('links to Profile when no Gemini key is saved and disables sending', async () => {
     installHarness({ session: 'no-key', state: { posts: [jobPost] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText(/No Gemini key/)).toBeInTheDocument()
     const profile = screen.getByRole('link', { name: /Profile/ })
     expect(profile).toHaveAttribute('href', `${APP}/profile`)
@@ -297,7 +341,7 @@ describe('Popup', () => {
   it('says JobVault could not be reached and disables sending', async () => {
     installHarness({ session: 'unreachable', state: { posts: [jobPost] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('JobVault could not be reached.')).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: /React Developer/ }))
     expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeDisabled()
@@ -306,7 +350,7 @@ describe('Popup', () => {
   it('removes one post from the list and leaves the others, and their ticks, alone', async () => {
     const harness = installHarness({ state: { posts: [jobPost, feedPost] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     const feedBox = await screen.findByRole('checkbox', { name: /We're hiring React devs/ })
     await user.click(feedBox)
     await user.click(screen.getByRole('button', { name: /^Remove React Developer · Acme/ }))
@@ -324,7 +368,7 @@ describe('Popup', () => {
     const text = `We're hiring React devs.\nExperience: 2-4 years\n${'You will build features with the team. '.repeat(5)}\nDrop your CV - hr@example.test`
     installHarness({ state: { posts: [stored({ key: 'post:urn:li:activity:7300000000000003009', text })] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     const more = await screen.findByRole('button', { name: /^Read more/ })
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText(/hr@example\.test/)).not.toBeInTheDocument()
@@ -352,7 +396,7 @@ describe('Popup', () => {
       },
     })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('4 collected')).toBeInTheDocument()
     const more = screen.getAllByRole('button', { name: /^Read more/ })
     expect(more).toHaveLength(1)
@@ -363,20 +407,20 @@ describe('Popup', () => {
 
   it('says how many posts here are not listed because they were sent or removed before', async () => {
     installHarness({ state: { scanning: true, posts: [], scanReport: { cardCount: 9, stats: STATS, known: ['a', 'b'] } } })
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('2 posts here are not listed, because you sent or removed them before.')).toBeInTheDocument()
   })
 
   it('cannot remove a post while posts are being sent', async () => {
     installHarness({ state: { posts: [jobPost], sendState: { status: 'sending', total: 1, done: 0 } } })
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByRole('button', { name: /^Remove/ })).toBeDisabled()
   })
 
   it('starts and stops scanning with one button', async () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('No posts yet. Press Start scan, then scroll LinkedIn.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Start scan' }))
     const stop = await screen.findByRole('button', { name: 'Stop scan' })
@@ -392,7 +436,7 @@ describe('Popup', () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     harness.requestPermission.mockResolvedValue(false)
     const user = userEvent.setup()
-    render(<Popup />)
+    render(<Panel />)
     await user.click(await screen.findByRole('button', { name: 'Start scan' }))
     expect(await screen.findByText('The browser did not grant access to LinkedIn.')).toBeInTheDocument()
     expect(harness.messages).not.toContainEqual({ type: 'SET_SCANNING', on: true })
@@ -404,7 +448,7 @@ describe('Popup', () => {
       state: { posts: [jobPost] },
     })
     const user = userEvent.setup()
-    const first = render(<Popup />)
+    const first = render(<Panel />)
     const chromeFake = (globalThis as unknown as { chrome: { runtime: { sendMessage: ReturnType<typeof vi.fn> } } }).chrome
     await user.click(await screen.findByRole('button', { name: 'Add this page' }))
     expect(chromeFake.runtime.sendMessage).toHaveBeenCalledWith({
@@ -416,13 +460,13 @@ describe('Popup', () => {
     first.unmount()
 
     installHarness({ tab: { id: 1, url: 'https://www.linkedin.com/feed/', title: 'Feed' } })
-    const second = render(<Popup />)
+    const second = render(<Panel />)
     await screen.findByText('0 collected')
     expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
     second.unmount()
 
     installHarness({ tab: { id: 3, url: `${APP}/pending`, title: 'Pending posts' } })
-    render(<Popup />)
+    render(<Panel />)
     await screen.findByText('0 collected')
     expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
   })
@@ -434,7 +478,7 @@ describe('Popup', () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
     const user = userEvent.setup()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('Scanning, but no posts recognised on this page')).toBeInTheDocument()
     const details = document.querySelector('details')
     expect(details).not.toBeNull()
@@ -461,7 +505,7 @@ describe('Popup', () => {
       },
     })
     const user = userEvent.setup()
-    const { unmount } = render(<Popup />)
+    const { unmount } = render(<Panel />)
     expect(await screen.findByText('Sending 3 of 12…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear list' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Open Pending posts' }))
@@ -473,7 +517,7 @@ describe('Popup', () => {
       counts: { total: 12, sent: 10, refused: 1, failed: 1 },
       reason: null,
     }
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('Sent 10. 1 refused. 1 not sent.')).toBeInTheDocument()
     expect(screen.getByText('1 collected')).toBeInTheDocument()
   })
@@ -490,10 +534,101 @@ describe('Popup', () => {
         },
       },
     })
-    render(<Popup />)
+    render(<Panel />)
     expect(await screen.findByText('Sent 0. 1 not sent. Sign in to JobVault to send posts.')).toBeInTheDocument()
     harness.state.posts = [jobPost, feedPost]
     harness.emitChange(['posts'])
     expect(await screen.findByText('2 collected')).toBeInTheDocument()
+  })
+
+  describe('while it stays open', () => {
+    const LINKEDIN: TestTab = { id: 1, url: 'https://www.linkedin.com/feed/', title: 'Feed' }
+
+    it('follows the person to another tab', async () => {
+      const harness = installHarness({ tab: LINKEDIN })
+      render(<Panel />)
+      await screen.findByText('0 collected')
+      harness.state.scanReport = { cardCount: 3, stats: STATS, known: ['a'] }
+      act(() => harness.showTab({ ...LINKEDIN, id: 9 }))
+      expect(await screen.findByText(/1 post here is not listed/)).toBeInTheDocument()
+      expect(harness.messages.at(-1)).toEqual({ type: 'GET_STATE', tabId: 9 })
+    })
+
+    it('shows new scan numbers although no post was added', async () => {
+      const harness = installHarness({ tab: LINKEDIN, state: { scanning: true } })
+      render(<Panel />)
+      await screen.findByText('0 collected')
+      harness.state.scanReport = { cardCount: 3, stats: STATS, known: ['a', 'b'] }
+      act(() => harness.emitChange(['scanReports'], 'session'))
+      expect(await screen.findByText(/2 posts here are not listed/)).toBeInTheDocument()
+    })
+
+    it('notices that the person signed in', async () => {
+      const harness = installHarness({ session: 'signed-out', state: { posts: [jobPost] } })
+      const user = userEvent.setup()
+      render(<Panel />)
+      await screen.findByText(/not signed in/i)
+      await user.click(screen.getByRole('checkbox'))
+      harness.setSession('ready')
+      act(() => harness.finishLoading())
+      await waitFor(() => expect(screen.queryByText(/not signed in/i)).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: 'Send 1 to JobVault' })).toBeEnabled()
+    })
+
+    it('notices after sending that the person was signed out', async () => {
+      const harness = installHarness({ state: { posts: [jobPost] } })
+      const user = userEvent.setup()
+      render(<Panel />)
+      await user.click(await screen.findByRole('checkbox'))
+      harness.setSession('signed-out')
+      await user.click(await screen.findByRole('button', { name: 'Send 1 to JobVault' }))
+      expect(await screen.findByText(/not signed in/i)).toBeInTheDocument()
+    })
+
+    it('can add a page only after a click on the icon there, and says so', async () => {
+      const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+      const harness = installHarness({ tab: { id: 2 } })
+      const user = userEvent.setup()
+      render(<Panel />)
+      expect(await screen.findByText('To add this page, click the JobVault icon in the toolbar.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
+
+      act(() => harness.clickIcon({ id: 2, url: 'https://example.test/careers', title: 'Careers' }))
+      await user.click(await screen.findByRole('button', { name: 'Add this page' }))
+      expect(harness.messages).toContainEqual({ type: 'ADD_PAGE', page: { url: 'https://example.test/careers', title: 'Careers' } })
+      expect(close).not.toHaveBeenCalled()
+      close.mockRestore()
+    })
+
+    it('closes when the icon is clicked again', async () => {
+      const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+      const harness = installHarness({ tab: LINKEDIN })
+      render(<Panel />)
+      await screen.findByText('0 collected')
+      // Sent when the panel was opened. It must not close it.
+      act(() => harness.panelShown(1))
+      expect(close).not.toHaveBeenCalled()
+
+      act(() => harness.clickIcon(LINKEDIN))
+      // The browser ignores a close that meets the background's request to open the panel.
+      expect(close).not.toHaveBeenCalled()
+      act(() => harness.panelShown(2))
+      expect(close).not.toHaveBeenCalled()
+      act(() => harness.panelShown(1))
+      expect(close).toHaveBeenCalledOnce()
+      close.mockRestore()
+    })
+  })
+
+  it('shows a post once, also when all of it is shown, and links to it', async () => {
+    const text = `We are hiring. ${'A long story about the team. '.repeat(20)} The end.`
+    installHarness({ state: { posts: [{ ...feedPost, text }] } })
+    const user = userEvent.setup()
+    render(<Panel />)
+    await user.click(await screen.findByRole('button', { name: /^Read more/ }))
+    expect(screen.getAllByText(/We are hiring\./)).toHaveLength(1)
+    const link = screen.getByRole('link', { name: /^Open post/ })
+    expect(link).toHaveAttribute('href', feedPost.url)
+    expect(link).toHaveAttribute('target', '_blank')
   })
 })

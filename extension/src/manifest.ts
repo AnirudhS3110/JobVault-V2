@@ -41,7 +41,7 @@ export function createManifest(appUrl: string): chrome.runtime.ManifestV3 {
     version: '0.1.0',
     key: EXTENSION_KEY,
     minimum_chrome_version: '120',
-    permissions: ['storage', 'activeTab', 'scripting'],
+    permissions: ['storage', 'activeTab', 'scripting', 'sidePanel'],
     // Given when the extension is loaded, so starting a scan asks nothing.
     host_permissions: [appHostPermission(app), LINKEDIN_HOST_PERMISSION],
     // JobVault's own pages may ask whether the extension is installed. No other website or extension can.
@@ -52,12 +52,12 @@ export function createManifest(appUrl: string): chrome.runtime.ManifestV3 {
     },
     action: {
       default_title: 'JobVault',
-      default_popup: 'popup.html',
       default_icon: {
         '192': 'icons/icon-192.png',
         '512': 'icons/icon-512.png',
       },
     },
+    side_panel: { default_path: 'panel.html' },
     background: {
       service_worker: 'background.js',
       type: 'module',

@@ -225,7 +225,7 @@ export function sendPosts(keys: string[]): Promise<SendState> {
   return activeSend
 }
 
-/** Closes a send that did not reach its end, so that the popup can be used again. */
+/** Closes a send that did not reach its end, so that the panel can be used again. */
 async function endSend(reason: string): Promise<SendState> {
   const state = await readSendState()
   if (state.status !== 'sending') return state

@@ -304,7 +304,7 @@ export function createScanner(options: ScannerOptions): Scanner {
     }
     changed.clear()
     if (waiting.size > 0) schedule()
-    // Also when nothing was collected, so that the popup knows whether posts are recognised here.
+    // Also when nothing was collected, so that the panel knows whether posts are recognised here.
     const numbers = `${lastCardCount}|${stats.seen}`
     if (initial || out.length > 0 || numbers !== reported) onPosts(out, stats)
     reported = numbers

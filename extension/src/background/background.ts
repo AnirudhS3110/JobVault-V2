@@ -1,4 +1,4 @@
-import { isAllowedSender, parseExtensionMessage, type ExtensionMessage, type PopupState, type ScanReport } from '../messages'
+import { isAllowedSender, parseExtensionMessage, type ExtensionMessage, type PanelShownMessage, type PanelState, type ScanReport } from '../messages'
 import type { CollectedPost } from '../types'
 import {
   handlePermissionsRemoved,
@@ -72,7 +72,7 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
     }
     case 'GET_STATE': {
       const stored = await chrome.storage.local.get(SCANNING_KEY)
-      const state: PopupState = {
+      const state: PanelState = {
         scanning: stored[SCANNING_KEY] === true,
         posts: await appStore().list(),
         sendState: await readSendState(),
@@ -136,6 +136,16 @@ chrome.runtime.onMessage.addListener(
     return true
   },
 )
+
+// Not `openPanelOnActionClick`: only this event also lets the extension see the address of the page, which
+// "Add this page" needs. When the panel is already open this does nothing, and the panel handles the click.
+chrome.action.onClicked.addListener((tab) => {
+  void chrome.sidePanel.open({ windowId: tab.windowId }).then(() => {
+    const message: PanelShownMessage = { type: 'PANEL_SHOWN', windowId: tab.windowId }
+    // A panel that is only just loading does not listen yet, and has nothing to do.
+    return chrome.runtime.sendMessage(message).catch(() => undefined)
+  }, logError)
+})
 
 // How JobVault's "Get the extension" page sees that the extension is there. A web page can ask nothing else.
 chrome.runtime.onMessageExternal.addListener((raw: unknown, _sender, sendResponse: (response: unknown) => void) => {

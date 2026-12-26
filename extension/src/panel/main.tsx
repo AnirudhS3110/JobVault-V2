@@ -1,13 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Popup } from './popup'
-import './popup.css'
+import { Panel } from './panel'
+import './panel.css'
 
 const container = document.getElementById('root')
-if (!container) throw new Error('Missing #root element in popup.html')
+if (!container) throw new Error('Missing #root element in panel.html')
 
 createRoot(container).render(
   <StrictMode>
-    <Popup />
+    <Panel />
   </StrictMode>,
 )

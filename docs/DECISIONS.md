@@ -1493,6 +1493,11 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Detail (Assistant):** still two signs, one of which must be an offer. New offers: "hiring" or "looking for" followed by a job's name, job alerts, walk-ins and campus drives. New details: years of experience, LPA, "Freshers welcome", batch years, and a link or address to apply.
 - **Checked** with 39 real items the user had collected: the same 7 job posts as before, none of the other 32.
 
+### AK15. A side panel instead of a popup
+- **Source:** User, who compared it with ScrollCollector. The popup covered the feed and closed at every click on the page.
+- **Detail (Assistant):** a click on the icon opens the panel, and another one closes it. The panel follows the current tab, new scan numbers and signing in while it is open. It uses the website's colours, shows more of each post and links to it.
+- **"Add this page"** needs a click on the icon on that page first. The `tabs` permission would avoid that, but the browser then warns that the extension can read the browsing history.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.

@@ -1,26 +1,27 @@
+/* The website's colours (client/src/index.css). */
 :root {
   color-scheme: light dark;
-  --bg: #f7f9f8;
+  --bg: #f2f5f3;
   --surface: #ffffff;
-  --text: #14201f;
-  --muted: #5b6967;
-  --border: #d5dedb;
-  --accent: #146c5c;
+  --text: #14292b;
+  --muted: #4a5f60;
+  --border: #cbd6d2;
+  --accent: #0e6b6b;
   --accent-text: #ffffff;
-  --danger: #9b2c2c;
+  --danger: #b3261e;
   --notice: #5c4813;
   --notice-bg: #fff6da;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101918;
-    --surface: #172221;
-    --text: #e7efed;
-    --muted: #9fb0ad;
-    --border: #2c3c3a;
-    --accent: #45b79f;
-    --accent-text: #08211c;
+    --bg: #0f1b1c;
+    --surface: #162829;
+    --text: #e6efed;
+    --muted: #9db5b2;
+    --border: #2a4143;
+    --accent: #5cc4be;
+    --accent-text: #0a1718;
     --danger: #ff9c9c;
     --notice: #f2d78c;
     --notice-bg: #2b2514;
@@ -32,18 +33,24 @@
 }
 
 body {
-  width: 360px;
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-.popup {
+.panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100vh;
   padding: 12px;
+  overflow-y: auto;
+}
+
+/* The list takes the room that is left, and scrolls by itself. */
+.panel > * {
+  flex: none;
 }
 
 .header {
@@ -103,11 +110,16 @@ body {
   padding: 10px 0;
 }
 
+.panel > .empty {
+  flex: 1 0 auto;
+}
+
 .posts {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 340px;
+  flex: 1 1 0;
+  min-height: 160px;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -115,7 +127,7 @@ body {
 }
 
 .post {
-  padding: 7px 9px;
+  padding: 10px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -148,16 +160,25 @@ body {
   color: var(--danger);
 }
 
-.more {
-  margin: 2px 0 0 18px;
-  padding: 1px 4px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
+.post-links {
+  display: flex;
+  gap: 14px;
+  margin: 4px 0 0 22px;
 }
 
-.more:hover {
+.post-links button,
+.post-links a {
+  padding: 1px 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.post-links button:hover,
+.post-links a:hover {
   text-decoration: underline;
 }
 
@@ -176,24 +197,35 @@ body {
   min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: 8px;
   cursor: pointer;
 }
 
+/* 14px and the gap: everything below a row's checkbox starts 22px in. */
 .post-row input {
-  margin-top: 2px;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
   accent-color: var(--accent);
 }
 
-.post-summary {
+.post-body {
   flex: 1;
+  min-width: 0;
+}
+
+.post-summary {
+  display: block;
+  margin-top: 2px;
   overflow-wrap: anywhere;
 }
 
 .post-kind {
+  display: block;
   color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 button,
@@ -208,6 +240,14 @@ button {
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -249,7 +289,8 @@ button.primary {
 .report pre {
   margin: 6px 0;
   padding: 8px;
-  overflow-x: auto;
+  max-height: 30vh;
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);

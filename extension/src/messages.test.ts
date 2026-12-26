@@ -82,7 +82,7 @@ describe('parseExtensionMessage', () => {
 describe('isAllowedSender', () => {
   const extensionId = 'dkbeagedmaoafbmjlfebanbjnopghmdc'
 
-  it('accepts popup messages from the extension itself and content reports from a tab', () => {
+  it('accepts panel messages from the extension itself and content reports from a tab', () => {
     expect(isAllowedSender({ type: 'GET_STATE', tabId: null }, { id: extensionId }, extensionId)).toBe(true)
     expect(isAllowedSender({ type: 'CLEAR_LIST' }, { id: extensionId }, extensionId)).toBe(true)
     expect(
@@ -95,7 +95,7 @@ describe('isAllowedSender', () => {
     expect(
       isAllowedSender(
         { type: 'GET_STATE', tabId: 1 },
-        { id: extensionId, tab: { id: 4 }, url: `chrome-extension://${extensionId}/popup.html` },
+        { id: extensionId, tab: { id: 4 }, url: `chrome-extension://${extensionId}/panel.html` },
         extensionId,
       ),
     ).toBe(true)

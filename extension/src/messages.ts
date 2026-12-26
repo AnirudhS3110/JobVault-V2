@@ -29,14 +29,14 @@ export interface ScanReport {
   known: string[]
 }
 
-export interface PopupState {
+export interface PanelState {
   scanning: boolean
   posts: StoredPost[]
   sendState: SendState
   scanReport: ScanReport | null
 }
 
-export type PopupMessage =
+export type PanelMessage =
   | { type: 'GET_STATE'; tabId: number | null }
   | { type: 'SET_SCANNING'; on: boolean }
   | { type: 'SEND_POSTS'; keys: string[] }
@@ -53,7 +53,17 @@ export type ContentMessage = {
 
 export type BackgroundMessage = { type: 'SCANNING_OFF' }
 
-export type ExtensionMessage = PopupMessage | ContentMessage | BackgroundMessage
+/** From the background to the panels, after a click on the icon: the browser has finished opening the panel. */
+export interface PanelShownMessage {
+  type: 'PANEL_SHOWN'
+  windowId: number
+}
+
+export function isPanelShown(raw: unknown, windowId: number): raw is PanelShownMessage {
+  return isRecord(raw) && raw.type === 'PANEL_SHOWN' && raw.windowId === windowId
+}
+
+export type ExtensionMessage = PanelMessage | ContentMessage | BackgroundMessage
 
 export interface SenderInfo {
   id?: string
@@ -198,14 +208,14 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
   }
 }
 
-const POPUP_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'REMOVE_POST', 'CLEAR_LIST', 'ADD_PAGE'])
+const PANEL_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'REMOVE_POST', 'CLEAR_LIST', 'ADD_PAGE'])
 
 /** Only this extension's own senders are accepted; content scripts (which have a tab) can only report posts. */
 export function isAllowedSender(message: ExtensionMessage, sender: SenderInfo, extensionId: string): boolean {
   if (!sender.id || sender.id !== extensionId) return false
   const ownExtensionPage =
     typeof sender.url === 'string' && sender.url.startsWith(`chrome-extension://${extensionId}/`)
-  if (ownExtensionPage) return POPUP_TYPES.has(message.type)
+  if (ownExtensionPage) return PANEL_TYPES.has(message.type)
   if (sender.tab !== undefined) return message.type === 'REPORT_POSTS'
-  return POPUP_TYPES.has(message.type)
+  return PANEL_TYPES.has(message.type)
 }
