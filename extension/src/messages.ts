@@ -41,7 +41,8 @@ export type PanelMessage =
   | { type: 'SET_SCANNING'; on: boolean }
   | { type: 'SEND_POSTS'; keys: string[] }
   | { type: 'REMOVE_POST'; key: string }
-  | { type: 'CLEAR_LIST' }
+  /** `keys` clears only these posts, otherwise the whole list. */
+  | { type: 'CLEAR_LIST'; keys?: string[] }
   | { type: 'ADD_PAGE'; page: { url: string; title: string } }
   | { type: 'SHOW_AGAIN'; tabId: number }
 
@@ -170,6 +171,16 @@ export function isSendState(value: unknown): value is SendState {
   return false
 }
 
+function readKeys(raw: unknown): string[] | null {
+  if (!Array.isArray(raw) || raw.length > 300) return null
+  const keys: string[] = []
+  for (const key of raw) {
+    if (!isString(key) || key.length === 0 || key.length > MAX_KEY) return null
+    keys.push(key)
+  }
+  return keys
+}
+
 export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
   if (!isRecord(raw) || !isString(raw.type)) return null
   switch (raw.type) {
@@ -182,20 +193,18 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
       return { type: 'SET_SCANNING', on: raw.on }
     }
     case 'SEND_POSTS': {
-      if (!Array.isArray(raw.keys) || raw.keys.length > 300) return null
-      const keys: string[] = []
-      for (const key of raw.keys) {
-        if (!isString(key) || key.length === 0 || key.length > MAX_KEY) return null
-        keys.push(key)
-      }
-      return { type: 'SEND_POSTS', keys }
+      const keys = readKeys(raw.keys)
+      return keys && { type: 'SEND_POSTS', keys }
     }
     case 'REMOVE_POST': {
       if (!isString(raw.key) || raw.key.length === 0 || raw.key.length > MAX_KEY) return null
       return { type: 'REMOVE_POST', key: raw.key }
     }
-    case 'CLEAR_LIST':
-      return { type: 'CLEAR_LIST' }
+    case 'CLEAR_LIST': {
+      if (raw.keys === undefined) return { type: 'CLEAR_LIST' }
+      const keys = readKeys(raw.keys)
+      return keys && { type: 'CLEAR_LIST', keys }
+    }
     case 'ADD_PAGE': {
       if (!isRecord(raw.page) || !isString(raw.page.url) || !isString(raw.page.title)) return null
       if (raw.page.url.length > MAX_ADDRESS || raw.page.title.length > MAX_TEXT) return null

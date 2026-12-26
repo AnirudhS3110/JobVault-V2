@@ -82,6 +82,13 @@ async function refreshBadge(): Promise<void> {
   await updateBadge(posts.length)
 }
 
+/** A post without a link does not say where it is from, so the page it was seen on is kept with it. */
+function withSeenOn(posts: CollectedPost[], pageUrl: string | undefined): CollectedPost[] {
+  if (!pageUrl || !URL.canParse(pageUrl)) return posts
+  const seenOn = new URL(pageUrl).hostname
+  return posts.map((post) => (post.url === null ? { ...post, seenOn } : post))
+}
+
 async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender): Promise<unknown> {
   const message = parseExtensionMessage(raw)
   if (!message || !isAllowedSender(message, sender, chrome.runtime.id)) {
@@ -93,7 +100,7 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
       if (typeof tabId !== 'number') return { ok: false }
       const stored = await chrome.storage.local.get(SCANNING_KEY)
       if (stored[SCANNING_KEY] !== true) return { ok: false, stop: true }
-      const known = await appStore().merge(message.posts)
+      const known = await appStore().merge(withSeenOn(message.posts, sender.url ?? sender.tab?.url))
       if (sender.frameId === undefined || sender.frameId === 0) {
         await saveScanReport(tabId, { cardCount: message.cardCount, stats: message.stats, known })
       } else {
@@ -129,8 +136,9 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
       return { ok: true }
     }
     case 'CLEAR_LIST': {
-      await appStore().clear()
-      await updateBadge(0)
+      if (message.keys) await appStore().remove(message.keys)
+      else await appStore().clear()
+      await refreshBadge()
       return { ok: true }
     }
     case 'SHOW_AGAIN': {

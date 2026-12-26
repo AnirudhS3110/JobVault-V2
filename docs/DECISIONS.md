@@ -1514,6 +1514,12 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Detail:** the website follows from the job's link, in `server/src/modules/jobs/job-sites.ts`. Nothing new is stored, so older jobs are covered. A post without a link counts as Others.
 - **Where:** Explore, the tracker and Pending posts. In the tracker it covers the jobs loaded so far, as its search does.
 
+### AK19. The side panel filters its list by website and role
+- **Source:** User (buttons with website names, and roles such as Software Developer and AI/ML). The lists of websites and roles are Assistant.
+- **Detail:** both groups work together, and several buttons can be on. A website without a well-known name has a button with its address, at most five; the rest are under Others. A role comes from words in the title, or in the text of a post without one, in `extension/src/panel/roles.ts`. It needs no AI and nothing leaves the browser. A job can have more than one role; unusual titles are under Others.
+- **Only what is shown:** Select all, Send and Clear work on the shown posts, so that nothing out of sight is sent or removed.
+- **Not stored in JobVault:** the role is not sent. JobVault has its own department for each job.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.

@@ -38,6 +38,8 @@ describe('parseExtensionMessage', () => {
     expect(parseExtensionMessage({ type: 'SET_SCANNING', on: true })).toEqual({ type: 'SET_SCANNING', on: true })
     expect(parseExtensionMessage({ type: 'SEND_POSTS', keys: ['a'] })).toEqual({ type: 'SEND_POSTS', keys: ['a'] })
     expect(parseExtensionMessage({ type: 'CLEAR_LIST' })).toEqual({ type: 'CLEAR_LIST' })
+    expect(parseExtensionMessage({ type: 'CLEAR_LIST', keys: ['a'] })).toEqual({ type: 'CLEAR_LIST', keys: ['a'] })
+    expect(parseExtensionMessage({ type: 'CLEAR_LIST', keys: [1] })).toBeNull()
     expect(parseExtensionMessage({ type: 'REMOVE_POST', key: 'a' })).toEqual({ type: 'REMOVE_POST', key: 'a' })
     expect(parseExtensionMessage({ type: 'REMOVE_POST', key: '' })).toBeNull()
     expect(parseExtensionMessage({ type: 'REMOVE_POST' })).toBeNull()

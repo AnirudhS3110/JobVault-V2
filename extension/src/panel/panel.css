@@ -277,6 +277,43 @@ button.primary {
   color: var(--muted);
 }
 
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.filter-label {
+  flex: 0 0 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.filter button {
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.filter button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* In a short window each group scrolls by itself, so that the list keeps its room. The cut third
+   row shows that there is more. */
+@media (max-height: 800px) {
+  .filter {
+    max-height: 88px;
+    padding: 2px;
+    overflow-y: auto;
+  }
+}
+
 .known-row {
   display: flex;
   flex-wrap: wrap;

@@ -198,6 +198,16 @@ describe('the background', () => {
     })
   })
 
+  it('keeps the website of a post without a link, and clears only the given posts', async () => {
+    const { handleMessage } = await load({ scanning: true })
+    const noLink = { ...post, key: 'text:abc', url: null, linkSource: 'none' }
+    await handleMessage({ ...report, posts: [post, noLink] }, { ...FEED_TAB, url: 'https://www.reddit.com/r/jobs' })
+    expect(data.posts).toEqual([post, { ...noLink, seenOn: 'www.reddit.com' }])
+    expect(await handleMessage({ type: 'CLEAR_LIST', keys: [noLink.key] }, PANEL)).toEqual({ ok: true })
+    expect(data.posts).toMatchObject([{ key: post.key }])
+    expect(data.remembered).toEqual([noLink.key])
+  })
+
   it('counts the hidden posts of an iframe, so that they can be shown again', async () => {
     const { handleMessage } = await load({ scanning: true })
     const framePost = { ...post, key: 'page:https://jobs.example.com/1', url: 'https://jobs.example.com/1' }

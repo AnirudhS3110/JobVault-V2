@@ -57,6 +57,11 @@ sends nothing.
   **Send** sends the ticked posts in groups of 10. Posts that are refused stay in the list with the reason and stay
   ticked; choose **Clear list** to remove everything and remember those posts so they are not collected again.
 - **Read more** on a row shows the whole text that was collected. **Open post** opens its page.
+- The **Website** buttons (LinkedIn, Naukri, Indeed, …) and the **Role** buttons (Software Developer, AI/ML, Data, …)
+  show only those posts. You can press several, and use both groups together. Only websites and roles that are in the
+  list have a button; the rest are under **Others**. While a filter is on, **Select all**, **Send** and
+  **Clear shown** work on the shown posts only. The role comes from words in the job's title, or in the post's text
+  when it has no title, so it can be wrong for unusual titles.
 - Press **×** on a row to remove a post that is not a job or not for you. It is not collected again.
   When posts on the page are hidden because you sent, removed or cleared them before, the panel says how many, and
   **Show them** puts them back in the list.

@@ -292,6 +292,7 @@ describe('readJobList', () => {
         <div><a href="/jobs/40001"><p>New</p><p>Support Engineer</p><p>Bangalore, India</p></a></div>
         <div><a href="/jobs/40002"><p>IT Engineer<span>New</span></p></a></div>
         <div><a href="/jobs/role/product-manager">Product Manager Jobs</a></div>
+        <div><a href="/jobs/role/software-engineer/new-york-city">Software Engineer Jobs in New York</a></div>
         <div><a href="/careers/how-to-find-a-recruiter">How to find a recruiter</a></div>
       </main>
     `)

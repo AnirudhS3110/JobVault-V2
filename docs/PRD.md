@@ -219,6 +219,7 @@ People find jobs while browsing LinkedIn, job boards and company career pages. A
 
 - Scanning is off until the person turns it on. It collects posts that offer a job, the jobs in a list, a job's own page, and a company page that describes its jobs. Mail, documents, chats and search results are never scanned.
 - The person ticks the posts to send. Until then the list stays in the browser.
+- Buttons in the side panel filter the list by website and by role.
 - The post's text is sent, so the page does not have to be opened again. Gemini, with the person's own key, sorts the text into fields.
 - Results wait on the **Pending posts** page. The person reviews each one, chooses private, public or communities, and posts it. Nothing is visible to others before that.
 - A post known not to be public on LinkedIn can only be saved as private.

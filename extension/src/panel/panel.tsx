@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { WEB_HOST_PERMISSIONS } from '../manifest'
 import { isPanelShown, isScanReport, isSendState, type PanelMessage, type PanelState, type SendState } from '../messages'
 import type { ScanStats } from '../types'
+import { FilterButtons } from './filter-buttons'
 import { PostRow } from './post-row'
+import { useFilters } from './use-filters'
 
 const APP_URL = __JOBVAULT_URL__
 
@@ -198,12 +200,12 @@ export function Panel() {
   }
 
   const send = async () => {
-    if (selected.size === 0) return
-    await ask({ type: 'SEND_POSTS', keys: [...selected] })
+    if (ticked.length === 0) return
+    await ask({ type: 'SEND_POSTS', keys: ticked.map((post) => post.key) })
     await refreshSession()
   }
 
-  const clear = () => ask({ type: 'CLEAR_LIST' })
+  const clear = () => ask(filtered ? { type: 'CLEAR_LIST', keys: shown.map((post) => post.key) } : { type: 'CLEAR_LIST' })
 
   const addPage = async () => {
     if (!tab?.url || !canAddPage) return
@@ -237,10 +239,13 @@ export function Panel() {
   }
 
   const posts = state?.posts ?? []
+  const { groups, filtered, shown } = useFilters(posts)
   const sending = state?.sendState.status === 'sending'
   const hasPosts = posts.length > 0
-  const allSelected = hasPosts && posts.every((post) => selected.has(post.key))
-  const canSend = session === 'ready' && selected.size > 0 && !sending
+  // Everything below the filters is about the posts that are shown, never about hidden ones.
+  const ticked = shown.filter((post) => selected.has(post.key))
+  const allSelected = shown.length > 0 && ticked.length === shown.length
+  const canSend = session === 'ready' && ticked.length > 0 && !sending
   const tabUrl = (() => {
     if (!tab?.url) return null
     try {
@@ -270,8 +275,14 @@ export function Panel() {
   }
 
   const toggleAll = () => {
-    if (allSelected) setSelected(new Set())
-    else setSelected(new Set(posts.map((post) => post.key)))
+    setSelected((previous) => {
+      const next = new Set(previous)
+      for (const post of shown) {
+        if (allSelected) next.delete(post.key)
+        else next.add(post.key)
+      }
+      return next
+    })
   }
 
   const banner = (() => {
@@ -327,16 +338,20 @@ export function Panel() {
 
       <div className="toolbar">
         <span className="count">{posts.length} collected</span>
-        <button type="button" onClick={toggleAll} disabled={!hasPosts || sending}>
+        <button type="button" onClick={toggleAll} disabled={shown.length === 0 || sending}>
           Select all
         </button>
       </div>
 
+      {hasPosts ? groups.map((group) => <FilterButtons key={group.label} group={group} />) : null}
+
       {!state ? (
         <p className="empty">Loading…</p>
+      ) : hasPosts && shown.length === 0 ? (
+        <p className="empty">No posts for this website and role.</p>
       ) : hasPosts ? (
         <ul className="posts">
-          {posts.map((post) => (
+          {shown.map((post) => (
             <PostRow
               key={post.key}
               post={post}
@@ -384,10 +399,10 @@ export function Panel() {
 
       <div className="actions">
         <button type="button" className="primary" onClick={() => void send()} disabled={!canSend}>
-          Send {selected.size} to JobVault
+          Send {ticked.length} to JobVault
         </button>
-        <button type="button" onClick={() => void clear()} disabled={!hasPosts || sending}>
-          Clear list
+        <button type="button" onClick={() => void clear()} disabled={shown.length === 0 || sending}>
+          {filtered ? 'Clear shown' : 'Clear list'}
         </button>
       </div>
 

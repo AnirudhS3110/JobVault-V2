@@ -18,7 +18,7 @@ export const ROLE_RE =
   /\b(?:engineer|developer|programmer|sde|sdet|tester|analyst|scientist|architect|administrator|designer|consultant|associate|specialist|executive|manager|lead|officer|recruiter|accountant|writer|technician|trainee|apprentice|intern(?:ship)?|fresher|devops|qa|director|coordinator|supervisor|representative|assistant|editor|producer|counsel|attorney|lawyer|paralegal|pharmacist|nurse|doctor|teacher|driver|chef|clerk|operator|planner|buyer|merchandiser|cashier|receptionist|photographer|animator|illustrator|translator|economist|statistician|strategist|advisor|adviser|agent|broker|banker|head|president)\b/i
 
 /** "Product Manager Jobs" is a list, and "How to find recruiters" an article. */
-const NOT_A_JOB_TITLE_RE = /\bjobs$|^\W*(?:how|why|what|when|where|top|best|\d+)\b/i
+const NOT_A_JOB_TITLE_RE = /\bjobs(?:$| in\b)|^\W*(?:how|why|what|when|where|top|best|\d+)\b/i
 
 const COMPANY_TOKENS = new Set(['company', 'companies', 'comp', 'compname', 'employer', 'organization', 'org'])
 const LOCATION_TOKENS = new Set(['location', 'locations', 'loc', 'address', 'city', 'place'])

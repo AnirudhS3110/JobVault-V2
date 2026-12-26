@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { PanelMessage, PanelState, StoredPost } from '../messages'
@@ -309,6 +309,63 @@ describe('Panel', () => {
     expect(harness.messages).toContainEqual({ type: 'CLEAR_LIST' })
     expect(await screen.findByText('0 collected')).toBeInTheDocument()
     expect(screen.getByText(/No posts yet/)).toBeInTheDocument()
+  })
+
+  it('filters by website with named buttons, and ticks, sends and clears only what is shown', async () => {
+    const naukri = (id: number) =>
+      stored({ key: `page:https://www.naukri.com/${id}`, kind: 'JOB', url: `https://www.naukri.com/${id}`, title: `Java Developer ${id}` })
+    const harness = installHarness({ state: { posts: [naukri(1), naukri(2), feedPost, pagePost] } })
+    const user = userEvent.setup()
+    render(<Panel />)
+    const group = await screen.findByRole('group', { name: 'Website' })
+    const names = () => within(group).getAllByRole('button').map((button) => button.textContent)
+    expect(names()).toEqual(['All', 'LinkedIn (1)', 'Naukri (2)', 'example.test (1)'])
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByRole('button', { name: 'Send 4 to JobVault' })).toBeEnabled()
+    await user.click(within(group).getByRole('button', { name: 'Naukri (2)' }))
+    expect(within(group).getByRole('button', { name: 'Naukri (2)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Send 2 to JobVault' }))
+    expect(harness.messages).toContainEqual({ type: 'SEND_POSTS', keys: [naukri(1).key, naukri(2).key] })
+    // Its posts are gone, and so is its button: everything that is left is shown.
+    await waitFor(() => expect(names()).toEqual(['All', 'LinkedIn (1)', 'example.test (1)']))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+
+    await user.click(within(group).getByRole('button', { name: 'LinkedIn (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Clear shown' }))
+    expect(harness.messages).toContainEqual({ type: 'CLEAR_LIST', keys: [feedPost.key] })
+  })
+
+  it('filters by role together with the website, and counts each with the other applied', async () => {
+    const job = (id: number, site: string, title: string) =>
+      stored({ key: `page:https://${site}/${id}`, kind: 'JOB', url: `https://${site}/${id}`, title, company: null, location: null })
+    installHarness({
+      state: {
+        posts: [job(1, 'www.naukri.com', 'Java Developer'), job(2, 'www.naukri.com', 'AI Engineer'), job(3, 'unstop.com', 'AI Intern')],
+      },
+    })
+    const user = userEvent.setup()
+    render(<Panel />)
+    const role = await screen.findByRole('group', { name: 'Role' })
+    const website = screen.getByRole('group', { name: 'Website' })
+    const names = (group: HTMLElement) => within(group).getAllByRole('button').map((button) => button.textContent)
+    expect(names(role)).toEqual(['All', 'Software Developer (1)', 'AI/ML (2)'])
+
+    await user.click(within(role).getByRole('button', { name: 'AI/ML (2)' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(names(website)).toEqual(['All', 'Naukri (1)', 'Unstop (1)'])
+    await user.click(within(website).getByRole('button', { name: 'Unstop (1)' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(names(role)).toEqual(['All', 'Software Developer (0)', 'AI/ML (1)'])
+
+    await user.click(within(role).getByRole('button', { name: 'AI/ML (1)' }))
+    await user.click(within(role).getByRole('button', { name: 'Software Developer (0)' }))
+    expect(screen.getByText('No posts for this website and role.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear shown' })).toBeDisabled()
   })
 
   it('keeps refused posts ticked with their sentence', async () => {

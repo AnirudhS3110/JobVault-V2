@@ -16,6 +16,8 @@ export interface CollectedPost {
   location: string | null
   audience: Audience
   collectedAt: number
+  /** The website it was seen on, for a post without a link. Set by the background. */
+  seenOn?: string
 }
 
 export interface ScanStats {
