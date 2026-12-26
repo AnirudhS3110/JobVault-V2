@@ -1488,6 +1488,11 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Detail (Assistant):** the page `/extension` has the download, three steps and a message once the extension is there. The extension talks to one address only, so the website's image builds the file for its own `SITE_ADDRESS`. The page can ask the extension for its version and nothing else.
 - **Limits:** no automatic updates, Developer mode stays on, and not on phones.
 
+### AK14. The word check accepts more ways to offer a job
+- **Source:** User, with a post that was missed ("<company> hiring Software Engineer", without "is").
+- **Detail (Assistant):** still two signs, one of which must be an offer. New offers: "hiring" or "looking for" followed by a job's name, job alerts, walk-ins and campus drives. New details: years of experience, LPA, "Freshers welcome", batch years, and a link or address to apply.
+- **Checked** with 39 real items the user had collected: the same 7 job posts as before, none of the other 32.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.

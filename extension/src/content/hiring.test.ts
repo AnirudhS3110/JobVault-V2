@@ -55,4 +55,35 @@ describe('isHiringPost', () => {
   it('needs at least two signs', () => {
     expect(isHiringPost('We are hiring a designer.')).toBe(false)
   })
+
+  it.each([
+    [
+      'company, "hiring" and role without a verb',
+      "Example Bank hiring Software Engineer\nSalary : ₹17.2 – 41.8 LPA\nBangalore (Hybrid) | Freshers welcome.\n\n#candidates with 0–2 years of experience and a Bachelor's degree. Strong proficiency in #Java.\nhttps://lnkd.in/example",
+    ],
+    ['only a role and a link', 'Example Labs hiring Java Developer\nhttps://lnkd.in/example'],
+    ['only a role and an address', 'Hiring React developers in Pune. Write to jobs@example.test'],
+    ['years of experience in a sentence', 'Example Soft hiring QA Engineer with 2+ years of experience, Chennai'],
+    ['pay without a label', 'Example Pay is hiring interns. 12 LPA after conversion.'],
+    ['looking for a role', "We're looking for a Backend Engineer to join us in Hyderabad. DM me if interested."],
+    ['off-campus drive', 'Example Tech Off Campus Drive 2026\nFreshers can apply\nhttps://lnkd.in/example'],
+    ['walk-in', 'Walk-in interview on Saturday for support associates.\nExperience: 0-1 year'],
+    ['job alert', 'Job alert! Data Analyst at Example Co, 2025 and 2026 batch. Link in the comments.'],
+    ['dash after the word', 'Hiring - Python Developer\nNotice period up to 30 days, remote'],
+  ])('recognises: %s', (_name, text) => {
+    expect(isHiringPost(text)).toBe(true)
+  })
+
+  it.each([
+    ['advice about hiring managers', 'Hiring managers skim an engineer resume in 6 seconds. I have 10 years of experience. Read more: https://example.test/tips'],
+    ['an opinion about hiring', 'Hiring is broken. Companies ask freshers for 5 years of experience and then wonder why nobody stays.'],
+    ['news that a company stopped', 'Example Corp stopped hiring junior engineers this year. Full story: https://example.test/news'],
+    ['a story from an interviewer', 'After hiring 40 engineers in 3 years, this is what I learned. https://example.test/blog'],
+    ['a person who looks for work', "I'm looking for a job as a Java developer. 2 years of experience, notice period 30 days. Is anyone hiring developers?"],
+    ['a person who starts a job', 'I am starting a new position as Software Engineer at Example Co! 12 LPA was never the goal.'],
+    ['placement news', 'Batch of 2027: six students got offers for the role of Software Engineer with 3 years of support. https://example.test/news'],
+    ['a course', 'Become a data analyst in 90 days. Freshers and people with 2 years of experience join every week. https://example.test/course'],
+  ])('rejects: %s', (_name, text) => {
+    expect(isHiringPost(text)).toBe(false)
+  })
 })
