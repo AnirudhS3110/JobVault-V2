@@ -7,8 +7,10 @@ extension as `THIRD_PARTY_NOTICES.md`.
 
 Adapted files: `src/content/read-text.ts` (text reading, whitespace cleaning and "see more" marker removal),
 `src/content/selectors.ts`, `src/content/posts.ts`, `src/content/jobs.ts`, `src/content/links.ts`,
-`src/content/audience.ts`, `src/content/scanner.ts` and `src/page/page-ids.ts` (Markdown/LinkedIn post and job
-selectors, text extraction and the in-page post-ID reader).
+`src/content/audience.ts`, `src/content/scanner.ts`, `src/page/page-ids.ts` (Markdown/LinkedIn post and job
+selectors, text extraction and the in-page post-ID reader), `src/content/web/posts.ts` (post boundaries, outermost
+post selection and the article-list check), `src/content/web/job-list.ts` (link and card boundary ideas) and
+`src/content/web/web-scanner.ts` (MutationObserver and growth re-check).
 
 Required Notice: Copyright 2026 Fauzul Chowdhury (https://github.com/fauzulkc/ScrollCollector)
 

@@ -10,9 +10,29 @@ function firstLine(text: string, max: number): string {
   return single.length > max ? `${single.slice(0, max).trimEnd()}…` : single
 }
 
+/** The website of a post that is not from LinkedIn, without www; null for LinkedIn or no address. */
+function siteOf(url: string | null): string | null {
+  if (!url) return null
+  let hostname: string
+  try {
+    hostname = new URL(url).hostname.toLowerCase()
+  } catch {
+    return null
+  }
+  if (
+    hostname === 'linkedin.com' ||
+    hostname.endsWith('.linkedin.com') ||
+    hostname === 'lnkd.in' ||
+    hostname.endsWith('.lnkd.in')
+  ) {
+    return null
+  }
+  return hostname.replace(/^www\./, '') || null
+}
+
 /** What a row shows besides the post's text. Null when the text is all there is. */
 function headingOf(post: StoredPost): string | null {
-  if (post.kind === 'PAGE') return post.title ? `${firstLine(post.title, NAME_LENGTH)} · ${post.url ?? ''}` : (post.url ?? 'Page')
+  if (post.kind === 'PAGE') return post.title ? firstLine(post.title, NAME_LENGTH) : null
   if (post.kind === 'POST') return null
   const parts = [post.title, post.company, post.location].filter((part): part is string => Boolean(part))
   if (parts.length > 0) return parts.join(' · ')
@@ -20,9 +40,9 @@ function headingOf(post: StoredPost): string | null {
 }
 
 function kindLabelOf(post: StoredPost): string {
-  if (post.kind === 'JOB') return 'Job'
-  if (post.kind === 'PAGE') return 'Page'
-  return post.author ? `Post by ${post.author}` : 'Post'
+  const label = post.kind === 'JOB' ? 'Job' : post.kind === 'PAGE' ? 'Page' : post.author ? `Post by ${post.author}` : 'Post'
+  const site = siteOf(post.url)
+  return site ? `${label} on ${site}` : label
 }
 
 const OPEN_LABEL = { POST: 'Open post', JOB: 'Open job', PAGE: 'Open page' } as const

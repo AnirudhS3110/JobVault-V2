@@ -49,6 +49,31 @@ describe('parseExtensionMessage', () => {
       parseExtensionMessage({ type: 'REPORT_POSTS', posts: [post()], stats, cardCount: 1 }),
     ).toMatchObject({ type: 'REPORT_POSTS', cardCount: 1 })
     expect(parseExtensionMessage({ type: 'SCANNING_OFF' })).toEqual({ type: 'SCANNING_OFF' })
+    expect(parseExtensionMessage({ type: 'SHOW_AGAIN', tabId: 7 })).toEqual({ type: 'SHOW_AGAIN', tabId: 7 })
+  })
+
+  it('rejects SHOW_AGAIN with a bad tabId', () => {
+    expect(parseExtensionMessage({ type: 'SHOW_AGAIN' })).toBeNull()
+    expect(parseExtensionMessage({ type: 'SHOW_AGAIN', tabId: -1 })).toBeNull()
+    expect(parseExtensionMessage({ type: 'SHOW_AGAIN', tabId: 1.5 })).toBeNull()
+    expect(parseExtensionMessage({ type: 'SHOW_AGAIN', tabId: '7' })).toBeNull()
+  })
+
+  it('accepts JOB and POST collected from any website with a page key', () => {
+    const prefix = 'https://jobs.example.com/'
+    const url = `${prefix}${'a'.repeat(2048 - prefix.length)}`
+    expect(
+      parseExtensionMessage({
+        type: 'REPORT_POSTS',
+        posts: [
+          post({ key: 'page:https://www.naukri.com/job/1', kind: 'JOB', url: 'https://www.naukri.com/job/1' }),
+          post({ key: 'page:https://x.com/asha/status/1', url: 'https://x.com/asha/status/1' }),
+          post({ key: `page:${url}`, url }),
+        ],
+        stats,
+        cardCount: 3,
+      }),
+    ).toMatchObject({ type: 'REPORT_POSTS', cardCount: 3 })
   })
 
   it('rejects malformed messages and unknown types', () => {
@@ -99,6 +124,15 @@ describe('isAllowedSender', () => {
         extensionId,
       ),
     ).toBe(true)
+  })
+
+  it('accepts SHOW_AGAIN only from the panel, not from a content script or website', () => {
+    const message = { type: 'SHOW_AGAIN' as const, tabId: 7 }
+    expect(
+      isAllowedSender(message, { id: extensionId, url: `chrome-extension://${extensionId}/panel.html` }, extensionId),
+    ).toBe(true)
+    expect(isAllowedSender(message, { id: extensionId, tab: { id: 3 }, url: 'https://example.com/' }, extensionId)).toBe(false)
+    expect(isAllowedSender(message, { id: extensionId, url: 'https://example.com/' }, extensionId)).toBe(false)
   })
 
   it('rejects other extensions, missing senders and content scripts sending anything else', () => {

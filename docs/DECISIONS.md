@@ -1498,8 +1498,35 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 - **Detail (Assistant):** a click on the icon opens the panel, and another one closes it. The panel follows the current tab, new scan numbers and signing in while it is open. It uses the website's colours, shows more of each post and links to it.
 - **"Add this page"** needs a click on the icon on that page first. The `tabs` permission would avoid that, but the browser then warns that the extension can read the browsing history.
 
+### AK16. The scan covers every website
+- **Source:** User. It covered LinkedIn only.
+- **Detail (Assistant):** job boards, career pages and other social sites have their own scanner; LinkedIn's is unchanged. Design: `docs/superpowers/specs/2026-12-26-scan-every-website-design.md`.
+- **Permission:** all websites. Mail, documents, chats, search results and JobVault are left out, and nothing is read while the scan is off. This replaces the click that **Add this page** needed (AK15).
+- **Full list:** one job board can have hundreds of jobs. Its unopened jobs make room before posts that were read in full.
+- **Checked once on real pages** in Brave with an empty profile: Greenhouse, Ashby, Lever, SmartRecruiters, Workday, Zoho, Internshala, Unstop, Cutshort and Y Combinator gave their jobs; Wikipedia, BBC News and Hacker News gave nothing. Naukri, Foundit and Instahyre refuse automated browsers, so they were not tried on real pages. Naukri was tested with made-up pages.
+
+### AK17. Hidden posts can be shown again
+- **Source:** Assistant, after the user twice took a hidden post for one that the extension did not recognise.
+- **Detail:** **Show them** puts the posts on this page that were sent, removed or cleared back in the list.
+
+### AK18. Jobs can be filtered by website
+- **Source:** User (buttons for well-known websites, and Others). The list of websites is Assistant.
+- **Detail:** the website follows from the job's link, in `server/src/modules/jobs/job-sites.ts`. Nothing new is stored, so older jobs are covered. A post without a link counts as Others.
+- **Where:** Explore, the tracker and Pending posts. In the tracker it covers the jobs loaded so far, as its search does.
+
 ### How it was checked
 - Unit and API tests in `server/`, `client/` and `extension/`.
 - Once by hand with a script outside the repository: the built extension in Chromium and Brave, the real API, website and worker code, and an in-memory MongoDB. LinkedIn, Gemini and the queue were made up. It covered scanning, sending with the real session cookie, reading, review, private-only posts, posts without a link, a failed post, Try again and Remove.
 - The install steps, by the same kind of script in Chromium and Brave: download, unzip, load the folder, and the open page says that it is installed.
 - **Not checked yet:** a real Gemini answer for a post, and the Docker build of the download (its commands were run by hand). LinkedIn's real feed was tried by the user only.
+
+## AL. Copper palette and new logo (2026-12-26)
+
+### AL1. Copper instead of teal
+- **Source:** User, who picked it to match their portfolio site. Replaces the colours in O1 and O2; the rest of the "Archive" direction stays.
+- **Detail:** warm paper surfaces and copper (`#8a4f1d`, `#d99a5b` on dark) as the only accent. The side panel of the extension uses the same colours. Assessment moved from ochre to yellow, so that it is not mistaken for the accent. The other status colours did not change.
+- **Contrast:** 138 pairs checked by script in both themes. All pass (text 4.5:1, borders and feet 3:1) except the light-theme hover shade of buttons and links (3.8 to 4.3), which was as low in teal.
+
+### AL2. A briefcase and a share sign
+- **Source:** User, who made the logo with ChatGPT. The briefcase stands for jobs, the share sign for sharing them with communities.
+- **Detail:** redrawn as a vector from the picture; replaces the vault door. Dark brown on light pages, cream on dark ones (`client/src/layouts/logo-mark.tsx`). The browser tab and the PNG icons of the website and the extension show it in cream on a copper tile and are made from `client/public/favicon.svg`. The name is still JobVault.

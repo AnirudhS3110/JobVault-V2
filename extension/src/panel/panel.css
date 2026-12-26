@@ -277,6 +277,13 @@ button.primary {
   color: var(--muted);
 }
 
+.known-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .report {
   border-top: 1px solid var(--border);
   padding-top: 8px;

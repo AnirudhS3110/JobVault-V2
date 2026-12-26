@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { PanelMessage, PanelState, StoredPost } from '../messages'
 import type { ScanStats } from '../types'
 import { Panel } from './panel'
@@ -57,6 +57,10 @@ const pagePost = stored({
   title: 'Careers at Example',
   author: null,
 })
+
+function knownPost(key: string): StoredPost {
+  return stored({ key, text: `Left-out post ${key}`, collectedAt: Date.now() - 1000 })
+}
 
 type Session = 'ready' | 'signed-out' | 'no-key' | 'unreachable'
 
@@ -172,6 +176,17 @@ function installHarness(options: {
           ...state.posts,
         ]
         return { ok: true }
+      case 'SHOW_AGAIN':
+        if (state.scanReport) {
+          const restored = state.scanReport.known.map((post) => ({
+            ...post,
+            collectedAt: Date.now(),
+            problem: null,
+          }))
+          state.posts = [...restored, ...state.posts]
+          state.scanReport = { ...state.scanReport, known: [] }
+        }
+        return { ok: true }
       default:
         return { ok: true }
     }
@@ -262,6 +277,7 @@ describe('Panel', () => {
     const pageBox = screen.getByRole('checkbox', { name: /Careers at Example/ })
     expect(jobBox).toBeInTheDocument()
     expect(screen.getByText('Post by Asha Rao')).toBeInTheDocument()
+    expect(screen.getByText('Page on example.test')).toBeInTheDocument()
     expect(pageBox).toBeInTheDocument()
 
     await user.click(feedBox)
@@ -405,10 +421,63 @@ describe('Panel', () => {
     expect(screen.getByText('The text may be incomplete.')).toBeInTheDocument()
   })
 
-  it('says how many posts here are not listed because they were sent or removed before', async () => {
-    installHarness({ state: { scanning: true, posts: [], scanReport: { cardCount: 9, stats: STATS, known: ['a', 'b'] } } })
+  it('says how many posts here are not listed because they were sent or removed before, and shows them again', async () => {
+    const harness = installHarness({
+      state: { scanning: true, posts: [], scanReport: { cardCount: 9, stats: STATS, known: [knownPost('a'), knownPost('b')] } },
+    })
+    const user = userEvent.setup()
     render(<Panel />)
     expect(await screen.findByText('2 posts here are not listed, because you sent or removed them before.')).toBeInTheDocument()
+    const show = screen.getByRole('button', { name: 'Show them' })
+    expect(show).toBeEnabled()
+    await user.click(show)
+    expect(harness.messages).toContainEqual({ type: 'SHOW_AGAIN', tabId: 1 })
+    expect(await screen.findByText('2 collected')).toBeInTheDocument()
+    expect(screen.queryByText(/posts here are not listed/)).not.toBeInTheDocument()
+  })
+
+  it('offers Show it for one left-out post, disables it while running and shows the error when it fails', async () => {
+    installHarness({
+      state: { scanning: true, posts: [], scanReport: { cardCount: 1, stats: STATS, known: [knownPost('a')] } },
+    })
+    const user = userEvent.setup()
+    render(<Panel />)
+    expect(await screen.findByText('1 post here is not listed, because you sent or removed it before.')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Show it' })
+    const sendMessage = (
+      globalThis as unknown as { chrome: { runtime: { sendMessage: Mock<(raw: unknown) => Promise<unknown>> } } }
+    ).chrome.runtime.sendMessage
+
+    let finish: (value: unknown) => void = () => undefined
+    sendMessage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    await user.click(button)
+    await waitFor(() => expect(button).toBeDisabled())
+    finish({ ok: true })
+    await waitFor(() => expect(button).toBeEnabled())
+
+    sendMessage.mockImplementationOnce(() => Promise.reject(new Error('down')))
+    await user.click(button)
+    expect(await screen.findByText('Could not reach the extension background.')).toBeInTheDocument()
+    await waitFor(() => expect(button).toBeEnabled())
+  })
+
+  it('ignores an old-shaped scan report instead of failing', async () => {
+    installHarness({
+      state: {
+        scanning: true,
+        posts: [],
+        scanReport: { cardCount: 2, stats: STATS, known: ['a', 'b'] as unknown as StoredPost[] },
+      },
+    })
+    render(<Panel />)
+    expect(await screen.findByText('0 collected')).toBeInTheDocument()
+    expect(screen.queryByText(/not listed/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument()
   })
 
   it('cannot remove a post while posts are being sent', async () => {
@@ -421,24 +490,25 @@ describe('Panel', () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     const user = userEvent.setup()
     render(<Panel />)
-    expect(await screen.findByText('No posts yet. Press Start scan, then scroll LinkedIn.')).toBeInTheDocument()
+    expect(await screen.findByText('No posts yet. Press Start scan, then browse LinkedIn, job sites or company career pages.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Start scan' }))
     const stop = await screen.findByRole('button', { name: 'Stop scan' })
     expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: true })
-    expect(screen.getByText('Scanning. Scroll LinkedIn and job posts appear here.')).toBeInTheDocument()
+    expect(screen.getByText('Scanning. Jobs you come across appear here.')).toBeInTheDocument()
 
     await user.click(stop)
     expect(await screen.findByRole('button', { name: 'Start scan' })).toBeInTheDocument()
     expect(harness.messages).toContainEqual({ type: 'SET_SCANNING', on: false })
   })
 
-  it('says so when the browser blocks LinkedIn for the extension', async () => {
+  it('asks for both website host permissions and says so when the browser blocks them', async () => {
     const harness = installHarness({ state: { scanning: false, posts: [] } })
     harness.requestPermission.mockResolvedValue(false)
     const user = userEvent.setup()
     render(<Panel />)
     await user.click(await screen.findByRole('button', { name: 'Start scan' }))
-    expect(await screen.findByText('The browser did not grant access to LinkedIn.')).toBeInTheDocument()
+    expect(harness.requestPermission).toHaveBeenCalledWith({ origins: ['https://*/*', 'http://*/*'] })
+    expect(await screen.findByText('The browser did not grant access to websites.')).toBeInTheDocument()
     expect(harness.messages).not.toContainEqual({ type: 'SET_SCANNING', on: true })
   })
 
@@ -548,7 +618,7 @@ describe('Panel', () => {
       const harness = installHarness({ tab: LINKEDIN })
       render(<Panel />)
       await screen.findByText('0 collected')
-      harness.state.scanReport = { cardCount: 3, stats: STATS, known: ['a'] }
+      harness.state.scanReport = { cardCount: 3, stats: STATS, known: [knownPost('a')] }
       act(() => harness.showTab({ ...LINKEDIN, id: 9 }))
       expect(await screen.findByText(/1 post here is not listed/)).toBeInTheDocument()
       expect(harness.messages.at(-1)).toEqual({ type: 'GET_STATE', tabId: 9 })
@@ -558,7 +628,7 @@ describe('Panel', () => {
       const harness = installHarness({ tab: LINKEDIN, state: { scanning: true } })
       render(<Panel />)
       await screen.findByText('0 collected')
-      harness.state.scanReport = { cardCount: 3, stats: STATS, known: ['a', 'b'] }
+      harness.state.scanReport = { cardCount: 3, stats: STATS, known: [knownPost('a'), knownPost('b')] }
       act(() => harness.emitChange(['scanReports'], 'session'))
       expect(await screen.findByText(/2 posts here are not listed/)).toBeInTheDocument()
     })
@@ -585,18 +655,25 @@ describe('Panel', () => {
       expect(await screen.findByText(/not signed in/i)).toBeInTheDocument()
     })
 
-    it('can add a page only after a click on the icon there, and says so', async () => {
+    it('shows no Add this page button or icon hint when the tab address is unknown', async () => {
+      installHarness({ tab: { id: 2 } })
+      render(<Panel />)
+      expect(await screen.findByText('0 collected')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/JobVault icon/)).not.toBeInTheDocument()
+    })
+
+    it('closes when the icon is clicked on a tab whose address is unknown, after PANEL_SHOWN', async () => {
       const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
       const harness = installHarness({ tab: { id: 2 } })
-      const user = userEvent.setup()
       render(<Panel />)
-      expect(await screen.findByText('To add this page, click the JobVault icon in the toolbar.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Add this page' })).not.toBeInTheDocument()
-
-      act(() => harness.clickIcon({ id: 2, url: 'https://example.test/careers', title: 'Careers' }))
-      await user.click(await screen.findByRole('button', { name: 'Add this page' }))
-      expect(harness.messages).toContainEqual({ type: 'ADD_PAGE', page: { url: 'https://example.test/careers', title: 'Careers' } })
+      await screen.findByText('0 collected')
+      const before = harness.messages.length
+      act(() => harness.clickIcon({ id: 2 }))
+      expect(harness.messages).toHaveLength(before)
       expect(close).not.toHaveBeenCalled()
+      act(() => harness.panelShown(1))
+      expect(close).toHaveBeenCalledOnce()
       close.mockRestore()
     })
 
@@ -618,6 +695,67 @@ describe('Panel', () => {
       expect(close).toHaveBeenCalledOnce()
       close.mockRestore()
     })
+  })
+
+  it('names the website on anything not from LinkedIn, dropping www, and shows a page heading as its title only', async () => {
+    installHarness({
+      state: {
+        posts: [
+          stored({
+            key: 'page:https://www.naukri.com/job/1',
+            kind: 'JOB',
+            url: 'https://www.naukri.com/job/1',
+            author: null,
+            title: 'Data Analyst',
+            company: 'Acme',
+            location: 'Pune',
+            text: 'Job text',
+          }),
+          stored({
+            key: 'page:https://x.com/asha/status/1',
+            url: 'https://x.com/asha/status/1',
+            author: 'Asha',
+            text: 'We are hiring designers.',
+          }),
+          stored({
+            key: 'page:https://x.com/someone/status/2',
+            url: 'https://x.com/someone/status/2',
+            author: null,
+            text: 'We are hiring writers.',
+          }),
+          stored({
+            key: 'text:abc123',
+            url: null,
+            linkSource: 'none',
+            author: null,
+            text: 'We are hiring editors.',
+          }),
+          stored({
+            key: 'page:https://www.example.com/careers',
+            kind: 'PAGE',
+            url: 'https://www.example.com/careers',
+            linkSource: 'address',
+            author: null,
+            title: 'Careers at Example',
+            text: '',
+          }),
+          jobPost,
+          feedPost,
+        ],
+      },
+      tab: { id: 1, url: 'https://example.test/page', title: 'Example page' },
+    })
+    render(<Panel />)
+    expect(await screen.findByText('Job on naukri.com')).toBeInTheDocument()
+    expect(screen.getByText('Data Analyst · Acme · Pune')).toBeInTheDocument()
+    expect(screen.getByText('Post by Asha on x.com')).toBeInTheDocument()
+    expect(screen.getByText('Post on x.com')).toBeInTheDocument()
+    expect(screen.getByText('Post')).toBeInTheDocument()
+    expect(screen.getByText('Page on example.com')).toBeInTheDocument()
+    expect(screen.getByText('Careers at Example')).toBeInTheDocument()
+    expect(screen.queryByText(/Careers at Example ·/)).not.toBeInTheDocument()
+    expect(screen.getByText('Job')).toBeInTheDocument()
+    expect(screen.getByText('Post by Asha Rao')).toBeInTheDocument()
   })
 
   it('shows a post once, also when all of it is shown, and links to it', async () => {

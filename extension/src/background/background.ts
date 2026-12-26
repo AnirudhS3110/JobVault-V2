@@ -1,5 +1,13 @@
-import { isAllowedSender, parseExtensionMessage, type ExtensionMessage, type PanelShownMessage, type PanelState, type ScanReport } from '../messages'
-import type { CollectedPost } from '../types'
+import {
+  isAllowedSender,
+  isScanReport,
+  parseExtensionMessage,
+  type ExtensionMessage,
+  type PanelShownMessage,
+  type PanelState,
+  type ScanReport,
+} from '../messages'
+import { emptyStats, type CollectedPost } from '../types'
 import {
   handlePermissionsRemoved,
   initScanning,
@@ -13,6 +21,7 @@ import { appStore, endInterruptedSend, readSendState, sendPosts } from './send'
 
 const scanReports = new Map<number, ScanReport>()
 const SCAN_REPORTS_KEY = 'scanReports'
+const MAX_KNOWN = 100
 
 function logError(error: unknown): void {
   console.error('[JobVault]', error)
@@ -22,24 +31,43 @@ function reportMap(raw: unknown): Record<string, ScanReport> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
   const out: Record<string, ScanReport> = {}
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'object' && value !== null && 'cardCount' in value && 'stats' in value && 'known' in value) {
-      out[key] = value as ScanReport
-    }
+    if (isScanReport(value)) out[key] = value
   }
   return out
 }
 
-async function saveScanReport(tabId: number, report: ScanReport): Promise<void> {
-  const previous = await loadScanReport(tabId)
-  // The numbers start again when the page was loaded again.
-  if (previous && report.stats.seen >= previous.stats.seen) {
-    report.known = [...new Set([...previous.known, ...report.known])]
+function normalizeKnown(posts: CollectedPost[]): CollectedPost[] {
+  const byKey = new Map<string, CollectedPost>()
+  for (const post of posts) {
+    const existing = byKey.get(post.key)
+    if (!existing || post.collectedAt >= existing.collectedAt) byKey.set(post.key, post)
   }
+  return [...byKey.values()].sort((a, b) => b.collectedAt - a.collectedAt).slice(0, MAX_KNOWN)
+}
+
+async function writeScanReport(tabId: number, report: ScanReport): Promise<void> {
   scanReports.set(tabId, report)
   const data = await chrome.storage.session.get(SCAN_REPORTS_KEY)
   const reports = reportMap(data[SCAN_REPORTS_KEY])
   reports[String(tabId)] = report
   await chrome.storage.session.set({ [SCAN_REPORTS_KEY]: reports })
+}
+
+async function saveScanReport(tabId: number, report: ScanReport): Promise<void> {
+  const previous = await loadScanReport(tabId)
+  // The numbers start again when the page was loaded again.
+  const known =
+    previous && report.stats.seen >= previous.stats.seen
+      ? normalizeKnown([...previous.known, ...report.known])
+      : normalizeKnown(report.known)
+  await writeScanReport(tabId, { ...report, known })
+}
+
+/** A page inside the tab adds the posts it hides, but its numbers are not the tab's own. */
+async function addKnownFromFrame(tabId: number, known: CollectedPost[]): Promise<void> {
+  if (known.length === 0) return
+  const report = (await loadScanReport(tabId)) ?? { cardCount: 0, stats: emptyStats(), known: [] }
+  await writeScanReport(tabId, { ...report, known: normalizeKnown([...report.known, ...known]) })
 }
 
 async function loadScanReport(tabId: number): Promise<ScanReport | null> {
@@ -66,7 +94,11 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
       const stored = await chrome.storage.local.get(SCANNING_KEY)
       if (stored[SCANNING_KEY] !== true) return { ok: false, stop: true }
       const known = await appStore().merge(message.posts)
-      await saveScanReport(tabId, { cardCount: message.cardCount, stats: message.stats, known })
+      if (sender.frameId === undefined || sender.frameId === 0) {
+        await saveScanReport(tabId, { cardCount: message.cardCount, stats: message.stats, known })
+      } else {
+        await addKnownFromFrame(tabId, known)
+      }
       await refreshBadge()
       return { ok: true }
     }
@@ -99,6 +131,14 @@ async function handleMessage(raw: unknown, sender: chrome.runtime.MessageSender)
     case 'CLEAR_LIST': {
       await appStore().clear()
       await updateBadge(0)
+      return { ok: true }
+    }
+    case 'SHOW_AGAIN': {
+      const report = await loadScanReport(message.tabId)
+      if (!report || report.known.length === 0) return { ok: true }
+      await appStore().restore(report.known)
+      await writeScanReport(message.tabId, { ...report, known: [] })
+      await refreshBadge()
       return { ok: true }
     }
     case 'ADD_PAGE': {

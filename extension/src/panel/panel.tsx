@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isPanelShown, isSendState, type PanelMessage, type PanelState, type SendState } from '../messages'
+import { WEB_HOST_PERMISSIONS } from '../manifest'
+import { isPanelShown, isScanReport, isSendState, type PanelMessage, type PanelState, type SendState } from '../messages'
 import type { ScanStats } from '../types'
 import { PostRow } from './post-row'
 
 const APP_URL = __JOBVAULT_URL__
-const LINKEDIN_ORIGIN = 'https://www.linkedin.com/*'
 
 type SessionState = 'checking' | 'ready' | 'signed-out' | 'no-key' | 'unreachable'
 
@@ -17,11 +17,8 @@ function readStateResponse(raw: unknown): PanelState | null {
   const state = raw.state
   if (typeof state.scanning !== 'boolean') return null
   if (!Array.isArray(state.posts) || !isSendState(state.sendState)) return null
-  if (state.scanReport !== null) {
-    if (!isRecord(state.scanReport) || typeof state.scanReport.cardCount !== 'number') return null
-    if (!isRecord(state.scanReport.stats) || !Array.isArray(state.scanReport.known)) return null
-  }
-  return state as unknown as PanelState
+  const scanReport = state.scanReport === null ? null : isScanReport(state.scanReport) ? state.scanReport : null
+  return { ...state, scanReport } as unknown as PanelState
 }
 
 function isAiKeyState(raw: unknown): boolean {
@@ -85,6 +82,7 @@ export function Panel() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [showingAgain, setShowingAgain] = useState(false)
   /** The latest tab and session, for the listeners below. */
   const tabRef = useRef<chrome.tabs.Tab | null>(null)
   const sessionRef = useRef<SessionState>('checking')
@@ -135,9 +133,7 @@ export function Panel() {
     const onIconClicked = (clicked: chrome.tabs.Tab) => {
       const shown = tabRef.current
       if (!shown || clicked.windowId !== shown.windowId) return
-      // The click let the extension see this page, so it can be added now. Otherwise it closes the panel.
-      if (shown.url === undefined) void refresh()
-      else closing = true
+      closing = true
     }
     // The background asks for the panel at every click. The browser ignores a close that meets that request, and
     // every later one, so this waits until it is done.
@@ -178,9 +174,9 @@ export function Panel() {
         return
       }
       // Already given when the extension was loaded, so this asks only if the person took it away.
-      const granted = await chrome.permissions.request({ origins: [LINKEDIN_ORIGIN] })
+      const granted = await chrome.permissions.request({ origins: [...WEB_HOST_PERMISSIONS] })
       if (!granted) {
-        setActionError('The browser did not grant access to LinkedIn.')
+        setActionError('The browser did not grant access to websites.')
         return
       }
       await chrome.runtime.sendMessage({ type: 'SET_SCANNING', on: true })
@@ -212,6 +208,21 @@ export function Panel() {
   const addPage = async () => {
     if (!tab?.url || !canAddPage) return
     await ask({ type: 'ADD_PAGE', page: { url: tab.url, title: tab.title ?? tab.url } })
+  }
+
+  const showAgain = async () => {
+    if (!tab || typeof tab.id !== 'number' || showingAgain) return
+    setActionError(null)
+    setShowingAgain(true)
+    try {
+      const response: unknown = await chrome.runtime.sendMessage({ type: 'SHOW_AGAIN', tabId: tab.id } satisfies PanelMessage)
+      if (isRecord(response) && response.ok === false) throw new Error('Show again failed')
+      await loadState()
+    } catch {
+      setActionError('Could not reach the extension background.')
+    } finally {
+      setShowingAgain(false)
+    }
   }
 
   const copyReport = async () => {
@@ -339,17 +350,22 @@ export function Panel() {
       ) : (
         <p className="empty">
           {state.scanning
-            ? 'Scanning. Scroll LinkedIn and job posts appear here.'
-            : 'No posts yet. Press Start scan, then scroll LinkedIn.'}
+            ? 'Scanning. Jobs you come across appear here.'
+            : 'No posts yet. Press Start scan, then browse LinkedIn, job sites or company career pages.'}
         </p>
       )}
 
       {knownCount > 0 ? (
-        <p className="known">
-          {knownCount === 1
-            ? '1 post here is not listed, because you sent or removed it before.'
-            : `${knownCount} posts here are not listed, because you sent or removed them before.`}
-        </p>
+        <div className="known-row">
+          <p className="known">
+            {knownCount === 1
+              ? '1 post here is not listed, because you sent or removed it before.'
+              : `${knownCount} posts here are not listed, because you sent or removed them before.`}
+          </p>
+          <button type="button" onClick={() => void showAgain()} disabled={showingAgain}>
+            {knownCount === 1 ? 'Show it' : 'Show them'}
+          </button>
+        </div>
       ) : null}
       {state?.sendState.status === 'sending' ? (
         <p className="sending" role="status">
@@ -364,8 +380,6 @@ export function Panel() {
             Add this page
           </button>
         </div>
-      ) : tab && tab.url === undefined ? (
-        <p className="known">To add this page, click the JobVault icon in the toolbar.</p>
       ) : null}
 
       <div className="actions">

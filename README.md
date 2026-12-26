@@ -9,7 +9,7 @@ Two things in one place:
 
 Paste a job link and JobVault reads the page for you, so you can review the details, publish the job for everyone, share it in a community or keep it private, then follow your own application for it from Saved to Offer.
 
-> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,460 server tests, 1,246 client tests, 158 extension tests) and a written test plan.
+> **Status:** Version 1 is built: the backend API, the extraction worker and the React frontend. It has an automated test suite (2,537 server tests, 1,264 client tests, 259 extension tests) and a written test plan.
 
 ## Contents
 
@@ -56,13 +56,13 @@ The numbered steps are explained under [Application architecture](#application-a
 | **Public, community or private** | Publish a job so every signed-in user can see it, share it only in communities you choose, or keep it visible only to you. |
 | **Communities** | Create a community and send its invite link. People ask to join, and the admin or a moderator approves them. Members see, search and save the jobs shared inside. The admin decides whether everyone or only moderators can share, and can set a picture for the community. |
 | **New-job counts** | A bubble beside Communities shows how many jobs others have shared since you last looked, and each community in the list shows its own number. |
-| **Explore** | Browse public jobs and search them by keyword. Filter by department, work mode, experience, location, job type, salary, stipend, internship duration, skills and date posted, and sort by newest or closing soonest. |
+| **Explore** | Browse public jobs and search them by keyword. Buttons narrow them to websites such as LinkedIn, Naukri or Others, also in the tracker and Pending posts. Filter by department, work mode, experience, location, job type, salary, stipend, internship duration, skills and date posted, and sort by newest or closing soonest. |
 | **Job matching (For you)** | Fill in your preferences, upload your resume if you like, and JobVault scores the jobs you can see against them with your own Gemini key. Your preferences, resume and matches are visible only to you. |
 | **HR contacts** | HR email addresses and phone numbers written in a job post, such as a LinkedIn post, are extracted for you to review. One page lists them by company, with a search. A contact follows its job: public for everyone signed in, community for its members, private only for you. |
 | **Tap to copy** | Tap an email address or phone number in a job's description, or on the HR contacts page, to copy it. |
 | **Bookmark and track** | Saving a job creates your own tracking record. Move it through **Saved → Applied → Assessment → Interview → Offer**, or mark it **Rejected** or **Withdrawn**. Add notes and dates. The tracker is a table with one row per job: a status bar counts the jobs at each stage and filters the list, you can search and sort every column, and **Manage selected** changes the status of, or removes, several rows at once. |
 | **Phone app** | On a phone a bar at the bottom holds Tracker, Explore, For you and Communities, between a round Profile button and a round Add job button. A menu button above Profile opens My contributions and HR contacts. The tracker is a list of cards. Install JobVault from the Profile page or the browser menu. On Android it then appears in the Share menu of apps such as LinkedIn, and the shared link is filled in on the Add job page. Elsewhere, copy the link and tap **Paste link**. It needs a connection and, except on localhost, HTTPS. |
-| **Browser extension** | For Chrome and Brave. While you scroll LinkedIn it collects job posts into a list. You tick the ones you want, and they wait on the Pending posts page until you review and post them. Install it from the **Get the extension** page. More: [docs/EXTENSION.md](docs/EXTENSION.md). |
+| **Browser extension** | For Chrome and Brave. While you browse LinkedIn, job boards such as Naukri, and company career pages, it collects jobs into a list. You tick the ones you want, and they wait on the Pending posts page until you review and post them. Install it from the **Get the extension** page. More: [docs/EXTENSION.md](docs/EXTENSION.md). |
 | **My contributions** | See, edit and delete the jobs you added. |
 | **Respectful extraction** | By default, pages are read only if `robots.txt` allows it and LinkedIn is not read. Turning on the Chrome reader lifts both limits (see [Known limitations](#known-limitations)). JobVault never signs in to a site or solves a CAPTCHA. |
 
@@ -287,7 +287,7 @@ That run is from before the tracker table (2026-12-17). After it, `tsc -b` and `
 Version 1 has these limits on purpose.
 
 - **LinkedIn needs the Chrome reader.** With it off, a LinkedIn URL is rejected with a clear message and the job can be added by hand. With it on, public job and post pages are read, but LinkedIn's terms and `robots.txt` forbid automated access, the Chrome reader ignores `robots.txt` on every site, and LinkedIn refuses some loads at random (one more try a few seconds later opened 5 of 5 in a test) and may block your IP address. Turning it on is your decision and your risk ([docs/DECISIONS.md](docs/DECISIONS.md), section Y). From a post only the text is read; the title and company come from Gemini or from you.
-- **The browser extension is not approved by LinkedIn.** LinkedIn's rules do not allow extensions that copy data from its pages, and it may limit an account. The extension also stops finding posts when LinkedIn changes its page.
+- **The browser extension is not approved by LinkedIn.** LinkedIn's rules do not allow extensions that copy data from its pages, and it may limit an account. The extension also stops finding posts when LinkedIn or another website changes its page.
 - **Extraction depends on the site.** Pages behind a login or CAPTCHA, or with little structured data, may produce partial results. The user always reviews them first.
 - **One open connection per running extraction.** Over HTTP/1.1 a browser allows about six connections per host, so production should use HTTP/2. If the connection fails, the client polls instead.
 - **Only the person who added a job can share it in a community.** A public job from Explore has to be added again to share it in one.

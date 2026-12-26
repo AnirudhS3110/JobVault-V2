@@ -5,7 +5,8 @@ export const EXTENSION_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvAq3Ab/PNXLtGoCYF+P5JoC76z9acrJJJeY4ajzTiE2+0xmxTPRuM9AefpzciJ1Mo7g5BYaKjLs3fDqzgkKn7T0/FMENdpDyD8lampOi0kt6ZBC/48JFhDKq+LbAowuP/1NRc3U8xDNlfd+aL0Gq62N+q62vx2LrSuKTe1fvJPmltIIUcDfv1AcW1RxIEaGxhk84psd3WhzwlM9MaKhDTb/wByi2nprl3qKboSb108wmsv3KcRBeS9uD/XNUmCP69S/hwpyHcrH9reVl8P2udqc/YdZ1Tp3vxSlOj2pDOqGkHPXEX7ZrhF4s8pPy+VYh+xgTq1wHbi06ODClT4jszQIDAQAB'
 
 export const DEFAULT_APP_URL = 'http://localhost:5173'
-export const LINKEDIN_HOST_PERMISSION = 'https://www.linkedin.com/*'
+/** Host permissions that let the extension see which page the person is on. */
+export const WEB_HOST_PERMISSIONS = ['https://*/*', 'http://*/*'] as const
 
 /** The JobVault address, without a trailing slash. Only https or http://localhost are allowed at build time. */
 export function validateAppUrl(appUrl: string): string {
@@ -37,13 +38,13 @@ export function createManifest(appUrl: string): chrome.runtime.ManifestV3 {
   return {
     manifest_version: 3,
     name: 'JobVault',
-    description: 'Collect job posts while scrolling LinkedIn and send them to JobVault.',
+    description: 'Collect job posts while you browse and send them to JobVault.',
     version: '0.1.0',
     key: EXTENSION_KEY,
     minimum_chrome_version: '120',
-    permissions: ['storage', 'activeTab', 'scripting', 'sidePanel'],
+    permissions: ['storage', 'scripting', 'sidePanel'],
     // Given when the extension is loaded, so starting a scan asks nothing.
-    host_permissions: [appHostPermission(app), LINKEDIN_HOST_PERMISSION],
+    host_permissions: [...WEB_HOST_PERMISSIONS],
     // JobVault's own pages may ask whether the extension is installed. No other website or extension can.
     externally_connectable: { matches: [appHostPermission(app)] },
     icons: {

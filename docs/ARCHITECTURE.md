@@ -7,7 +7,7 @@ JobVault uses a feature-oriented architecture with layered responsibilities insi
 
 The system contains:
 - React frontend.
-- Browser extension for Chrome and Brave (Manifest V3): scans LinkedIn posts and jobs while the person scrolls, sends the ticked posts' text to the API, and shows them on Pending posts.
+- Browser extension for Chrome and Brave (Manifest V3): scans LinkedIn, job boards and career pages for posts and jobs while the person browses, sends the ticked posts' text to the API, and shows them on Pending posts.
 - Express REST API.
 - MongoDB database.
 - Redis and BullMQ queue.
@@ -27,7 +27,7 @@ The Express API handles:
 - Bookmarks and application tracking.
 - HR contacts by company (`modules/contacts`, `docs/DECISIONS.md` AG): an aggregation over the jobs the caller can see, with the Jobs service's own visibility rule.
 - Dashboard statistics (`modules/dashboard`, built: counts derived from the caller's own Application and Job records on each request, no stored aggregates).
-- Extraction task creation and status retrieval, including batch submission of captured LinkedIn posts from the browser extension (`/api/extractions/batch`), Pending posts (`/api/extractions/pending`) and retry/dismiss of failed or removed posts.
+- Extraction task creation and status retrieval, including batch submission of captured posts and jobs from the browser extension (`/api/extractions/batch`), Pending posts (`/api/extractions/pending`) and retry/dismiss of failed or removed posts.
 - Communities: membership, roles, invite links, join requests, shared jobs, new-job counts and pictures (`modules/communities`, `docs/DECISIONS.md` AB and AF). The Jobs service owns the one rule for who can see a job; it asks `community-access.ts` about membership.
 
 The extraction worker handles:

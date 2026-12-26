@@ -144,6 +144,57 @@ describe('createStore', () => {
     expect((await store.list()).map((item) => item.key)).toEqual(['post:d'])
   })
 
+  it('returns the left-out posts themselves when they were remembered', async () => {
+    const area = fakeArea()
+    const store = createStore(area, () => 10 * DAY)
+    await store.remove(['post:a'], { remember: true })
+    const leftOut = post({ key: 'post:a', text: 'remembered copy' })
+    const fresh = post({ key: 'post:b' })
+
+    const result = await store.merge([leftOut, fresh])
+
+    expect(result).toEqual([leftOut])
+    expect((await store.list()).map((item) => item.key)).toEqual(['post:b'])
+  })
+
+  it('restores remembered posts at the current time, forgets them, and keeps them listed when reported again', async () => {
+    const area = fakeArea()
+    let now = 10 * DAY
+    const store = createStore(area, () => now)
+    await store.merge([post({ key: 'post:a', collectedAt: 9 * DAY })])
+    await store.remove(['post:a'], { remember: true })
+    const leftOut = await store.merge([post({ key: 'post:a', collectedAt: 9 * DAY, text: 'seen again' })])
+    expect(leftOut.map((item) => item.key)).toEqual(['post:a'])
+
+    now = 12 * DAY
+    await store.restore(leftOut)
+    const [restored] = await store.list()
+    expect(restored).toMatchObject({ key: 'post:a', collectedAt: 12 * DAY, text: 'seen again' })
+
+    now = 13 * DAY
+    expect(await store.merge([post({ key: 'post:a', collectedAt: 13 * DAY, text: 'seen again and edited' })])).toEqual([])
+    expect((await store.list()).some((item) => item.key === 'post:a')).toBe(true)
+
+    await store.remove(['post:a'], { remember: true })
+    expect(await store.list()).toEqual([])
+    const hiddenAgain = await store.merge([post({ key: 'post:a', collectedAt: 13 * DAY })])
+    expect(hiddenAgain.map((item) => item.key)).toEqual(['post:a'])
+    expect(await store.list()).toEqual([])
+  })
+
+  it('restores old posts even when their original date is older than seven days', async () => {
+    const area = fakeArea()
+    let now = 10 * DAY
+    const store = createStore(area, () => now)
+    const old = post({ key: 'post:old', collectedAt: 1 * DAY })
+    await store.remove(['post:old'], { remember: true })
+    now = 20 * DAY
+
+    await store.restore([old])
+
+    expect((await store.list())[0]).toMatchObject({ key: 'post:old', collectedAt: 20 * DAY })
+  })
+
   it('keeps at most 2,000 remembered keys', async () => {
     const area = fakeArea()
     const store = createStore(area, () => 10 * DAY)
@@ -173,5 +224,18 @@ describe('createStore', () => {
     ])
     const keys = (await store.list()).map((item) => item.key)
     expect(keys).toEqual(['post:b', 'post:a'])
+  })
+
+  it('keeps the posts read in full when a big job board fills the list', async () => {
+    const store = createStore(fakeArea(), () => 10_000)
+    await store.merge([post({ key: 'read', collectedAt: 1 })])
+    const board = Array.from({ length: 320 }, (_, i) =>
+      post({ key: `job-${i}`, kind: 'JOB', cutOff: true, collectedAt: 100 + i }),
+    )
+    await store.merge(board)
+    const keys = (await store.list()).map((item) => item.key)
+    expect(keys).toHaveLength(300)
+    expect(keys[0]).toBe('job-319')
+    expect(keys).toContain('read')
   })
 })

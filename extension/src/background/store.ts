@@ -77,6 +77,45 @@ function mergePost(existing: CollectedPost, incoming: CollectedPost): CollectedP
   }
 }
 
+function mergeShape(
+  shape: StoredShape,
+  posts: CollectedPost[],
+  options: { again?: boolean },
+  currentNow: number,
+): { shape: StoredShape; leftOut: CollectedPost[] } {
+  const cutoff = currentNow - MAX_AGE_MS
+  const remembered = new Set(shape.remembered)
+  const leftOut: CollectedPost[] = []
+  const byKey = new Map<string, CollectedPost>()
+  for (const existing of shape.posts) {
+    if (existing.collectedAt >= cutoff) byKey.set(existing.key, existing)
+  }
+  for (const incoming of posts) {
+    if (remembered.has(incoming.key) && !options.again) {
+      leftOut.push(incoming)
+      continue
+    }
+    if (incoming.collectedAt < cutoff) continue
+    const existing = byKey.get(incoming.key)
+    byKey.set(incoming.key, existing ? mergePost(existing, incoming) : { ...incoming })
+  }
+  // One big job board can fill the list. Its unopened jobs make room first, not the posts read in full.
+  const isListedJob = (post: CollectedPost) => Number(post.kind === 'JOB' && post.cutOff)
+  const merged = [...byKey.values()]
+    .sort((a, b) => isListedJob(a) - isListedJob(b) || b.collectedAt - a.collectedAt)
+    .slice(0, MAX_POSTS)
+    .sort((a, b) => b.collectedAt - a.collectedAt)
+  const keptKeys = new Set(merged.map((post) => post.key))
+  const problems: Record<string, string> = {}
+  for (const [key, message] of Object.entries(shape.problems)) {
+    if (keptKeys.has(key)) problems[key] = message
+  }
+  return {
+    shape: { posts: merged, remembered: shape.remembered, problems },
+    leftOut,
+  }
+}
+
 /** The collected list, the remembered keys and problem sentences. All writes go through one queue. */
 export function createStore(area: chrome.storage.StorageArea, now: () => number) {
   let queue: Promise<unknown> = Promise.resolve()
@@ -106,38 +145,32 @@ export function createStore(area: chrome.storage.StorageArea, now: () => number)
   return {
     /**
      * `again` also takes posts that were sent or removed before: the person asked for them. Gives
-     * back the keys of the posts left out because they were sent or removed before.
+     * back the posts left out because they were sent or removed before.
      */
-    merge(posts: CollectedPost[], options: { again?: boolean } = {}): Promise<string[]> {
+    merge(posts: CollectedPost[], options: { again?: boolean } = {}): Promise<CollectedPost[]> {
       return enqueue(async () => {
         const shape = await read()
         const currentNow = now()
-        const cutoff = currentNow - MAX_AGE_MS
-        const remembered = new Set(shape.remembered)
-        const known: string[] = []
-        const byKey = new Map<string, CollectedPost>()
-        for (const existing of shape.posts) {
-          if (existing.collectedAt >= cutoff) byKey.set(existing.key, existing)
-        }
-        for (const incoming of posts) {
-          if (remembered.has(incoming.key) && !options.again) {
-            known.push(incoming.key)
-            continue
-          }
-          if (incoming.collectedAt < cutoff) continue
-          const existing = byKey.get(incoming.key)
-          byKey.set(incoming.key, existing ? mergePost(existing, incoming) : { ...incoming })
-        }
-        const merged = [...byKey.values()]
-          .sort((a, b) => b.collectedAt - a.collectedAt)
-          .slice(0, MAX_POSTS)
-        const keptKeys = new Set(merged.map((post) => post.key))
-        const problems: Record<string, string> = {}
-        for (const [key, message] of Object.entries(shape.problems)) {
-          if (keptKeys.has(key)) problems[key] = message
-        }
-        await write({ posts: merged, remembered: shape.remembered, problems })
-        return known
+        const result = mergeShape(shape, posts, options, currentNow)
+        await write(result.shape)
+        return result.leftOut
+      })
+    },
+
+    /** Puts remembered posts back in the list at the current time and forgets their keys. */
+    restore(posts: CollectedPost[]): Promise<void> {
+      return enqueue(async () => {
+        const shape = await read()
+        const currentNow = now()
+        const restoredKeys = new Set(posts.map((post) => post.key))
+        const restored = posts.map((post) => ({ ...post, collectedAt: currentNow }))
+        const result = mergeShape(
+          { ...shape, remembered: shape.remembered.filter((key) => !restoredKeys.has(key)) },
+          restored,
+          {},
+          currentNow,
+        )
+        await write(result.shape)
       })
     },
 

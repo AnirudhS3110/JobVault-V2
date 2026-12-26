@@ -89,7 +89,7 @@ Implementation notes:
 
 ## 4. ExtractionTask
 
-Represents a background URL extraction operation, or a LinkedIn post the browser extension sent to JobVault.
+Represents a background URL extraction operation, or a post or job the browser extension sent to JobVault.
 
 Fields:
 - _id

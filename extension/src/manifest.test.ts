@@ -10,8 +10,9 @@ describe('manifest', () => {
     expect(manifest.name).toBe('JobVault')
     expect(manifest.key).toBe(EXTENSION_KEY)
     expect(manifest.minimum_chrome_version).toBe('120')
-    expect(manifest.permissions).toEqual(['storage', 'activeTab', 'scripting', 'sidePanel'])
-    expect(manifest.host_permissions).toEqual(['http://localhost/*', 'https://www.linkedin.com/*'])
+    expect(manifest.description).toBe('Collect job posts while you browse and send them to JobVault.')
+    expect(manifest.permissions).toEqual(['storage', 'scripting', 'sidePanel'])
+    expect(manifest.host_permissions).toEqual(['https://*/*', 'http://*/*'])
     expect(manifest.optional_host_permissions).toBeUndefined()
     // With a popup here, a click on the icon would open that instead of the side panel.
     expect(manifest.action?.default_popup).toBeUndefined()
@@ -29,11 +30,9 @@ describe('manifest', () => {
 
   it('keeps only the scheme and host of the app address, without a port', async () => {
     vi.resetModules()
-    const { createManifest } = await import('./manifest')
-    const manifest = createManifest('http://localhost:4000')
-    expect(manifest.host_permissions?.[0]).toBe('http://localhost/*')
-    const live = createManifest('https://jobs.example.org:8443/app')
-    expect(live.host_permissions?.[0]).toBe('https://jobs.example.org/*')
+    const { appHostPermission } = await import('./manifest')
+    expect(appHostPermission('http://localhost:4000')).toBe('http://localhost/*')
+    expect(appHostPermission('https://jobs.example.org:8443/app')).toBe('https://jobs.example.org/*')
   })
 
   it('refuses addresses that are neither https nor http localhost', async () => {

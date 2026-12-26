@@ -6,6 +6,7 @@ const PANEL: chrome.runtime.MessageSender = { id: ID, url: `chrome-extension://$
 const FEED_TAB = { id: ID, url: 'https://www.linkedin.com/feed/', tab: { id: 7 } } as chrome.runtime.MessageSender
 
 let data: Record<string, unknown>
+let session: Record<string, unknown>
 let onClicked: { addListener: ReturnType<typeof vi.fn> }
 let sendMessage: ReturnType<typeof vi.fn>
 let openSidePanel: ReturnType<typeof vi.fn>
@@ -24,8 +25,9 @@ function area(target: Record<string, unknown>) {
   }
 }
 
-async function load(initial: Record<string, unknown> = {}) {
+async function load(initial: Record<string, unknown> = {}, initialSession: Record<string, unknown> = {}) {
   data = { ...initial }
+  session = structuredClone(initialSession)
   const event = { addListener: vi.fn() }
   onClicked = { addListener: vi.fn() }
   sendMessage = vi.fn(() => Promise.reject(new Error('Receiving end does not exist.')))
@@ -33,7 +35,7 @@ async function load(initial: Record<string, unknown> = {}) {
   onMessageExternal = { addListener: vi.fn() }
   vi.stubGlobal('chrome', {
     runtime: { id: ID, sendMessage, onMessage: event, onMessageExternal, getManifest: () => ({ version: '1.2.3' }), onInstalled: event, onStartup: event },
-    storage: { local: area(data), session: area({}) },
+    storage: { local: area(data), session: area(session) },
     permissions: { onRemoved: event, contains: () => Promise.resolve(true) },
     scripting: { getRegisteredContentScripts: () => Promise.resolve([]), registerContentScripts: () => Promise.resolve() },
     action: { setBadgeText: () => Promise.resolve(), onClicked },
@@ -102,7 +104,110 @@ describe('the background', () => {
     await handleMessage(report, FEED_TAB)
     expect(data.posts).toEqual([])
     expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
-      state: { scanReport: { cardCount: 1, known: [post.key] } },
+      state: { scanReport: { cardCount: 1, known: [post] } },
+    })
+  })
+
+  it('keeps known posts unique by key, newest copy first, at most 100 newest', async () => {
+    const base = 1_700_000_000_000
+    const keys = Array.from({ length: 105 }, (_, index) => `known:${index}`)
+    const posts: CollectedPost[] = keys.map((key, index) => ({
+      ...post,
+      key,
+      text: `copy ${index}`,
+      collectedAt: base + index,
+    }))
+    posts.push({ ...post, key: 'known:50', text: 'newest copy', collectedAt: base + 1000 })
+    const { handleMessage } = await load({ scanning: true, remembered: keys })
+
+    await handleMessage({ ...report, posts, cardCount: posts.length }, FEED_TAB)
+
+    const answer = (await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)) as {
+      state: { scanReport: { known: CollectedPost[] } }
+    }
+    const known = answer.state.scanReport.known
+    expect(known).toHaveLength(100)
+    expect(known[0]).toMatchObject({ key: 'known:50', text: 'newest copy' })
+    expect(known.map((item) => item.key)).toContain('known:5')
+    expect(known.map((item) => item.key)).not.toContain('known:4')
+    expect(new Set(known.map((item) => item.key)).size).toBe(100)
+  })
+
+  it('ignores an old-shaped report with string keys instead of failing', async () => {
+    const oldReport = { cardCount: 3, stats: emptyStats(), known: [post.key] }
+    const { handleMessage } = await load({ scanning: true }, { scanReports: { '7': oldReport } })
+
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      ok: true,
+      state: { scanReport: null },
+    })
+    expect(await handleMessage({ type: 'SHOW_AGAIN', tabId: 7 }, PANEL)).toEqual({ ok: true })
+    expect(data.posts ?? []).toEqual([])
+  })
+
+  it('shows left-out posts again, empties the report, keeps them when reported again, and remembers them when removed', async () => {
+    const { handleMessage } = await load({ scanning: true, remembered: [post.key] })
+    await handleMessage(report, FEED_TAB)
+    expect(data.posts).toEqual([])
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { known: [post] } },
+    })
+
+    const started = Date.now()
+    expect(await handleMessage({ type: 'SHOW_AGAIN', tabId: 7 }, PANEL)).toEqual({ ok: true })
+    expect(data.posts).toMatchObject([{ key: post.key }])
+    expect((data.posts as CollectedPost[])[0]?.collectedAt).toBeGreaterThanOrEqual(started)
+    expect(data.remembered).not.toContain(post.key)
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { known: [] } },
+    })
+    expect((session.scanReports as Record<string, unknown>)['7']).toMatchObject({ known: [] })
+
+    await handleMessage(report, FEED_TAB)
+    expect(data.posts).toMatchObject([{ key: post.key }])
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { known: [] } },
+    })
+
+    await handleMessage({ type: 'REMOVE_POST', key: post.key }, PANEL)
+    expect(data.posts).toEqual([])
+    expect(data.remembered).toContain(post.key)
+    await handleMessage(report, FEED_TAB)
+    expect(data.posts).toEqual([])
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { known: [post] } },
+    })
+  })
+
+  it('merges posts from an iframe but keeps the tab’s own scan report', async () => {
+    const { handleMessage } = await load({ scanning: true })
+    await handleMessage(report, FEED_TAB)
+    const fromFrame = {
+      ...report,
+      posts: [{ ...post, key: 'page:https://jobs.example.com/1', url: 'https://jobs.example.com/1' }],
+      stats: { ...report.stats, seen: 9 },
+      cardCount: 8,
+    }
+    expect(await handleMessage(fromFrame, { ...FEED_TAB, frameId: 3 })).toEqual({ ok: true })
+    expect(data.posts).toMatchObject([
+      { key: post.key, kind: 'POST' },
+      { key: 'page:https://jobs.example.com/1', kind: 'POST' },
+    ])
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { cardCount: 1, stats: report.stats } },
+    })
+  })
+
+  it('counts the hidden posts of an iframe, so that they can be shown again', async () => {
+    const { handleMessage } = await load({ scanning: true })
+    const framePost = { ...post, key: 'page:https://jobs.example.com/1', url: 'https://jobs.example.com/1' }
+    const fromFrame = { ...report, posts: [framePost], stats: { ...report.stats, seen: 9 }, cardCount: 8 }
+    await handleMessage(report, FEED_TAB)
+    await handleMessage(fromFrame, { ...FEED_TAB, frameId: 3 })
+    await handleMessage({ type: 'REMOVE_POST', key: framePost.key }, PANEL)
+    await handleMessage(fromFrame, { ...FEED_TAB, frameId: 3 })
+    expect(await handleMessage({ type: 'GET_STATE', tabId: 7 }, PANEL)).toMatchObject({
+      state: { scanReport: { cardCount: 1, stats: report.stats, known: [{ key: framePost.key }] } },
     })
   })
 

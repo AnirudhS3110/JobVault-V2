@@ -52,6 +52,7 @@ async function buildEntries() {
   // Content scripts: single classic scripts without imports.
   for (const [entry, name] of [
     ['src/content/feed.ts', 'feed.js'],
+    ['src/content/web.ts', 'web.js'],
     ['src/page/page-ids.ts', 'page-ids.js'],
   ] as const) {
     await build({
@@ -75,7 +76,7 @@ async function buildEntries() {
 }
 
 async function verifyClassicScripts() {
-  for (const name of ['feed.js', 'page-ids.js']) {
+  for (const name of ['feed.js', 'page-ids.js', 'web.js']) {
     const source = await readFile(join(dist, name), 'utf8')
     if (/\b(?:import|export)\s+(?:[\w{*'"`]|\()/.test(source)) {
       throw new Error(`${name} must be a single classic script without imports or exports`)

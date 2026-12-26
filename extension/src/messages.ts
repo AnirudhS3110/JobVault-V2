@@ -26,7 +26,7 @@ export interface ScanReport {
   cardCount: number
   stats: ScanStats
   /** Posts on this tab that are not listed, because they were sent or removed before. */
-  known: string[]
+  known: CollectedPost[]
 }
 
 export interface PanelState {
@@ -43,6 +43,7 @@ export type PanelMessage =
   | { type: 'REMOVE_POST'; key: string }
   | { type: 'CLEAR_LIST' }
   | { type: 'ADD_PAGE'; page: { url: string; title: string } }
+  | { type: 'SHOW_AGAIN'; tabId: number }
 
 export type ContentMessage = {
   type: 'REPORT_POSTS'
@@ -75,6 +76,9 @@ const KINDS: readonly PostKind[] = ['POST', 'JOB', 'PAGE']
 const AUDIENCES: readonly Audience[] = ['PUBLIC', 'LIMITED', 'UNKNOWN']
 const LINK_SOURCES: readonly LinkSource[] = ['element', 'comment', 'address', 'page-data', 'none']
 const MAX_TEXT = 20_000
+/** The server's longest sourceUrl, plus the `page:` prefix of a page key. */
+const MAX_ADDRESS = 2048
+const MAX_KEY = MAX_ADDRESS + 'page:'.length
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -101,7 +105,7 @@ function isCollectedPost(value: unknown): value is CollectedPost {
   return (
     isString(value.key) &&
     value.key.length > 0 &&
-    value.key.length <= 2000 &&
+    value.key.length <= MAX_KEY &&
     isOneOf(value.kind, KINDS) &&
     isNullableString(value.url) &&
     isOneOf(value.linkSource, LINK_SOURCES) &&
@@ -141,6 +145,12 @@ function isStats(value: unknown): value is ScanStats {
   )
 }
 
+export function isScanReport(value: unknown): value is ScanReport {
+  if (!isRecord(value)) return false
+  if (!isNonNegativeInt(value.cardCount) || !isStats(value.stats) || !Array.isArray(value.known)) return false
+  return value.known.every((post) => isCollectedPost(post))
+}
+
 export function isSendState(value: unknown): value is SendState {
   if (!isRecord(value)) return false
   if (value.status === 'idle') return true
@@ -175,21 +185,25 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
       if (!Array.isArray(raw.keys) || raw.keys.length > 300) return null
       const keys: string[] = []
       for (const key of raw.keys) {
-        if (!isString(key) || key.length === 0 || key.length > 2000) return null
+        if (!isString(key) || key.length === 0 || key.length > MAX_KEY) return null
         keys.push(key)
       }
       return { type: 'SEND_POSTS', keys }
     }
     case 'REMOVE_POST': {
-      if (!isString(raw.key) || raw.key.length === 0 || raw.key.length > 2000) return null
+      if (!isString(raw.key) || raw.key.length === 0 || raw.key.length > MAX_KEY) return null
       return { type: 'REMOVE_POST', key: raw.key }
     }
     case 'CLEAR_LIST':
       return { type: 'CLEAR_LIST' }
     case 'ADD_PAGE': {
       if (!isRecord(raw.page) || !isString(raw.page.url) || !isString(raw.page.title)) return null
-      if (raw.page.url.length > 2000 || raw.page.title.length > MAX_TEXT) return null
+      if (raw.page.url.length > MAX_ADDRESS || raw.page.title.length > MAX_TEXT) return null
       return { type: 'ADD_PAGE', page: { url: raw.page.url, title: raw.page.title } }
+    }
+    case 'SHOW_AGAIN': {
+      if (!isNonNegativeInt(raw.tabId)) return null
+      return { type: 'SHOW_AGAIN', tabId: raw.tabId }
     }
     case 'REPORT_POSTS': {
       if (!Array.isArray(raw.posts) || raw.posts.length > 300) return null
@@ -208,14 +222,26 @@ export function parseExtensionMessage(raw: unknown): ExtensionMessage | null {
   }
 }
 
-const PANEL_TYPES = new Set<ExtensionMessage['type']>(['GET_STATE', 'SET_SCANNING', 'SEND_POSTS', 'REMOVE_POST', 'CLEAR_LIST', 'ADD_PAGE'])
+const PANEL_TYPES = new Set<ExtensionMessage['type']>([
+  'GET_STATE',
+  'SET_SCANNING',
+  'SEND_POSTS',
+  'REMOVE_POST',
+  'CLEAR_LIST',
+  'ADD_PAGE',
+  'SHOW_AGAIN',
+])
 
-/** Only this extension's own senders are accepted; content scripts (which have a tab) can only report posts. */
+/**
+ * Only this extension's own senders are accepted; content scripts (which have a tab) can only
+ * report posts, and a website (which has a page address) cannot send panel messages.
+ */
 export function isAllowedSender(message: ExtensionMessage, sender: SenderInfo, extensionId: string): boolean {
   if (!sender.id || sender.id !== extensionId) return false
   const ownExtensionPage =
     typeof sender.url === 'string' && sender.url.startsWith(`chrome-extension://${extensionId}/`)
   if (ownExtensionPage) return PANEL_TYPES.has(message.type)
   if (sender.tab !== undefined) return message.type === 'REPORT_POSTS'
+  if (typeof sender.url === 'string') return false
   return PANEL_TYPES.has(message.type)
 }
