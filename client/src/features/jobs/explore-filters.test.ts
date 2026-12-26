@@ -14,6 +14,7 @@ describe('Explore filters in the URL', () => {
       page: 2,
       department: ['DESIGN', 'SALES'],
       workMode: ['REMOTE', 'HYBRID'],
+      site: ['LINKEDIN', 'OTHER'],
       experience: 3,
       location: ['Bengaluru', 'Mumbai'],
       jobType: ['FULL_TIME', 'CONTRACT'],
@@ -53,6 +54,8 @@ describe('Explore filters in the URL', () => {
     raw.append('department', 'DESIGN')
     raw.append('workMode', 'ONSITE')
     raw.append('workMode', 'MOON')
+    raw.append('site', 'NOPE')
+    raw.append('site', 'LINKEDIN')
     raw.append('location', '')
     raw.append('location', 'x'.repeat(81))
     raw.append('location', ' Pune ')
@@ -78,6 +81,7 @@ describe('Explore filters in the URL', () => {
       page: 1,
       department: ['DESIGN'],
       workMode: ['ONSITE'],
+      site: ['LINKEDIN'],
       location: ['Pune'],
       jobType: ['FULL_TIME'],
       duration: [6],
@@ -104,6 +108,7 @@ describe('Explore filters in the URL', () => {
       }),
     ).toBe(6)
     expect(activeFilterCount({ sort: 'closing' })).toBe(0)
+    expect(activeFilterCount({ site: ['LINKEDIN', 'NAUKRI'] })).toBe(2)
   })
 
   it('adds and removes values, leaving out an emptied list', () => {

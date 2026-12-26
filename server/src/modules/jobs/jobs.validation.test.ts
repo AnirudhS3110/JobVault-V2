@@ -357,6 +357,7 @@ describe('exploreJobsQuerySchema', () => {
       salary: ['3-6', '6-10'],
       stipend: ['UNPAID'],
       jobType: ['FULL_TIME'],
+      site: ['NAUKRI', 'INDEED', 'NAUKRI'],
     });
 
     expect(parsed).toMatchObject({
@@ -372,6 +373,7 @@ describe('exploreJobsQuerySchema', () => {
       salary: ['3-6', '6-10'],
       stipend: ['UNPAID'],
       jobType: ['FULL_TIME'],
+      site: ['NAUKRI', 'INDEED'],
     });
   });
 
@@ -396,8 +398,16 @@ describe('exploreJobsQuerySchema', () => {
     { postedWithin: '3' },
     { openOnly: 'TRUE' },
     { sort: 'oldest' },
+    { site: 'FRIENDS' },
+    { site: 'naukri' },
+    { site: '' },
   ])('rejects invalid values %j', (query) => {
     expect(exploreJobsQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it('accepts one site or a repeated list of sites', () => {
+    expect(exploreJobsQuerySchema.parse({ site: 'LINKEDIN' }).site).toEqual(['LINKEDIN']);
+    expect(exploreJobsQuerySchema.parse({ site: ['INDEED', 'OTHER'] }).site).toEqual(['INDEED', 'OTHER']);
   });
 
   it('rejects more than 20 values in one list and repeated single parameters', () => {
@@ -407,6 +417,9 @@ describe('exploreJobsQuerySchema', () => {
       }).success,
     ).toBe(false);
     expect(exploreJobsQuerySchema.safeParse({ skill: Array.from({ length: 20 }, () => 'React') }).success).toBe(true);
+    expect(
+      exploreJobsQuerySchema.safeParse({ site: Array.from({ length: 21 }, () => 'NAUKRI') }).success,
+    ).toBe(false);
     expect(exploreJobsQuerySchema.safeParse({ experience: ['1', '2'] }).success).toBe(false);
     expect(exploreJobsQuerySchema.safeParse({ postedWithin: ['1', '7'] }).success).toBe(false);
     expect(exploreJobsQuerySchema.safeParse({ openOnly: ['true', 'false'] }).success).toBe(false);

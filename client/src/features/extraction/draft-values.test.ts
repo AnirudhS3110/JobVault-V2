@@ -119,7 +119,7 @@ describe('extension post values', () => {
     const unknownPost = makeTask({ origin: 'EXTENSION', audience: 'UNKNOWN', captured: makeCaptured({ kind: 'POST' }) })
     const unknownJob = makeTask({ origin: 'EXTENSION', audience: 'UNKNOWN', captured: makeCaptured({ kind: 'JOB' }) })
     expect(audienceNotice(limited)).toBe('This post is not public on LinkedIn, so only you can keep it.')
-    expect(audienceNotice(unknownPost)).toBe('Check that this post is public on LinkedIn before you share it.')
+    expect(audienceNotice(unknownPost)).toBe('Check that this post is public before you share it.')
     expect(audienceNotice(unknownJob)).toBeNull()
     expect(audienceNotice(makeTask({ origin: 'LINK', audience: 'UNKNOWN' }))).toBeNull()
   })

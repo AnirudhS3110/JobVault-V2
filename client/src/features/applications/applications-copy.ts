@@ -93,9 +93,9 @@ export const TABLE_LABEL = 'Tracked jobs'
 export const selectRowLabel = (title: string) => `Select ${title}`
 export const NO_VALUE = '—'
 export const NO_MATCHES_TITLE = 'No jobs match'
-export const NO_MATCHES_DESCRIPTION = 'Try another word, or clear the search and the status filter.'
+export const NO_MATCHES_DESCRIPTION = 'Try another word, or clear the search, status and website filters.'
 export const CLEAR_FILTERS = 'Clear filters'
-export const TABLE_NOTE = 'Search and sorting cover the jobs loaded so far.'
+export const TABLE_NOTE = 'Search, website and sorting cover the jobs loaded so far.'
 
 export const COLUMN_LABELS = {
   title: 'Job position',

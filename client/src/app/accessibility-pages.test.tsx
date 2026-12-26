@@ -43,6 +43,7 @@ describe('Explore', () => {
       filters: {
         department: [{ value: 'SOFTWARE_ENGINEERING', count: 2 }],
         workMode: [{ value: 'REMOTE', count: 1 }],
+        site: [{ value: 'LINKEDIN', count: 2 }, { value: 'OTHER', count: 1 }],
         experience: { count: 2 },
         location: [{ value: 'Bengaluru', count: 1 }],
         jobType: [{ value: 'FULL_TIME', count: 2 }],

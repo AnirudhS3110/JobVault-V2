@@ -296,7 +296,7 @@ export async function processExtractionTask(
   /** Reads the text the extension sent, without opening any page. */
   async function readCaptured(ai: GeminiExtractor, post: NonNullable<IExtractionTask['captured']>): Promise<Draft> {
     await stage('EXTRACTING_METADATA');
-    const outcome = await readPageContent(toCapturedPage(post), ai, { keepLists: true });
+    const outcome = await readPageContent(toCapturedPage(post, sourceUrl), ai, { keepLists: true });
     if (!outcome.ok) {
       throw new TaskFailure(outcome.code);
     }

@@ -10,10 +10,11 @@ export const AI_KEY_REQUIRED_MESSAGE = 'Reading links needs a working Gemini key
 export const EXTRACTION_LIMIT_REACHED_MESSAGE =
   'You have reached the extraction limit. Wait for current extractions to finish, or enter the job manually.';
 
-/** A browser-extension refusal for a post or page link that is not the kind it claims to be. */
-export const LINK_NOT_ALLOWED_MESSAGE = "This link can't be read. Use a link to a LinkedIn post or job.";
+/** A browser-extension refusal for a post or page link that cannot be read. */
+export const LINK_NOT_ALLOWED_MESSAGE =
+  "This link can't be read. Use a public http or https link to the job page or post.";
 
-/** A job sent without text while LinkedIn pages cannot be opened. */
+/** A LinkedIn job sent without text while LinkedIn pages cannot be opened. */
 export const DESCRIPTION_NEEDED_MESSAGE = 'Open this job on LinkedIn once, so that its description can be read.';
 
 /** A post only a limited LinkedIn audience can see. */

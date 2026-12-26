@@ -600,8 +600,44 @@ describe('Explore filters and GET /api/jobs/filters', () => {
     expect(list.data.jobs[0]).toHaveProperty('department');
   });
 
+  it('filters Explore by website and returns the website code on jobs, filters and detail', async () => {
+    const linkedin = await createAs(alice, {
+      ...validJob,
+      title: 'LinkedIn role',
+      sourceUrl: 'https://www.linkedin.com/jobs/view/1',
+    });
+    const naukri = await createAs(alice, {
+      ...validJob,
+      title: 'Naukri role',
+      sourceUrl: 'https://www.naukri.com/job/1',
+    });
+    await createAs(alice, { ...validJob, title: 'Other role', sourceUrl: 'https://example.com/job/1' });
+
+    const list = (await bob.get('/api/jobs').query('site=LINKEDIN&site=NAUKRI')).body as ListBody;
+    expect(list.data.jobs.map((job) => job.id).sort()).toEqual([linkedin, naukri].sort());
+    expect(list.data.jobs.find((job) => job.id === linkedin)).toMatchObject({ site: 'LINKEDIN' });
+    expect(list.data.jobs.find((job) => job.id === naukri)).toMatchObject({ site: 'NAUKRI' });
+
+    const all = (await bob.get('/api/jobs')).body as ListBody;
+    expect(all.data.jobs.find((job) => job.title === 'Other role')).toMatchObject({ site: 'OTHER' });
+
+    const filters = (await bob.get('/api/jobs/filters').query({ site: 'LINKEDIN' })).body as FiltersBody;
+    expect(filters.data.filters.site).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'NAUKRI', count: 1 },
+      { value: 'OTHER', count: 1 },
+    ]);
+
+    const detail = await bob.get(`/api/jobs/${linkedin}`);
+    expect((detail.body as JobBody).data.job).toMatchObject({ site: 'LINKEDIN' });
+
+    const mine = (await alice.get('/api/jobs/mine')).body as ListBody;
+    expect(mine.data.jobs.find((job) => job.id === naukri)).toMatchObject({ site: 'NAUKRI' });
+  });
+
   it('rejects invalid filter values and more than 20 values with 400', async () => {
     expect((await bob.get('/api/jobs').query({ department: 'FRIENDS' })).status).toBe(400);
+    expect((await bob.get('/api/jobs').query({ site: 'FRIENDS' })).status).toBe(400);
     expect((await bob.get('/api/jobs/filters').query({ salary: '2-5' })).status).toBe(400);
     const overLimit = Array.from({ length: 21 }, () => 'department=DESIGN').join('&');
     expect((await bob.get(`/api/jobs?${overLimit}`)).status).toBe(400);

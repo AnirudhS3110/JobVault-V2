@@ -1,6 +1,7 @@
 import { extractionTaskResponseSchema, type ExtractionTask } from '@/features/extraction/extraction-schemas'
 import type { ConfirmJobPayload, CreateJobPayload } from '@/features/extraction/job-payload'
 import { jobDetailSchema, type Job } from '@/features/jobs/job-schemas'
+import type { JobSite } from '@/lib/job-sites'
 import { apiGet, apiPost } from '@/services/api-client'
 import { parseResponse } from '@/services/parse-response'
 
@@ -9,7 +10,7 @@ export const extractionKeys = {
   all: ['extractions'] as const,
   detail: (id: string) => ['extractions', id] as const,
   pendingAll: ['extractions', 'pending'] as const,
-  pending: (page: number) => ['extractions', 'pending', page] as const,
+  pending: (page: number, sites: readonly JobSite[] = []) => ['extractions', 'pending', page, sites] as const,
 }
 
 /** A task id is 24 hex characters; anything else would be a 400 from the server, so it is never requested. */

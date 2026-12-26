@@ -1,9 +1,39 @@
 import { http, HttpResponse } from 'msw'
 import type { ExtractionTask } from '@/features/extraction/extraction-schemas'
+import { JOB_SITES, type JobSite } from '@/lib/job-sites'
 import { errorEnvelope } from '@/test/extraction-handlers'
 
 export const PENDING_LIST_LABEL = 'Pending posts'
 export const PENDING_PAGE_SIZE = 20
+
+const SITE_DOMAINS: Record<Exclude<JobSite, 'OTHER'>, readonly string[]> = {
+  LINKEDIN: ['linkedin.com', 'lnkd.in'],
+  NAUKRI: ['naukri.com'],
+  INDEED: ['indeed.com', 'indeed.co.in'],
+  INTERNSHALA: ['internshala.com'],
+  UNSTOP: ['unstop.com'],
+  FOUNDIT: ['foundit.in', 'foundit.com', 'monsterindia.com'],
+  GLASSDOOR: ['glassdoor.com', 'glassdoor.co.in'],
+  WELLFOUND: ['wellfound.com', 'angel.co'],
+  INSTAHYRE: ['instahyre.com'],
+  CUTSHORT: ['cutshort.io'],
+  HIRIST: ['hirist.com', 'hirist.tech'],
+}
+
+function siteOfSource(sourceUrl: string | null): JobSite {
+  if (!sourceUrl) return 'OTHER'
+  let host: string
+  try {
+    host = new URL(sourceUrl).hostname.toLowerCase()
+  } catch {
+    return 'OTHER'
+  }
+  for (const site of JOB_SITES) {
+    if (site === 'OTHER') continue
+    if (SITE_DOMAINS[site].some((domain) => host === domain || host.endsWith(`.${domain}`))) return site
+  }
+  return 'OTHER'
+}
 
 /**
  * A small in-memory version of the pending-posts endpoints: `GET /api/extractions/pending`,
@@ -25,12 +55,29 @@ export function fakePendingServer(initial: readonly ExtractionTask[] = []) {
       const page = Number(url.searchParams.get('page') ?? '1')
       const limit = Number(url.searchParams.get('limit') ?? String(PENDING_PAGE_SIZE))
       const all = [...tasks.values()]
+      const chosenSites = new Set(url.searchParams.getAll('site'))
+      const filtered =
+        chosenSites.size === 0 ? all : all.filter((task) => chosenSites.has(siteOfSource(task.sourceUrl)))
+      const counts = new Map<JobSite, number>()
+      for (const task of all) {
+        const site = siteOfSource(task.sourceUrl)
+        counts.set(site, (counts.get(site) ?? 0) + 1)
+      }
+      const sites = JOB_SITES.map((value) => ({ value, count: counts.get(value) ?? 0 })).filter(
+        (option) => option.count > 0 || chosenSites.has(option.value),
+      )
       const start = (page - 1) * limit
       return HttpResponse.json({
         success: true,
         data: {
-          tasks: all.slice(start, start + limit),
-          pagination: { page, limit, total: all.length, totalPages: Math.ceil(all.length / limit) },
+          tasks: filtered.slice(start, start + limit),
+          pagination: {
+            page,
+            limit,
+            total: filtered.length,
+            totalPages: Math.ceil(filtered.length / limit),
+          },
+          sites,
         },
       })
     }),

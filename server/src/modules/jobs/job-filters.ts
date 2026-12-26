@@ -1,6 +1,7 @@
 import type { QueryFilter } from 'mongoose';
 import { Job, type IJob } from './job.model.js';
 import { JOB_TYPES, WORK_MODES } from './job-facets.js';
+import { buildSiteCondition, JOB_SITES, siteOf, type JobSite } from './job-sites.js';
 import {
   DURATION_MONTHS,
   SALARY_BANDS,
@@ -20,6 +21,7 @@ type JobFilter = QueryFilter<IJob>;
 type Section =
   | 'department'
   | 'workMode'
+  | 'site'
   | 'location'
   | 'experience'
   | 'jobType'
@@ -38,6 +40,7 @@ export interface FilterOption {
 export interface JobFiltersResult {
   department: FilterOption[];
   workMode: FilterOption[];
+  site: FilterOption[];
   location: FilterOption[];
   experience: { count: number };
   jobType: FilterOption[];
@@ -196,6 +199,9 @@ function buildSectionConditions(
   if (query.workMode?.length) {
     conditions.workMode = { 'facets.workModes': { $in: query.workMode } };
   }
+  if (query.site?.length) {
+    conditions.site = buildSiteCondition(query.site);
+  }
   if (query.location?.length) {
     conditions.location = {
       'facets.cities': { $in: query.location.map(exactCaseInsensitive) },
@@ -320,6 +326,16 @@ async function countDepartments(filter: JobFilter): Promise<Map<string, number>>
     { $group: { _id: '$department', count: { $sum: 1 } } },
   ]);
   return new Map(rows.map((row) => [row._id, row.count]));
+}
+
+async function countSites(filter: JobFilter): Promise<Map<JobSite, number>> {
+  const rows = await Job.find(filter, 'sourceUrl').lean<{ sourceUrl: string | null }[]>();
+  const counts = new Map<JobSite, number>();
+  for (const row of rows) {
+    const site = siteOf(row.sourceUrl);
+    counts.set(site, (counts.get(site) ?? 0) + 1);
+  }
+  return counts;
 }
 
 interface DurationFacetRow {
@@ -512,6 +528,7 @@ export async function buildJobFilters(
   const [
     departmentCounts,
     workModeCounts,
+    siteCounts,
     locationCounts,
     jobTypeCounts,
     durationCounts,
@@ -525,6 +542,7 @@ export async function buildJobFilters(
   ] = await Promise.all([
     countDepartments(filterFor(query, now, 'department')),
     countUnwound(filterFor(query, now, 'workMode'), 'facets.workModes'),
+    countSites(filterFor(query, now, 'site')),
     countUnwound(filterFor(query, now, 'location'), 'facets.cities'),
     countUnwound(filterFor(query, now, 'jobType'), 'facets.jobTypes'),
     countDurations(filterFor(query, now, 'duration')),
@@ -540,6 +558,7 @@ export async function buildJobFilters(
   return {
     department: departmentOptions(departmentCounts, query.department ?? []),
     workMode: fixedOptions(workModeCounts, WORK_MODES, query.workMode ?? []),
+    site: fixedOptions(siteCounts, JOB_SITES, query.site ?? []),
     location: locationOptions(locationCounts, query.location ?? []),
     experience: { count: experienceCount },
     jobType: fixedOptions(jobTypeCounts, JOB_TYPES, query.jobType ?? []),

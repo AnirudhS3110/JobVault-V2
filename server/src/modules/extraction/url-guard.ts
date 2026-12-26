@@ -63,6 +63,11 @@ export function isRestrictedDomain(hostname: string, extraDomains: readonly stri
   return isWithinDomain(normalizeHostname(hostname), [...BUILT_IN_RESTRICTED_DOMAINS, ...extraDomains]);
 }
 
+/** True for LinkedIn's own hosts (any subdomain) and its lnkd.in short links. */
+export function isLinkedInHost(hostname: string): boolean {
+  return isWithinDomain(normalizeHostname(hostname), ['linkedin.com', 'lnkd.in']);
+}
+
 /** LinkedIn serves the same pages on `www` and on two-letter country hosts such as `in`. */
 const LINKEDIN_HOST = /^((www|[a-z]{2})\.)?linkedin\.com$/;
 const LINKEDIN_JOB_PATH = /^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/;

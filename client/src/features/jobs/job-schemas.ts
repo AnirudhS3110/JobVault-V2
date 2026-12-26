@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
+import { normalizeJobSite } from '@/lib/job-sites'
 import { paginationSchema } from '@/types/pagination'
 import { APPLICATION_STATUSES } from '@/types/application-status'
 import { VISIBILITIES } from '@/types/visibility'
@@ -9,6 +10,8 @@ const optionalText = z.string().nullish()
 const departmentCode = z.enum(JOB_DEPARTMENT_CODES)
 /** A missing `department` in an older answer counts as `null`. */
 const departmentField = departmentCode.nullish().transform((value) => value ?? null)
+/** A missing or unknown website in an older answer counts as `OTHER`. */
+const siteField = z.string().nullish().transform((value) => normalizeJobSite(value))
 
 /** The caller's own tracking record of a job: `{ id, status }`, or `null` when they do not track it. */
 export const jobApplicationSchema = z.object({
@@ -28,6 +31,7 @@ export const jobSchema = z.object({
   department: departmentField,
   description: optionalText,
   sourceUrl: z.string(),
+  site: siteField,
   applicationUrl: optionalText,
   location: optionalText,
   employmentType: optionalText,
@@ -67,6 +71,7 @@ const filterOptionSchema = z.object({ value: z.string(), count: z.number() })
 export const jobFiltersSchema = z.object({
   department: z.array(filterOptionSchema),
   workMode: z.array(filterOptionSchema),
+  site: z.array(filterOptionSchema).default([]),
   location: z.array(filterOptionSchema),
   experience: z.object({ count: z.number() }),
   jobType: z.array(filterOptionSchema),

@@ -70,6 +70,17 @@ describe('filterRows', () => {
   it('never matches a job the person cannot see', () => {
     expect(ids(filterRows(rows, null, 'job'))).toEqual([])
   })
+
+  it('filters by website and counts a job that is no longer available as OTHER', () => {
+    const withSites = [
+      row('a', {}, { site: 'LINKEDIN' }),
+      row('b', {}, { site: 'NAUKRI' }),
+      row('c', {}, null),
+    ]
+    expect(ids(filterRows(withSites, null, '', ['LINKEDIN']))).toEqual(['a'])
+    expect(ids(filterRows(withSites, null, '', ['OTHER']))).toEqual(['c'])
+    expect(ids(filterRows(withSites, null, '', ['NAUKRI', 'OTHER']))).toEqual(['b', 'c'])
+  })
 })
 
 describe('sortRows', () => {

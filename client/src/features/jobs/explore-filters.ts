@@ -1,4 +1,5 @@
 import { isDepartment, JOB_DEPARTMENT_CODES, type Department } from '@/features/jobs/job-departments'
+import { JOB_SITES, type JobSite } from '@/lib/job-sites'
 
 export const WORK_MODE_VALUES = ['REMOTE', 'HYBRID', 'ONSITE'] as const
 export type WorkMode = (typeof WORK_MODE_VALUES)[number]
@@ -26,13 +27,14 @@ export const EXPERIENCE_ANY = EXPERIENCE_MAX + 1
 export const DURATION_MIN = 1
 export const DURATION_MAX = 12
 
-export const FILTER_LIST_NAMES = ['department', 'workMode', 'location', 'jobType', 'salary', 'stipend', 'duration', 'skill'] as const
+export const FILTER_LIST_NAMES = ['department', 'workMode', 'site', 'location', 'jobType', 'salary', 'stipend', 'duration', 'skill'] as const
 export type FilterListName = (typeof FILTER_LIST_NAMES)[number]
 
 /** The filter values a list section can hold, by its API parameter name. */
 export interface FilterListValues {
   department: Department[]
   workMode: WorkMode[]
+  site: JobSite[]
   location: string[]
   jobType: JobType[]
   salary: SalaryBand[]
@@ -45,6 +47,7 @@ export interface FilterListValues {
 export interface ExploreFilters {
   department?: readonly Department[]
   workMode?: readonly WorkMode[]
+  site?: readonly JobSite[]
   location?: readonly string[]
   experience?: number
   jobType?: readonly JobType[]
@@ -142,6 +145,7 @@ function parseSort(params: URLSearchParams): SortOption | undefined {
 export function parseExploreFilters(params: URLSearchParams): ExploreFilters {
   const department = parseList(params, 'department', JOB_DEPARTMENT_CODES)?.filter(isDepartment)
   const workMode = parseList(params, 'workMode', WORK_MODE_VALUES)
+  const site = parseList(params, 'site', JOB_SITES)
   const location = parseLocations(params)
   const experience = parseExperience(params)
   const jobType = parseList(params, 'jobType', JOB_TYPE_VALUES)
@@ -156,6 +160,7 @@ export function parseExploreFilters(params: URLSearchParams): ExploreFilters {
   return {
     ...(department && department.length > 0 && { department }),
     ...(workMode && { workMode }),
+    ...(site && { site }),
     ...(location && { location }),
     ...(experience !== undefined && { experience }),
     ...(jobType && { jobType }),
@@ -177,6 +182,7 @@ function appendList(target: URLSearchParams, name: string, values: readonly (str
 export function appendExploreFilters(target: URLSearchParams, filters: ExploreFilters): void {
   appendList(target, 'department', filters.department)
   appendList(target, 'workMode', filters.workMode)
+  appendList(target, 'site', filters.site)
   if (filters.experience !== undefined) target.set('experience', String(filters.experience))
   appendList(target, 'location', filters.location)
   appendList(target, 'jobType', filters.jobType)

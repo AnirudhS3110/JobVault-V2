@@ -213,6 +213,7 @@ The job object:
   "company": "Acme",
   "description": "Build APIs",
   "sourceUrl": "https://example.com/jobs/1",
+  "site": "OTHER",
   "applicationUrl": "https://example.com/apply",
   "location": "Remote",
   "employmentType": "Full-time",
@@ -235,6 +236,7 @@ The job object:
 ```
 
 - Optional fields (`description`, `applicationUrl`, `location`, `employmentType`, `experience`, `salary`, `internshipDuration`, `closingDate`, `department`) are `null` when absent.
+- `site` is the website of `sourceUrl`, one of `LINKEDIN`, `NAUKRI`, `INDEED`, `INTERNSHALA`, `UNSTOP`, `FOUNDIT`, `GLASSDOOR`, `WELLFOUND`, `INSTAHYRE`, `CUTSHORT`, `HIRIST` or `OTHER` (anything else, including an absent address). It is computed when the job is returned, is present on old jobs too and is not a stored field.
 - `department` is one of the fixed codes below, or `null`. Departments are filtered directly; the internal `facets` object derived from the free-text fields is never returned by any endpoint.
 - `contactEmails` and `contactPhones` are the HR contacts of the job, `[]` when there are none and for jobs saved before the fields existed.
 - `createdBy` holds the creator's display name and picture only (`profilePicture` may be `null`). It is `null` if the creator's account no longer exists. Email, Google id, user id and `deletedAt` are never returned.
@@ -287,6 +289,7 @@ Query parameters (all job list endpoints): `page` (integer >= 1, default 1), `li
 |---|---|---|
 | `department` (list) | department codes above | job's `department` |
 | `workMode` (list) | `REMOTE`, `HYBRID`, `ONSITE` | derived from location/employment type |
+| `site` (list) | `LINKEDIN`, `NAUKRI`, `INDEED`, `INTERNSHALA`, `UNSTOP`, `FOUNDIT`, `GLASSDOOR`, `WELLFOUND`, `INSTAHYRE`, `CUTSHORT`, `HIRIST`, `OTHER` | job's `site`, computed from `sourceUrl` |
 | `location` (list) | city name as returned by `/jobs/filters`, 1–80 chars | derived cities, case-insensitively |
 | `experience` (one) | whole years 0–50 | the person's own years: `min <= x` and (no max or `max >= x`) |
 | `jobType` (list) | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` | derived job types |
@@ -315,6 +318,7 @@ Requires a session. Takes the same query as `GET /api/jobs`; `page`, `limit` and
     "filters": {
       "department": [{ "value": "SOFTWARE_ENGINEERING", "count": 90 }],
       "workMode": [],
+      "site": [{ "value": "LINKEDIN", "count": 20 }],
       "location": [{ "value": "Bengaluru", "count": 12 }],
       "experience": { "count": 34 },
       "jobType": [],
@@ -331,7 +335,7 @@ Requires a session. Takes the same query as `GET /api/jobs`; `page`, `limit` and
 
 - Every value is a string. Each section's counts apply every other filter and `q`, but not the section's own choice.
 - Options with count 0 are left out, except chosen options, which are always returned (count 0 if need be).
-- `department`, `location`, `skill`: highest count first, then by name; `location` and `skill` at most 50, plus chosen ones. The others follow the order of the table above (`workMode` REMOTE/HYBRID/ONSITE; `jobType` FULL_TIME/PART_TIME/INTERNSHIP/CONTRACT; `salary`/`stipend` as listed; `duration` 1–12; `postedWithin` 1/7/30).
+- `department`, `location`, `skill`: highest count first, then by name; `location` and `skill` at most 50, plus chosen ones. The others follow the order of the table above (`workMode` REMOTE/HYBRID/ONSITE; `site` in the `site` filter's code order; `jobType` FULL_TIME/PART_TIME/INTERNSHIP/CONTRACT; `salary`/`stipend` as listed; `duration` 1–12; `postedWithin` 1/7/30).
 - `experience.count`: jobs that state experience. `openOnly.count`: jobs still open. `postedWithin` counts are cumulative (a job within 1 day also counts for 7 and 30).
 - `skill` values use one original spelling for skills differing only in case; filtering by `skill` is case-insensitive.
 
@@ -386,7 +390,7 @@ The application object:
   "createdAt": "2026-12-15T10:00:00.000Z",
   "updatedAt": "2026-12-16T09:30:00.000Z",
   "availability": { "state": "AVAILABLE", "reason": null },
-  "job": { "id": "665f1c2e9b1e8a0012345678", "title": "Backend Engineer", "...": "the job object above" }
+  "job": { "id": "665f1c2e9b1e8a0012345678", "title": "Backend Engineer", "...": "the job object above, including site" }
 }
 ```
 
@@ -514,7 +518,7 @@ Errors:
 
 #### `POST /api/extractions/batch`
 
-For the browser extension: queue up to 10 captured LinkedIn posts in one request. Body:
+For the browser extension: queue up to 10 captured posts or pages in one request. Body:
 
 ```json
 {
@@ -535,8 +539,8 @@ For the browser extension: queue up to 10 captured LinkedIn posts in one request
 }
 ```
 
-- `posts` has 1 to 10 items; `clientId` is 1 to 200 characters and unique in the request, returned unchanged. `text` is at most 20,000 characters and must not be empty for `POST`; `sourceUrl` may be `null` only for `POST`. `author`, `title`, `company` and `location` are `null` or at most 200 characters. Unknown fields are rejected.
-- Links: a `POST` must be a LinkedIn post address (`/posts/...` or `/feed/update/urn:li:activity|ugcPost|share:<digits>`, canonicalized), a `JOB` a LinkedIn job address (`/jobs/view/<id>` or a job list with `currentJobId`), else the post is refused with `LINK_NOT_ALLOWED`. The LinkedIn link rule applies whatever `LINKEDIN_EXTRACTION_ENABLED` is, because complete captured text is not opened in a browser. A `PAGE` follows the pasted-link rules, and any refusal becomes `LINK_NOT_ALLOWED`. A `JOB` with empty text while `LINKEDIN_EXTRACTION_ENABLED` is off is refused with `DESCRIPTION_NEEDED`.
+- `posts` has 1 to 10 items; `clientId` is 1 to 200 characters and unique in the request, returned unchanged. `text` is at most 20,000 characters and must not be empty for `POST`; `sourceUrl` is at most 2048 characters and may be `null` only for `POST`. `author`, `title`, `company` and `location` are `null` or at most 200 characters. Unknown fields are rejected.
+- Links: a `POST` or `JOB` from any website is accepted when the URL guard allows its address: a public `http` or `https` address (no loopback, private or link-local addresses, no embedded credentials, port 80 or 443 only, and not a built-in or `EXTRACTION_BLOCKED_DOMAINS` restricted domain). The fragment (`#...`) is removed and other query parameters are kept. `PAGE` follows the pasted-link rules, and any refusal becomes `LINK_NOT_ALLOWED` ("This link can't be read. ..."). LinkedIn addresses (`linkedin.com`, its subdomains and `lnkd.in`) keep the stricter canonical rules whatever `LINKEDIN_EXTRACTION_ENABLED` is: a `POST` must be a LinkedIn post address (`/posts/...` or `/feed/update/urn:li:activity|ugcPost|share:<digits>`), a `JOB` a LinkedIn job address (`/jobs/view/<id>` or a job list with `currentJobId`); other LinkedIn addresses are refused with `LINK_NOT_ALLOWED`. A LinkedIn `JOB` with empty text while `LINKEDIN_EXTRACTION_ENABLED` is off is refused with `DESCRIPTION_NEEDED`; a `JOB` from any other website with empty text is queued and the worker opens its page.
 - The response is `{ "success": true, "data": { "results": [ ... ] } }` (`200`), one result per post in request order:
 
 ```json
@@ -555,7 +559,7 @@ For the browser extension: queue up to 10 captured LinkedIn posts in one request
 
 #### `GET /api/extractions/pending`
 
-`{ "success": true, "data": { "tasks": [ ... ], "pagination": { "page", "limit", "total", "totalPages" } } }`. Query: `page` (default 1), `limit` (default 20, at most 50). Returns the caller's own `EXTENSION` tasks that are not dismissed, not confirmed (`jobId` null) and not expired, newest first. Stale tasks are marked `FAILED` first (`QUEUED` after more than 2 hours, `PROCESSING` with `startedAt` older than 5 minutes). `captured.text` is shortened to 200 characters in the response. Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
+`{ "success": true, "data": { "tasks": [ ... ], "pagination": { "page", "limit", "total", "totalPages" }, "sites": [{ "value": "LINKEDIN", "count": 4 }] } }`. Query: `page` (default 1), `limit` (default 20, at most 50), and optional `site` repeated list (`site=LINKEDIN&site=NAUKRI`; same list validation as Explore's filters: at most 20 values, duplicates ignored, values are the `site` codes above; values inside the list are OR; invalid values return `400 VALIDATION_ERROR`). Returns the caller's own `EXTENSION` tasks that are not dismissed, not confirmed (`jobId` null) and not expired, newest first. When `site` is given, tasks are filtered by the website of their `sourceUrl` (a task with no `sourceUrl` counts as `OTHER`), and `pagination.total` and `totalPages` follow the chosen websites. `sites` counts the caller's own pending posts without applying the `site` choice, in the `site` code order above; zero-count options are omitted unless chosen (then returned with count 0). Stale tasks are marked `FAILED` first (`QUEUED` after more than 2 hours, `PROCESSING` with `startedAt` older than 5 minutes). `captured.text` is shortened to 200 characters in the response. Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
 
 #### `POST /api/extractions/:id/retry`
 

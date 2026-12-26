@@ -499,6 +499,83 @@ describe('Explore page: filters', () => {
     SLOW_TEST_TIMEOUT,
   )
 
+  it('shows the website filter above the results, keeps choices in repeated URL values, resets the page and clears with All', async () => {
+    const user = userEvent.setup()
+    const jobs = [
+      makeJob({ id: 'a'.repeat(24), title: 'LinkedIn job', site: 'LINKEDIN' }),
+      makeJob({ id: 'b'.repeat(24), title: 'Naukri job', site: 'NAUKRI' }),
+      makeJob({ id: 'c'.repeat(24), title: 'Indeed job', site: 'INDEED' }),
+    ]
+    const { fake, router } = openExplore('/explore?page=2', jobs, {
+      filters: { site: [filterOption('LINKEDIN', 2), filterOption('NAUKRI', 1), filterOption('INDEED', 1)] },
+    })
+    const group = await screen.findByRole('group', { name: 'Website' }, LOAD_WAIT)
+    const all = within(group).getByRole('button', { name: 'All' })
+    const linkedin = within(group).getByRole('button', { name: 'LinkedIn (2)' })
+    const naukri = within(group).getByRole('button', { name: 'Naukri (1)' })
+    expect(all).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(linkedin)
+    await waitFor(() => expect(router.state.location.search).toBe('?site=LINKEDIN'), LOAD_WAIT)
+    expect(linkedin).toHaveAttribute('aria-pressed', 'true')
+    expect(all).toHaveAttribute('aria-pressed', 'false')
+    expect(fake.listRequests.at(-1)?.searchParams.getAll('site')).toEqual(['LINKEDIN'])
+    expect(fake.listRequests.at(-1)?.searchParams.get('page')).toBe('1')
+    expect(await screen.findByRole('link', { name: 'LinkedIn job' }, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Naukri job' })).not.toBeInTheDocument()
+
+    await user.click(naukri)
+    await waitFor(() => expect(router.state.location.search).toBe('?site=LINKEDIN&site=NAUKRI'), LOAD_WAIT)
+    expect(fake.listRequests.at(-1)?.searchParams.getAll('site')).toEqual(['LINKEDIN', 'NAUKRI'])
+    expect(await screen.findByRole('link', { name: 'Naukri job' }, LOAD_WAIT)).toBeInTheDocument()
+
+    await user.click(all)
+    await waitFor(() => expect(router.state.location.search).toBe(''), LOAD_WAIT)
+    expect(all).toHaveAttribute('aria-pressed', 'true')
+    expect(fake.listRequests.at(-1)?.searchParams.has('site')).toBe(false)
+    expect(await screen.findByRole('link', { name: 'Indeed job' }, LOAD_WAIT)).toBeInTheDocument()
+  })
+
+  it('counts a website choice as an active filter and clears it with Clear all', async () => {
+    const user = userEvent.setup()
+    setViewport(820)
+    const jobs = [makeJob({ id: 'a'.repeat(24), title: 'LinkedIn job', site: 'LINKEDIN' })]
+    const { router } = openExplore('/explore?site=LINKEDIN', jobs, {
+      filters: { site: [filterOption('LINKEDIN', 1)] },
+    })
+    await jobsList()
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Filters' })
+    expect(within(drawer).getByText('Applied (1)')).toBeInTheDocument()
+    await user.click(within(drawer).getByRole('button', { name: 'Clear all' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''), LOAD_WAIT)
+    await user.click(within(drawer).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('group', { name: 'Website' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('ignores unknown website values, shows nothing without options, and keeps the filter visible on narrow screens', async () => {
+    const user = userEvent.setup()
+    setViewport(360)
+    const { fake } = openExplore('/explore?site=NOPE', [makeJob({ title: 'LinkedIn job', site: 'LINKEDIN' })], {
+      filters: { site: [filterOption('LINKEDIN', 1)] },
+    })
+    const group = await screen.findByRole('group', { name: 'Website' }, LOAD_WAIT)
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: 'LinkedIn (1)' })).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => expect(fake.listRequests.some((url) => url.searchParams.getAll('site').length > 0)).toBe(false), LOAD_WAIT)
+    await user.click(screen.getByRole('button', { name: 'Filters (0)' }))
+    expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+  }, SLOW_TEST_TIMEOUT)
+
+  it('shows no website filter when there are no website options', async () => {
+    openExplore('/explore', [makeJob()])
+    await jobsList()
+    expect(screen.queryByRole('group', { name: 'Website' })).not.toBeInTheDocument()
+  })
+
   it('opens the filters in the drawer on narrower screens, with a Filters (n) button', async () => {
     const user = userEvent.setup()
     setViewport(820)

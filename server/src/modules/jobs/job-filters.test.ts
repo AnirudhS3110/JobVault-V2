@@ -97,6 +97,16 @@ describe('buildExploreJobFilter', () => {
     expect(await idsFor({ department: ['DESIGN'] })).toEqual([design.id]);
   });
 
+  it('filters by website in the listed order and includes OTHER for any other address', async () => {
+    const linkedin = await seed({ sourceUrl: 'https://www.linkedin.com/jobs/view/1' });
+    const naukri = await seed({ sourceUrl: 'https://www.naukri.com/job/1' });
+    const other = await seed({ sourceUrl: 'https://example.com/job/1' });
+
+    expect(await idsFor({ site: ['LINKEDIN'] })).toEqual([linkedin.id]);
+    expect(await idsFor({ site: ['NAUKRI', 'OTHER'] })).toEqual([naukri.id, other.id].sort());
+    expect(await idsFor({ site: ['INDEED'] })).toEqual([]);
+  });
+
   it('matches experience where min <= x and max is null or >= x', async () => {
     const range = await seed({ experience: '2-4 years' });
     const minOnly = await seed({ experience: '3+ years' });
@@ -337,6 +347,40 @@ describe('buildJobFilters', () => {
 
     expect(filters.skill).toContainEqual({ value: 'React', count: 2 });
     expect(filters.skill.filter((option) => option.value.toLowerCase() === 'react')).toHaveLength(1);
+  });
+
+  it('counts websites in order, applying other filters but not its own choice, and keeps a chosen one at 0', async () => {
+    await seed({ sourceUrl: 'https://www.linkedin.com/jobs/view/1', department: 'DESIGN' });
+    await seed({ sourceUrl: 'https://www.naukri.com/job/1', department: 'SALES' });
+    await seed({ sourceUrl: 'https://example.com/job/1', department: 'DESIGN' });
+
+    const all = await buildJobFilters(query(), { now: NOW });
+    expect(all.site).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'NAUKRI', count: 1 },
+      { value: 'OTHER', count: 1 },
+    ]);
+
+    const design = await buildJobFilters(query({ department: ['DESIGN'] }), { now: NOW });
+    expect(design.site).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'OTHER', count: 1 },
+    ]);
+
+    const chosen = await buildJobFilters(query({ department: ['DESIGN'], site: ['INDEED'] }), { now: NOW });
+    expect(chosen.site).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'INDEED', count: 0 },
+      { value: 'OTHER', count: 1 },
+    ]);
+
+    const naukriOnly = await buildJobFilters(query({ site: ['NAUKRI'] }), { now: NOW });
+    expect(naukriOnly.department).toEqual([{ value: 'SALES', count: 1 }]);
+    expect(naukriOnly.site).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'NAUKRI', count: 1 },
+      { value: 'OTHER', count: 1 },
+    ]);
   });
 
   it('leaves a job without facets in the list without breaking counts', async () => {

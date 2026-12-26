@@ -27,6 +27,7 @@ export const jobKeys = {
         q: params.q,
         department: params.department,
         workMode: params.workMode,
+        site: params.site,
         location: params.location,
         experience: params.experience,
         jobType: params.jobType,

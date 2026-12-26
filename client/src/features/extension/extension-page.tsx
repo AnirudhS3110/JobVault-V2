@@ -58,7 +58,7 @@ export function ExtensionPage() {
     <>
       <PageHeader
         title="Get the extension"
-        description="It collects job posts while you scroll LinkedIn. For Chrome and Brave on a computer, not on a phone."
+        description="It collects jobs while you browse LinkedIn, job sites and company pages. For Chrome and Brave on a computer, not on a phone."
       />
       <div role="status">
         {installed === true && <InstalledNote />}

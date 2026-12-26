@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/shared/error-state'
 import { LoadingSkeleton } from '@/components/shared/loading-skeleton'
 import { PageHeader } from '@/components/shared/page-header'
 import { Pagination } from '@/components/shared/pagination'
+import { SiteFilter } from '@/components/shared/site-filter'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { activeFilterCount } from '@/features/jobs/explore-filters'
@@ -49,7 +50,7 @@ const PANEL_QUERY = '(min-width: 1280px)'
  * sits at the left when there is room; narrower screens open the same panel in a sheet.
  */
 export function ExplorePage() {
-  const { params, setQuery, setPage, toggleFilter, setExperience, setPostedWithin, setOpenOnly, setSort, clearAll } = useExploreParams()
+  const { params, setQuery, setPage, toggleFilter, setSites, setExperience, setPostedWithin, setOpenOnly, setSort, clearAll } = useExploreParams()
   const { q, page } = params
   const jobs = useExploreJobs(params)
   const filtersQuery = useJobFilters(params)
@@ -59,6 +60,7 @@ export function ExplorePage() {
   const panelRef = useRef<HTMLElement>(null)
   const panelTop = useStickyTop(panelRef, isWidePanel)
   const applied = activeFilterCount(params)
+  const siteOptions = filtersQuery.data?.site ?? []
 
   const changePage = (next: number) => {
     setPage(next)
@@ -170,6 +172,12 @@ export function ExplorePage() {
               </Button>
             </div>
           )}
+          <SiteFilter
+            options={siteOptions}
+            selected={params.site ?? []}
+            onChange={setSites}
+            className="pb-4"
+          />
           <div ref={resultsRef} className="scroll-mt-4">
             {renderResults()}
           </div>

@@ -13,6 +13,7 @@ import { toJobContent, type JobContent } from '../matching/matching.content.js';
 import type { DepartmentCode } from './job-departments.js';
 import { deriveJobFacets } from './job-facets.js';
 import { buildExploreJobFilter, buildJobFilters, buildSearchFilter, type JobFiltersResult } from './job-filters.js';
+import { siteOf, type JobSite } from './job-sites.js';
 import { Job, type IJob, type IJobCommunityShare, type JobDeletionReason, type JobVisibility } from './job.model.js';
 import type {
   CreateJobInput,
@@ -48,6 +49,8 @@ export interface JobView {
   company: string;
   description?: string | null;
   sourceUrl: string;
+  /** The website of the source address, from the one job-sites classifier. */
+  site: JobSite;
   applicationUrl: string | null;
   location: string | null;
   employmentType: string | null;
@@ -202,6 +205,7 @@ async function toJobViews(
       company: job.company,
       ...(options.includeDescription && { description: job.description }),
       sourceUrl: job.sourceUrl,
+      site: siteOf(job.sourceUrl),
       applicationUrl: job.applicationUrl,
       location: job.location,
       employmentType: job.employmentType,

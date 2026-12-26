@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { JOB_DELETION_REASONS, JOB_VISIBILITIES, type JobVisibility } from './job.model.js';
 import { departmentFieldSchema, departmentSchema } from './job-departments.js';
 import { JOB_TYPES, WORK_MODES } from './job-facets.js';
+import { JOB_SITES } from './job-sites.js';
 import { contactEmailsField, contactPhonesField } from './job-contacts.js';
 
 export const MAX_PAGE_SIZE = 50;
@@ -195,7 +196,7 @@ const pagination = {
 
 export const exploreQuerySchema = z.object({ q: searchTerm, ...pagination });
 
-function listParam<T extends z.ZodType>(
+export function listParam<T extends z.ZodType>(
   item: T,
   dedupeKey: (value: z.output<T>) => string = (value) => String(value),
 ) {
@@ -249,6 +250,7 @@ export const exploreJobsQuerySchema = z.object({
   ...pagination,
   department: listParam(departmentSchema),
   workMode: listParam(z.enum(WORK_MODES)),
+  site: listParam(z.enum(JOB_SITES)),
   location: listParam(locationFilter, (value) => value.toLowerCase()),
   experience: experienceFilter.optional(),
   jobType: listParam(z.enum(JOB_TYPES)),

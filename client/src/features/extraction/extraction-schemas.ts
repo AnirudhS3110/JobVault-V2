@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { JOB_DEPARTMENT_CODES } from '@/features/jobs/job-departments'
+import { normalizeJobSite } from '@/lib/job-sites'
 import { paginationSchema } from '@/types/pagination'
 
 const departmentCode = z.enum(JOB_DEPARTMENT_CODES)
@@ -89,10 +90,16 @@ export type ExtractedData = z.infer<typeof extractedDataSchema>
 /** `data` of `POST /api/extractions` and `GET /api/extractions/:id`. */
 export const extractionTaskResponseSchema = z.object({ task: extractionTaskSchema })
 
-/** `data` of `GET /api/extractions/pending`. */
+const siteCountSchema = z.object({
+  value: z.string().transform((value) => normalizeJobSite(value)),
+  count: z.number(),
+})
+
+/** `data` of `GET /api/extractions/pending`. An older answer without site counts is empty. */
 export const pendingTasksResponseSchema = z.object({
   tasks: z.array(extractionTaskSchema),
   pagination: paginationSchema,
+  sites: z.array(siteCountSchema).default([]),
 })
 export type PendingTasks = z.infer<typeof pendingTasksResponseSchema>
 

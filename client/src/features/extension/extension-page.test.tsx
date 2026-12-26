@@ -53,9 +53,10 @@ describe('Get the extension page', () => {
     expect(await navigator.clipboard.readText()).toBe('chrome://extensions')
   })
 
-  it('says for which browsers it is', async () => {
+  it('says for which browsers it is and that it scans job sites and company pages', async () => {
     await openPage()
     expect(screen.getByText(/Chrome and Brave on a computer/)).toBeInTheDocument()
+    expect(screen.getByText(/browse LinkedIn, job sites and company pages/)).toBeInTheDocument()
   })
 
   it('does not say it is installed when the browser has no extension', async () => {

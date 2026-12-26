@@ -14,6 +14,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     department: null,
     description: 'Build APIs',
     sourceUrl: 'https://example.com/jobs/1',
+    site: 'OTHER',
     applicationUrl: 'https://example.com/apply',
     location: 'Remote',
     employmentType: 'Full-time',
@@ -89,6 +90,7 @@ export function makeJobFilters(overrides: Partial<JobFilters> = {}): JobFilters 
   return {
     department: [],
     workMode: [],
+    site: [],
     location: [],
     experience: { count: 0 },
     jobType: [],
@@ -114,6 +116,7 @@ export function filtersFail() {
 function matchingJobs(jobs: readonly Job[], url: URL): Job[] {
   const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   const departments = url.searchParams.getAll('department')
+  const sites = url.searchParams.getAll('site')
   const locations = url.searchParams.getAll('location').map((value) => value.toLowerCase())
   const skills = url.searchParams.getAll('skill').map((value) => value.toLowerCase())
   const openOnly = url.searchParams.get('openOnly') === 'true'
@@ -122,6 +125,7 @@ function matchingJobs(jobs: readonly Job[], url: URL): Job[] {
     const text = `${job.title} ${job.company}`.toLowerCase()
     if (!words.every((word) => text.includes(word))) return false
     if (departments.length > 0 && (!job.department || !departments.includes(job.department))) return false
+    if (sites.length > 0 && !sites.includes(job.site)) return false
     if (locations.length > 0 && (!job.location || !locations.includes(job.location.toLowerCase()))) return false
     if (skills.length > 0 && !skills.some((skill) => job.skills.some((candidate) => candidate.toLowerCase() === skill))) return false
     if (openOnly && job.closingDate && new Date(job.closingDate).getTime() < now) return false

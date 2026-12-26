@@ -4,6 +4,7 @@ import { dismissExtraction, extractionKeys, retryExtraction } from '@/features/e
 import { isFinished } from '@/features/extraction/extraction-schemas'
 import { fetchPendingPosts } from '@/features/pending/pending-api'
 import { REMOVE_CONFIRMED, REMOVE_FAILED, RETRY_FAILED } from '@/features/pending/pending-copy'
+import type { JobSite } from '@/lib/job-sites'
 import { describeError } from '@/lib/describe-error'
 
 /** How often the page refreshes itself while a post is still waiting or being read. */
@@ -13,10 +14,10 @@ export const PENDING_POLL_MS = 4000
  * One page of pending posts. While any card is unfinished the page refreshes itself every 4 seconds;
  * once all are finished it stops. A finished draft from the review form is refetched on the way back.
  */
-export function usePendingPosts(page: number) {
+export function usePendingPosts(page: number, sites: readonly JobSite[] = []) {
   return useQuery({
-    queryKey: extractionKeys.pending(page),
-    queryFn: ({ signal }) => fetchPendingPosts(page, signal),
+    queryKey: extractionKeys.pending(page, sites),
+    queryFn: ({ signal }) => fetchPendingPosts(page, sites, signal),
     placeholderData: keepPreviousData,
     staleTime: 0,
     refetchInterval: (query) => {

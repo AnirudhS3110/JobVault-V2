@@ -185,6 +185,52 @@ describe('Pending posts page', () => {
     await user.click(screen.getByRole('button', { name: 'Go to first page' }))
     expect(await cards()).toHaveLength(1)
   })
+
+  it('shows the website filter above the list, puts repeated site choices in the URL, resets the page and sends them', async () => {
+    const user = userEvent.setup()
+    const tasks = [
+      completed({ id: taskId(1), sourceUrl: 'https://www.linkedin.com/feed/update/urn:li:activity:1' }),
+      extensionTask({ id: taskId(2), sourceUrl: 'https://www.naukri.com/job/2', status: 'QUEUED', stage: 'QUEUED' }),
+      completed({ id: taskId(3), sourceUrl: 'https://example.com/job/3' }),
+    ]
+    const { fake, router } = openPending(tasks, '/pending?page=2&site=LINKEDIN')
+
+    const group = await screen.findByRole('group', { name: 'Website' }, LOAD_WAIT)
+    expect(within(group).getByRole('button', { name: 'LinkedIn (1)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(group).getByRole('button', { name: 'Naukri (1)' })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Others (1)' })).toBeInTheDocument()
+
+    await user.click(within(group).getByRole('button', { name: 'Naukri (1)' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?site=LINKEDIN&site=NAUKRI'), LOAD_WAIT)
+    expect(fake.listRequests.at(-1)?.searchParams.getAll('site')).toEqual(['LINKEDIN', 'NAUKRI'])
+    expect(fake.listRequests.at(-1)?.searchParams.get('page')).toBe('1')
+    expect(await cards()).toHaveLength(2)
+
+    await user.click(within(group).getByRole('button', { name: 'All' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''), LOAD_WAIT)
+    expect(fake.listRequests.at(-1)?.searchParams.has('site')).toBe(false)
+    expect(await cards()).toHaveLength(3)
+  })
+
+  it('shows a different empty state for a website with no posts, ignores unknown sites and offers All', async () => {
+    const user = userEvent.setup()
+    const tasks = [
+      completed({ id: taskId(1), sourceUrl: 'https://www.linkedin.com/feed/update/urn:li:activity:1' }),
+    ]
+    const { fake, router } = openPending(tasks, '/pending?site=NAUKRI&site=BOGUS')
+
+    expect(await screen.findByRole('heading', { name: 'No pending posts from this website' }, LOAD_WAIT)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No pending posts yet' })).not.toBeInTheDocument()
+    expect(fake.listRequests.at(-1)?.searchParams.getAll('site')).toEqual(['NAUKRI'])
+    const group = screen.getByRole('group', { name: 'Website' })
+    expect(within(group).getByRole('button', { name: 'Naukri (0)' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('link', { name: 'All' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''), LOAD_WAIT)
+    expect(await cards()).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: 'No pending posts from this website' })).not.toBeInTheDocument()
+  })
 })
 
 describe('Pending posts polling and actions', () => {
@@ -306,7 +352,7 @@ describe('Pending posts review and manual entry', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Check the details' }, LOAD_WAIT)).toBeInTheDocument()
     expect(screen.getByLabelText(/Original posting/)).toHaveValue('')
-    expect(screen.getByText('LinkedIn showed no link for this post. Paste one.')).toBeInTheDocument()
+    expect(screen.getByText('No link was found for this post. Paste one.')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: /Private/ }))
     await user.click(screen.getByRole('button', { name: 'Add job' }))
     expect(await screen.findByText('Original posting is required')).toBeInTheDocument()
@@ -362,7 +408,7 @@ describe('Pending posts review and manual entry', () => {
       extractedData: makeDraft(),
       captured: makeCaptured({ kind: 'POST' }),
     })
-    expect(await screen.findByText('Check that this post is public on LinkedIn before you share it.', undefined, LOAD_WAIT)).toBeInTheDocument()
+    expect(await screen.findByText('Check that this post is public before you share it.', undefined, LOAD_WAIT)).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Public/ })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Private/ })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Community/ })).toBeInTheDocument()
@@ -483,6 +529,6 @@ describe('Pending posts review and manual entry', () => {
     })
     await screen.findByRole('heading', { name: 'Check the details' }, LOAD_WAIT)
     expect(screen.queryByText(/Check that this post is public/)).not.toBeInTheDocument()
-    expect(screen.queryByText('LinkedIn showed no link for this post. Paste one.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No link was found for this post. Paste one.')).not.toBeInTheDocument()
   })
 })

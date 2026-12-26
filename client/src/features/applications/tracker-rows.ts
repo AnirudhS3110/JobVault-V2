@@ -1,4 +1,5 @@
 import type { TrackedApplication } from '@/features/applications/application-schemas'
+import { isJobSite, JOB_SITES, type JobSite } from '@/lib/job-sites'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/types/application-status'
 
 /** The columns the tracker table can be sorted by. */
@@ -22,15 +23,46 @@ export function flattenLanes(lanes: RecordsByStatus): TrackedApplication[] {
     .sort((a, b) => Date.parse(b.statusUpdatedAt) - Date.parse(a.statusUpdatedAt))
 }
 
-/** The rows with `status` (every row for `null`) whose title, company or location contains `query`, ignoring case. */
-export function filterRows(rows: readonly TrackedApplication[], status: ApplicationStatus | null, query: string): TrackedApplication[] {
+/** A row's website: its job's site, or OTHER when the job is gone or its site is unknown. */
+export function rowSite(row: TrackedApplication): JobSite {
+  const site = row.job?.site
+  return isJobSite(site) ? site : 'OTHER'
+}
+
+/**
+ * The rows with `status` (every row for `null`) whose title, company or location contains `query`,
+ * ignoring case, and whose website is one of `sites` when any is chosen.
+ */
+export function filterRows(
+  rows: readonly TrackedApplication[],
+  status: ApplicationStatus | null,
+  query: string,
+  sites: readonly JobSite[] = [],
+): TrackedApplication[] {
   const needle = query.trim().toLowerCase()
   return rows.filter((row) => {
     if (status !== null && row.status !== status) return false
+    if (sites.length > 0 && !sites.includes(rowSite(row))) return false
     if (needle === '') return true
     const { job } = row
     return [job?.title, job?.company, job?.location].some((text) => text?.toLowerCase().includes(needle))
   })
+}
+
+/** Website options with counts for the given rows, in JOB_SITES order; a chosen one stays at 0. */
+export function siteOptionsFor(
+  rows: readonly TrackedApplication[],
+  selected: readonly JobSite[] = [],
+): { value: JobSite; count: number }[] {
+  const counts = new Map<JobSite, number>()
+  for (const row of rows) {
+    const site = rowSite(row)
+    counts.set(site, (counts.get(site) ?? 0) + 1)
+  }
+  const chosen = new Set(selected)
+  return JOB_SITES.map((value) => ({ value, count: counts.get(value) ?? 0 })).filter(
+    (option) => option.count > 0 || chosen.has(option.value),
+  )
 }
 
 type SortValue = string | number | null

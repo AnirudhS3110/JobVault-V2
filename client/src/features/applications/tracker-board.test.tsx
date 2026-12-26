@@ -192,6 +192,74 @@ describe('search and sorting', () => {
   })
 })
 
+describe('the website filter', () => {
+  it('narrows loaded rows with counts from status and search, clears with Clear filters, and keeps selection working', async () => {
+    const user = userEvent.setup()
+    const jobs = [
+      makeJob({ id: 'a'.repeat(24), title: 'LinkedIn One', site: 'LINKEDIN' }),
+      makeJob({ id: 'b'.repeat(24), title: 'LinkedIn Two', site: 'LINKEDIN' }),
+      makeJob({ id: 'c'.repeat(24), title: 'Naukri One', site: 'NAUKRI' }),
+      makeJob({ id: 'd'.repeat(24), title: 'Other One', site: 'OTHER' }),
+    ]
+    openTracker((fake) => {
+      track(fake, jobs[0]!, 'SAVED', { statusUpdatedAt: '2026-12-10T10:00:00.000Z' })
+      track(fake, jobs[1]!, 'APPLIED', { statusUpdatedAt: '2026-12-11T10:00:00.000Z' })
+      track(fake, jobs[2]!, 'SAVED', { statusUpdatedAt: '2026-12-12T10:00:00.000Z' })
+      track(fake, jobs[3]!, 'APPLIED', { statusUpdatedAt: '2026-12-13T10:00:00.000Z' })
+    }, jobs)
+    await loaded()
+
+    const group = () => screen.getByRole('group', { name: 'Website' })
+    expect(within(group()).getByRole('button', { name: 'LinkedIn (2)' })).toBeInTheDocument()
+    expect(within(group()).getByRole('button', { name: 'Naukri (1)' })).toBeInTheDocument()
+    expect(within(group()).getByRole('button', { name: 'Others (1)' })).toBeInTheDocument()
+
+    await user.click(stage('Saved: 2 jobs'))
+    expect(within(group()).getByRole('button', { name: 'LinkedIn (1)' })).toBeInTheDocument()
+    expect(within(group()).getByRole('button', { name: 'Naukri (1)' })).toBeInTheDocument()
+    expect(within(group()).queryByRole('button', { name: /Others/ })).not.toBeInTheDocument()
+
+    await user.click(within(group()).getByRole('button', { name: 'LinkedIn (1)' }))
+    expect(allTitles()).toEqual(['LinkedIn One'])
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search your jobs' }), 'Naukri')
+    expect(screen.getByRole('heading', { name: 'No jobs match' })).toBeInTheDocument()
+    expect(within(group()).getByRole('button', { name: 'LinkedIn (0)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group()).getByRole('button', { name: 'Naukri (1)' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(allTitles()).toHaveLength(4)
+    expect(within(group()).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select LinkedIn One' }))
+    expect(screen.getByRole('button', { name: /Manage selected/ })).toBeInTheDocument()
+    await user.click(within(group()).getByRole('button', { name: 'Naukri (1)' }))
+    expect(screen.queryByRole('checkbox', { name: 'Select LinkedIn One' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Manage selected/ })).not.toBeInTheDocument()
+    expect(allTitles()).toEqual(['Naukri One'])
+  })
+
+  it('counts a row whose job is no longer available as Others', async () => {
+    const user = userEvent.setup()
+    const jobs = [
+      makeJob({ id: 'a'.repeat(24), title: 'Gone', site: 'LINKEDIN' }),
+      makeJob({ id: 'b'.repeat(24), title: 'Here', site: 'LINKEDIN' }),
+    ]
+    openTracker((fake) => {
+      track(fake, jobs[0]!, 'SAVED')
+      track(fake, jobs[1]!, 'SAVED')
+      fake.unavailable.set(jobs[0]!.id, { state: 'HIDDEN_BY_POSTER', reason: null })
+    }, jobs)
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Website' })).getByRole('button', { name: 'Others (1)' })).toBeInTheDocument(), LOAD_WAIT)
+
+    const group = screen.getByRole('group', { name: 'Website' })
+    expect(within(group).getByRole('button', { name: 'LinkedIn (1)' })).toBeInTheDocument()
+    await user.click(within(group).getByRole('button', { name: 'Others (1)' }))
+    expect(screen.getByText('This job is no longer shared with you')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Here' })).not.toBeInTheDocument()
+  })
+})
+
 describe('loading', () => {
   it('keeps the other statuses when one fails, and retries only that one', async () => {
     const user = userEvent.setup()

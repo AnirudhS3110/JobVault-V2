@@ -175,6 +175,27 @@ describe('POST /api/applications', () => {
 });
 
 describe('GET /api/applications', () => {
+  it('gives every job in the tracker its website code', async () => {
+    const jobId = await createJobAs(alice, {
+      ...validJob,
+      sourceUrl: 'https://www.linkedin.com/jobs/view/42',
+    });
+    const savedId = await saveAs(bob, jobId);
+
+    const list = (await bob.get('/api/applications')).body as {
+      data: { applications: { id: string; job: Record<string, unknown> | null }[] };
+    };
+    expect(list.data.applications.find((item) => item.id === savedId)?.job).toMatchObject({
+      id: jobId,
+      site: 'LINKEDIN',
+    });
+
+    const detail = (await bob.get(`/api/applications/${savedId}`)).body as {
+      data: { application: { job: Record<string, unknown> | null } };
+    };
+    expect(detail.data.application.job).toMatchObject({ id: jobId, site: 'LINKEDIN' });
+  });
+
   it('lists only the caller’s tracker, filters by status and paginates', async () => {
     const [j1, j2, j3] = [
       await createJobAs(alice, { ...validJob, title: 'One' }),

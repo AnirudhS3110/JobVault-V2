@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { extractionTaskSchema, isFinished, progressStageOf } from '@/features/extraction/extraction-schemas'
+import {
+  extractionTaskSchema,
+  isFinished,
+  pendingTasksResponseSchema,
+  progressStageOf,
+} from '@/features/extraction/extraction-schemas'
 import { makeCaptured, makeDraft, makeTask } from '@/test/extraction-handlers'
 
 describe('extractionTaskSchema', () => {
@@ -68,6 +73,20 @@ describe('extractionTaskSchema', () => {
     delete withoutNewFields.audience
     delete withoutNewFields.captured
     expect(extractionTaskSchema.parse(withoutNewFields)).toMatchObject({ origin: 'LINK', audience: 'UNKNOWN', captured: null })
+  })
+})
+
+describe('pendingTasksResponseSchema', () => {
+  it('reads the site counts and treats an older response without them as empty', () => {
+    const tasks = [makeTask()]
+    const pagination = { page: 1, limit: 20, total: 1, totalPages: 1 }
+    const parsed = pendingTasksResponseSchema.parse({
+      tasks,
+      pagination,
+      sites: [{ value: 'LINKEDIN', count: 1 }],
+    })
+    expect(parsed.sites).toEqual([{ value: 'LINKEDIN', count: 1 }])
+    expect(pendingTasksResponseSchema.parse({ tasks, pagination }).sites).toEqual([])
   })
 })
 

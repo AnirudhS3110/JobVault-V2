@@ -73,9 +73,9 @@ export const AI_NOTICE_BODY = "The text of the page was sent to it. It can get t
 export const missingNotice = (labels: readonly string[]) => `We couldn't find: ${labels.join(', ')}. Fill in what's missing below.`
 
 // A post sent from the browser extension
-export const LINK_NEEDED_HINT = 'LinkedIn showed no link for this post. Paste one.'
+export const LINK_NEEDED_HINT = 'No link was found for this post. Paste one.'
 export const LIMITED_POST_NOTE = 'This post is not public on LinkedIn, so only you can keep it.'
-export const CHECK_PUBLIC_NOTE = 'Check that this post is public on LinkedIn before you share it.'
+export const CHECK_PUBLIC_NOTE = 'Check that this post is public before you share it.'
 export const BACK_TO_PENDING = 'Back to Pending posts'
 export const RETRY_FAILED = "Couldn't try again"
 export const DISMISS_FAILED = "Couldn't remove this post"

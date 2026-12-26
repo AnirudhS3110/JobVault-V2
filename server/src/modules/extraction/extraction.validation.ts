@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { JOB_VISIBILITIES } from '../jobs/job.model.js';
-import { checkCommunities, createJobBaseSchema } from '../jobs/jobs.validation.js';
+import { JOB_SITES } from '../jobs/job-sites.js';
+import { checkCommunities, createJobBaseSchema, listParam } from '../jobs/jobs.validation.js';
 import { CAPTURED_POST_KINDS, EXTRACTION_AUDIENCES } from './extraction.model.js';
 
 const MAX_URL_LENGTH = 2048;
@@ -71,6 +72,7 @@ export type SubmitBatchInput = z.infer<typeof submitBatchSchema>;
 export const pendingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  site: listParam(z.enum(JOB_SITES)),
 });
 
 export type PendingQuery = z.infer<typeof pendingQuerySchema>;

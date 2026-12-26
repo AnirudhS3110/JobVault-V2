@@ -1,5 +1,6 @@
 import type { QueryFilter, Types } from 'mongoose';
 import { AppError } from '../../utils/app-error.js';
+import { buildSiteCondition, JOB_SITES, siteOf, type JobSite } from '../jobs/job-sites.js';
 import { hasOwnJobFrom } from '../jobs/jobs.service.js';
 import {
   AI_KEY_REQUIRED_MESSAGE,
@@ -19,7 +20,7 @@ import {
 } from './extraction.model.js';
 import type { BatchPostInput, PendingQuery } from './extraction.validation.js';
 import type { ExtractionLimits, ExtractionQueue, ExtractionTaskView } from './extraction.service.js';
-import { checkUrl, classifyLinkedInUrl } from './url-guard.js';
+import { checkUrl, classifyLinkedInUrl, isLinkedInHost } from './url-guard.js';
 
 export type StoredTask = IExtractionTask & { _id: Types.ObjectId };
 
@@ -34,9 +35,15 @@ export interface BatchResult {
   error: { code: string; message: string } | null;
 }
 
+export interface PendingSiteCount {
+  value: JobSite;
+  count: number;
+}
+
 export interface PendingResult {
   tasks: ExtractionTaskView[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+  sites: PendingSiteCount[];
 }
 
 export interface ExtensionPostsServiceOptions {
@@ -173,7 +180,9 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
     return queue;
   }
 
-  function resolvePostLink(post: BatchPostInput): { ok: true; sourceUrl: string | null } | { ok: false } {
+  function resolvePostLink(
+    post: BatchPostInput,
+  ): { ok: true; sourceUrl: string | null; linkedin: boolean } | { ok: false } {
     if (post.kind === 'PAGE') {
       if (post.sourceUrl === null) {
         return { ok: false };
@@ -188,10 +197,10 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
       }
       const url = check.url;
       url.hash = '';
-      return { ok: true, sourceUrl: url.href };
+      return { ok: true, sourceUrl: url.href, linkedin: isLinkedInHost(url.hostname) };
     }
     if (post.sourceUrl === null) {
-      return post.kind === 'POST' ? { ok: true, sourceUrl: null } : { ok: false };
+      return post.kind === 'POST' ? { ok: true, sourceUrl: null, linkedin: false } : { ok: false };
     }
     let parsed: URL;
     try {
@@ -199,20 +208,33 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
     } catch {
       return { ok: false };
     }
-    const canonical = classifyLinkedInUrl(parsed);
-    if (!canonical) {
+    if (isLinkedInHost(parsed.hostname)) {
+      const canonical = classifyLinkedInUrl(parsed);
+      if (!canonical) {
+        return { ok: false };
+      }
+      const isJob = canonical.pathname.startsWith('/jobs/view/');
+      const isPost =
+        canonical.pathname.startsWith('/posts/') || canonical.pathname.startsWith('/feed/update/urn:li:');
+      if (post.kind === 'JOB' && !isJob) {
+        return { ok: false };
+      }
+      if (post.kind === 'POST' && !isPost) {
+        return { ok: false };
+      }
+      return { ok: true, sourceUrl: canonical.href, linkedin: true };
+    }
+    const check = checkUrl(post.sourceUrl, {
+      extraRestrictedDomains,
+      allowedPorts,
+      allowLinkedIn,
+    });
+    if (!check.ok) {
       return { ok: false };
     }
-    const isJob = canonical.pathname.startsWith('/jobs/view/');
-    const isPost =
-      canonical.pathname.startsWith('/posts/') || canonical.pathname.startsWith('/feed/update/urn:li:');
-    if (post.kind === 'JOB' && !isJob) {
-      return { ok: false };
-    }
-    if (post.kind === 'POST' && !isPost) {
-      return { ok: false };
-    }
-    return { ok: true, sourceUrl: canonical.href };
+    const url = check.url;
+    url.hash = '';
+    return { ok: true, sourceUrl: url.href, linkedin: false };
   }
 
   async function findPendingDuplicate(
@@ -255,7 +277,7 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
     if (!link.ok) {
       return refused(post.clientId, 'LINK_NOT_ALLOWED', LINK_NOT_ALLOWED_MESSAGE);
     }
-    if (post.kind === 'JOB' && post.text.trim() === '' && !allowLinkedIn) {
+    if (post.kind === 'JOB' && post.text.trim() === '' && link.linkedin && !allowLinkedIn) {
       return refused(post.clientId, 'DESCRIPTION_NEEDED', DESCRIPTION_NEEDED_MESSAGE);
     }
     const { sourceUrl } = link;
@@ -338,21 +360,35 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
   async function listPending(userId: string, query: PendingQuery): Promise<PendingResult> {
     await failStaleTasks({ userId }, now(), staleAfterMs);
     const at = now();
-    const filter: QueryFilter<IExtractionTask> = {
+    const baseFilter: QueryFilter<IExtractionTask> = {
       userId,
       origin: 'EXTENSION',
       dismissedAt: null,
       jobId: null,
       expiresAt: { $gt: at },
     };
-    const [tasks, total] = await Promise.all([
+    const siteFilter = query.site?.length ? buildSiteCondition<IExtractionTask>(query.site) : null;
+    const filter: QueryFilter<IExtractionTask> = siteFilter
+      ? { $and: [baseFilter, siteFilter] }
+      : baseFilter;
+    const [tasks, total, siteRows] = await Promise.all([
       ExtractionTask.find(filter)
         .sort({ createdAt: -1, _id: -1 })
         .skip((query.page - 1) * query.limit)
         .limit(query.limit)
         .lean<StoredTask[]>(),
       ExtractionTask.countDocuments(filter),
+      ExtractionTask.find(baseFilter, 'sourceUrl').lean<{ sourceUrl: string | null }[]>(),
     ]);
+    const counts = new Map<JobSite, number>();
+    for (const row of siteRows) {
+      const site = siteOf(row.sourceUrl);
+      counts.set(site, (counts.get(site) ?? 0) + 1);
+    }
+    const chosen = new Set<JobSite>(query.site ?? []);
+    const sites = JOB_SITES.map((value) => ({ value, count: counts.get(value) ?? 0 })).filter(
+      (option) => option.count > 0 || chosen.has(option.value),
+    );
     return {
       tasks: tasks.map((task) => toTaskView(task, { capturedTextLimit: MAX_PENDING_CAPTURED_TEXT })),
       pagination: {
@@ -361,6 +397,7 @@ export function createExtensionPostsService(options: ExtensionPostsServiceOption
         total,
         totalPages: Math.ceil(total / query.limit),
       },
+      sites,
     };
   }
 

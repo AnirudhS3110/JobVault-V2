@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
 import { PageHeader } from '@/components/shared/page-header'
+import { SiteFilter } from '@/components/shared/site-filter'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TrackedApplication } from '@/features/applications/application-schemas'
@@ -33,12 +34,20 @@ import { TrackerCards } from '@/features/applications/tracker-cards'
 import { TrackerStageBar, type StageTotals } from '@/features/applications/tracker-stage-bar'
 import { TrackerTable, type TrackerListProps } from '@/features/applications/tracker-table'
 import { TrackerToolbar } from '@/features/applications/tracker-toolbar'
-import { filterRows, flattenLanes, sortRows, type RecordsByStatus, type SortState } from '@/features/applications/tracker-rows'
+import {
+  filterRows,
+  flattenLanes,
+  siteOptionsFor,
+  sortRows,
+  type RecordsByStatus,
+  type SortState,
+} from '@/features/applications/tracker-rows'
 import { useMoveApplications, useRemoveApplications } from '@/features/applications/use-bulk-tracker-actions'
 import { useLanded } from '@/features/applications/use-landed'
 import { useMovingIds, useMoveApplication } from '@/features/applications/use-move-application'
 import { useTrackerLanes } from '@/features/applications/use-tracker-lanes'
 import { useTrackerSelection } from '@/features/applications/use-tracker-selection'
+import type { JobSite } from '@/lib/job-sites'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/types/application-status'
 
 const SHEET_PARAM = 'application'
@@ -60,6 +69,7 @@ export function TrackerPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [status, setStatus] = useState<ApplicationStatus | null>(null)
   const [query, setQuery] = useState('')
+  const [sites, setSites] = useState<JobSite[]>([])
   const [sort, setSort] = useState<SortState | null>(null)
   const [removing, setRemoving] = useState<TrackedApplication | null>(null)
   // The ticked rows the question "remove these?" is about, and whether it is showing (the list stays while it closes).
@@ -97,7 +107,9 @@ export function TrackerPage() {
 
   const recordsByStatus: RecordsByStatus = Object.fromEntries(APPLICATION_STATUSES.map((s) => [s, lanes[s].data?.records]))
   const allRows = flattenLanes(recordsByStatus)
-  const rows = sortRows(filterRows(allRows, status, query), sort)
+  const statusAndSearchRows = filterRows(allRows, status, query)
+  const siteOptions = siteOptionsFor(statusAndSearchRows, sites)
+  const rows = sortRows(filterRows(allRows, status, query, sites), sort)
   const selection = useTrackerSelection(rows.map((row) => row.id))
   const selectedRows = rows.filter((row) => selection.isSelected(row.id))
   const listProps: TrackerListProps = {
@@ -124,7 +136,7 @@ export function TrackerPage() {
   const moreLanes = shown.filter((s) => lanes[s].hasNextPage && !lanes[s].isError)
   const left = moreLanes.reduce((sum, s) => sum + Math.max(0, (lanes[s].data?.total ?? 0) - (lanes[s].data?.records.length ?? 0)), 0)
   const loadingMore = moreLanes.some((s) => lanes[s].isFetchingNextPage)
-  const filtering = status !== null || query.trim() !== ''
+  const filtering = status !== null || query.trim() !== '' || sites.length > 0
 
   const retryFailed = () => {
     for (const s of failedLanes) void lanes[s].refetch()
@@ -135,6 +147,7 @@ export function TrackerPage() {
   const clearFilters = () => {
     setStatus(null)
     setQuery('')
+    setSites([])
   }
   const askRemoveSelected = (menuButton: HTMLElement | null) => {
     removeManyReturnFocus.current = menuButton
@@ -170,6 +183,7 @@ export function TrackerPage() {
             onRemoveSelected={askRemoveSelected}
             busy={movingMany || removeMany.isPending}
           />
+          <SiteFilter options={siteOptions} selected={sites} onChange={setSites} />
           {failedLanes.length > 0 && (
             <ErrorState
               error={lanes[failedLanes[0]!].error}

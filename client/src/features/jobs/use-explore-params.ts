@@ -20,6 +20,7 @@ import {
 } from '@/features/jobs/explore-filters'
 import { isDepartment } from '@/features/jobs/job-departments'
 import { SEARCH_MAX_LENGTH } from '@/features/jobs/jobs-copy'
+import { isJobSite, JOB_SITES, type JobSite } from '@/lib/job-sites'
 
 export type { ExploreParams } from '@/features/jobs/explore-filters'
 
@@ -90,6 +91,10 @@ export function useExploreParams() {
             return withFilter(current, 'department', withFilterValue(current.department, value, selected))
           case 'workMode':
             return withFilter(current, 'workMode', withFilterValue(current.workMode, value as WorkMode, selected))
+          case 'site': {
+            if (!isJobSite(value)) return current
+            return withFilter(current, 'site', withFilterValue(current.site, value, selected))
+          }
           case 'jobType':
             return withFilter(current, 'jobType', withFilterValue(current.jobType, value as JobType, selected))
           case 'salary':
@@ -109,6 +114,15 @@ export function useExploreParams() {
             return current
         }
       }, { replace: true }),
+    [update],
+  )
+
+  const setSites = useCallback(
+    (next: readonly JobSite[]) => {
+      const chosen = new Set(next.filter(isJobSite))
+      const ordered = JOB_SITES.filter((site) => chosen.has(site))
+      update((current) => withFilter(current, 'site', ordered.length > 0 ? ordered : undefined), { replace: true })
+    },
     [update],
   )
 
@@ -150,5 +164,5 @@ export function useExploreParams() {
     [update],
   )
 
-  return { params, setQuery, setPage, toggleFilter, setExperience, setPostedWithin, setOpenOnly, setSort, clearAll }
+  return { params, setQuery, setPage, toggleFilter, setSites, setExperience, setPostedWithin, setOpenOnly, setSort, clearAll }
 }

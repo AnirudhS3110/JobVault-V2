@@ -27,6 +27,7 @@ interface PendingBody {
   data: {
     tasks: ExtractionTaskView[];
     pagination: { page: number; limit: number; total: number; totalPages: number };
+    sites: { value: string; count: number }[];
   };
 }
 interface BatchResult {
@@ -270,10 +271,8 @@ describe('POST /api/extractions/batch: links and creation', () => {
   });
 
   it.each([
-    ['a POST with a non-LinkedIn link', batchPost('p1', { sourceUrl: PAGE_URL })],
     ['a POST with a LinkedIn job link', batchPost('p1', { sourceUrl: JOB_URL })],
     ['a JOB with a LinkedIn post link', batchPost('p1', { kind: 'JOB', sourceUrl: POST_URL })],
-    ['a JOB with a non-LinkedIn link', batchPost('p1', { kind: 'JOB', sourceUrl: PAGE_URL })],
     ['a PAGE on LinkedIn while LinkedIn reading is off', batchPost('p1', { kind: 'PAGE', sourceUrl: POST_URL })],
     ['a PAGE with a private address', batchPost('p1', { kind: 'PAGE', sourceUrl: 'http://127.0.0.1/job' })],
     ['a PAGE with a restricted domain', batchPost('p1', { kind: 'PAGE', sourceUrl: 'https://lnkd.in/abc123' })],
@@ -285,12 +284,92 @@ describe('POST /api/extractions/batch: links and creation', () => {
     expect(res.status).toBe(200);
     const [refused, created] = resultsOf(res);
     expect(refused).toMatchObject({ outcome: 'REFUSED', taskId: null, error: { code: 'LINK_NOT_ALLOWED' } });
-    expect(refused?.error?.message).toBeTruthy();
+    expect(refused?.error?.message).toBe("This link can't be read. Use a public http or https link to the job page or post.");
     expect(created?.outcome).toBe('CREATED');
     expect(await ExtractionTask.countDocuments()).toBe(1);
   });
 
-  it('refuses an empty-text JOB with DESCRIPTION_NEEDED while LinkedIn reading is off', async () => {
+  it('accepts a POST and a JOB from another website without the fragment and keeps query parameters', async () => {
+    const res = await sendBatch(ctx.alice, [
+      batchPost('post', { sourceUrl: 'https://x.com/asha/status/1?s=20#top' }),
+      batchPost('job', { kind: 'JOB', sourceUrl: 'http://jobs.example.com/role/42?utm=x#apply', text: '' }),
+    ]);
+
+    expect(res.status).toBe(200);
+    expect(resultsOf(res).map((result) => result.outcome)).toEqual(['CREATED', 'CREATED']);
+    const postTask = await ExtractionTask.findById(resultsOf(res)[0]?.taskId).lean();
+    const jobTask = await ExtractionTask.findById(resultsOf(res)[1]?.taskId).lean();
+    expect(postTask?.sourceUrl).toBe('https://x.com/asha/status/1?s=20');
+    expect(jobTask?.sourceUrl).toBe('http://jobs.example.com/role/42?utm=x');
+    expect(jobTask?.captured).toMatchObject({ kind: 'JOB', text: '' });
+  });
+
+  it('accepts an empty-text JOB from a job board while LinkedIn reading is off', async () => {
+    const res = await sendBatch(ctx.alice, [
+      batchPost('job', {
+        kind: 'JOB',
+        sourceUrl: 'https://www.naukri.com/job-listings-data-analyst-123',
+        text: '',
+        title: 'Data Analyst',
+        company: 'Acme',
+        location: 'Pune',
+      }),
+    ]);
+
+    expect(res.status).toBe(200);
+    expect(resultsOf(res)[0]).toMatchObject({ clientId: 'job', outcome: 'CREATED', error: null });
+    expect(await ExtractionTask.countDocuments()).toBe(1);
+  });
+
+  it('does not treat a look-alike LinkedIn host as LinkedIn', async () => {
+    const res = await sendBatch(ctx.alice, [
+      batchPost('post', { sourceUrl: 'https://www.linkedin.com.evil.example/post' }),
+    ]);
+
+    expect(resultsOf(res)[0]?.outcome).toBe('CREATED');
+    expect((await ExtractionTask.findById(resultsOf(res)[0]?.taskId).lean())?.sourceUrl).toBe(
+      'https://www.linkedin.com.evil.example/post',
+    );
+  });
+
+  it.each([
+    ['a private address', 'http://127.0.0.1/job'],
+    ['a link-local address', 'http://169.254.169.254/latest/meta-data'],
+    ['embedded credentials', 'https://user:pass@example.com/job'],
+    ['a port other than 80 or 443', 'https://example.com:8080/job'],
+    ['an unsafe scheme', 'ftp://example.com/job'],
+  ])('refuses a non-LinkedIn %s for POST and JOB with LINK_NOT_ALLOWED', async (_label, url) => {
+    const res = await sendBatch(ctx.alice, [
+      batchPost('post', { sourceUrl: url }),
+      batchPost('job', { kind: 'JOB', sourceUrl: url, text: 'Job text' }),
+    ]);
+
+    expect(res.status).toBe(200);
+    const results = resultsOf(res);
+    expect(results.map((result) => result.outcome)).toEqual(['REFUSED', 'REFUSED']);
+    for (const result of results) {
+      expect(result).toMatchObject({ taskId: null, error: { code: 'LINK_NOT_ALLOWED' } });
+      expect(result.error?.message).toBe("This link can't be read. Use a public http or https link to the job page or post.");
+    }
+    expect(await ExtractionTask.countDocuments()).toBe(0);
+    expect(enqueued).toEqual([]);
+  });
+
+  it('refuses a configured blocked domain for a POST and a JOB from a website', async () => {
+    const custom = await harness({ extraRestrictedDomains: ['blocked.example'] });
+    const res = await sendBatch(custom.alice, [
+      batchPost('post', { sourceUrl: 'https://blocked.example/post' }),
+      batchPost('job', { kind: 'JOB', sourceUrl: 'https://sub.blocked.example/job', text: 'Job text' }),
+    ]);
+
+    expect(resultsOf(res).map((result) => result.outcome)).toEqual(['REFUSED', 'REFUSED']);
+    for (const result of resultsOf(res)) {
+      expect(result).toMatchObject({ error: { code: 'LINK_NOT_ALLOWED' } });
+    }
+    expect(await ExtractionTask.countDocuments()).toBe(0);
+  });
+
+  it('refuses an empty-text LinkedIn JOB with DESCRIPTION_NEEDED while LinkedIn reading is off', async () => {
     const res = await sendBatch(ctx.alice, [
       batchPost('job', { kind: 'JOB', sourceUrl: JOB_URL, text: '' }),
       batchPost('page', { kind: 'PAGE', sourceUrl: PAGE_URL, text: '' }),
@@ -544,6 +623,10 @@ describe('GET /api/extractions/pending', () => {
     const body = (res.body as PendingBody).data;
     expect(body.tasks.map((task) => task.id)).toEqual([newer.toString(), older.toString()]);
     expect(body.pagination).toEqual({ page: 1, limit: 20, total: 2, totalPages: 1 });
+    expect(body.sites).toEqual([
+      { value: 'LINKEDIN', count: 1 },
+      { value: 'OTHER', count: 1 },
+    ]);
     expect(body.tasks[0]).toMatchObject({ origin: 'EXTENSION', audience: 'PUBLIC', captured: captured() });
     expect(body.tasks[1]).toMatchObject({
       origin: 'EXTENSION',
@@ -571,6 +654,62 @@ describe('GET /api/extractions/pending', () => {
 
     expect((await ctx.alice.get('/api/extractions/pending?limit=51')).status).toBe(400);
     expect((await ctx.alice.get('/api/extractions/pending?page=0')).status).toBe(400);
+  });
+
+  it('filters pending posts by website in own order, counts without the site choice, ignores other users and pages by choice', async () => {
+    const aliceId = await userIdOf(aliceClaims.email);
+    const bobId = await userIdOf(bobClaims.email);
+    const linkedin1 = await seedTask(aliceId, {
+      sourceUrl: 'https://www.linkedin.com/feed/update/urn:li:activity:31',
+    });
+    const linkedin2 = await seedTask(aliceId, {
+      sourceUrl: 'https://www.linkedin.com/feed/update/urn:li:activity:32',
+    });
+    const naukri = await seedTask(aliceId, { sourceUrl: 'https://www.naukri.com/job/1' });
+    const other = await seedTask(aliceId, { sourceUrl: 'https://example.com/job/1' });
+    const unlinked = await seedTask(aliceId, { sourceUrl: null });
+    await seedTask(bobId, { sourceUrl: 'https://www.naukri.com/job/bob' });
+
+    const all = (await ctx.alice.get('/api/extractions/pending')).body as PendingBody;
+    expect(all.data.sites).toEqual([
+      { value: 'LINKEDIN', count: 2 },
+      { value: 'NAUKRI', count: 1 },
+      { value: 'OTHER', count: 2 },
+    ]);
+
+    const chosen = (
+      await ctx.alice.get('/api/extractions/pending?site=LINKEDIN&site=NAUKRI')
+    ).body as PendingBody;
+    expect(chosen.data.tasks.map((task) => task.id).sort()).toEqual(
+      [linkedin1, linkedin2, naukri].sort(),
+    );
+    expect(chosen.data.pagination).toMatchObject({ total: 3, totalPages: 1 });
+    expect(chosen.data.sites).toEqual(all.data.sites);
+
+    const otherOnly = (await ctx.alice.get('/api/extractions/pending?site=OTHER')).body as PendingBody;
+    expect(otherOnly.data.tasks.map((task) => task.id).sort()).toEqual([other, unlinked].sort());
+    expect(otherOnly.data.pagination).toMatchObject({ total: 2, totalPages: 1 });
+
+    const paged = (
+      await ctx.alice.get('/api/extractions/pending?site=LINKEDIN&limit=1&page=2')
+    ).body as PendingBody;
+    expect(paged.data.tasks).toHaveLength(1);
+    expect(paged.data.pagination).toEqual({ page: 2, limit: 1, total: 2, totalPages: 2 });
+
+    const none = (await ctx.alice.get('/api/extractions/pending?site=INDEED')).body as PendingBody;
+    expect(none.data.tasks).toEqual([]);
+    expect(none.data.pagination).toEqual({ page: 1, limit: 20, total: 0, totalPages: 0 });
+    expect(none.data.sites).toContainEqual({ value: 'INDEED', count: 0 });
+    expect(none.data.sites.map((option) => option.value)).toEqual([
+      'LINKEDIN',
+      'NAUKRI',
+      'INDEED',
+      'OTHER',
+    ]);
+
+    expect((await ctx.alice.get('/api/extractions/pending?site=FRIENDS')).status).toBe(400);
+    const overLimit = Array.from({ length: 21 }, () => 'site=NAUKRI').join('&');
+    expect((await ctx.alice.get(`/api/extractions/pending?${overLimit}`)).status).toBe(400);
   });
 
   it('fails stale tasks first using the extension wait rules', async () => {

@@ -1125,6 +1125,106 @@ describe('captured text from the browser extension', () => {
     expect(task.captured).toMatchObject({ text: savedText });
   });
 
+  const JOB_BOARD = 'https://jobs.example.com/role/42';
+  const jobCard = (): ICapturedPost =>
+    captured({
+      kind: 'JOB',
+      text: 'Card text for the role.',
+      cutOff: true,
+      author: null,
+      title: 'Data Analyst',
+      company: 'Acme',
+      location: 'Pune',
+    });
+
+  it('opens a job board JOB first and keeps the page job when it can be read', async () => {
+    const id = await newCapturedTask(jobCard(), JOB_BOARD);
+    const r = rig();
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(r.fetched).toEqual([JOB_BOARD]);
+    expect(task).toMatchObject({ status: 'COMPLETED', captured: { text: '' } });
+    expect(task.extractedData).toMatchObject({ title: 'Backend Engineer', company: 'Acme Corp' });
+    expect(String(r.ai.extract.mock.calls[0]?.[0])).not.toContain('Card text for the role.');
+  });
+
+  it.each(['ACCESS_RESTRICTED', 'NAVIGATION_FAILED'] as const)(
+    'falls back to the card text when a job board JOB fails with %s',
+    async (code) => {
+      const id = await newCapturedTask(jobCard(), JOB_BOARD);
+      const r = rig({ fetchError: new PageFetchError(code) });
+
+      await processExtractionTask(id, r.deps);
+
+      const task = await stored(id);
+      expect(r.fetched).toEqual([JOB_BOARD]);
+      expect(task).toMatchObject({
+        status: 'COMPLETED',
+        captured: { text: '' },
+        extractedData: {
+          title: 'Data Analyst',
+          company: 'Acme',
+          location: 'Pune',
+          description: 'Card text for the role.',
+        },
+      });
+      expect(r.events).toContainEqual({ taskId: id, stage: 'LINK_NOT_READ', outcome: code });
+    },
+  );
+
+  it('falls back to the card text when the job board page is refused with SITE_RESTRICTED', async () => {
+    const id = await newCapturedTask(jobCard(), JOB_BOARD);
+    const r = rig({ robots: () => ({ allowed: false, reason: 'DISALLOWED_BY_ROBOTS' }) });
+
+    await processExtractionTask(id, r.deps);
+
+    const task = await stored(id);
+    expect(r.fetched).toEqual([]);
+    expect(task).toMatchObject({
+      status: 'COMPLETED',
+      captured: { text: '' },
+      extractedData: {
+        title: 'Data Analyst',
+        company: 'Acme',
+        location: 'Pune',
+        description: 'Card text for the role.',
+      },
+    });
+    expect(r.events).toContainEqual({ taskId: id, stage: 'LINK_NOT_READ', outcome: 'SITE_RESTRICTED' });
+  });
+
+  it.each([
+    ['JOB_LIST', { pageKind: 'JOB_LIST' }],
+    ['NOTHING_EXTRACTED', { pageKind: 'NO_JOB' }],
+  ] as const)(
+    'falls back to the card text when the job board page yields %s',
+    async (expectedCode, pageReading) => {
+      const id = await newCapturedTask(jobCard(), JOB_BOARD);
+      const r = rig({ page: { html: bareJobPage, finalUrl: JOB_BOARD, status: 200 } });
+      r.ai.extract.mockResolvedValueOnce(answer({}, pageReading));
+      r.ai.extract.mockResolvedValueOnce(answer({}));
+
+      await processExtractionTask(id, r.deps);
+
+      const task = await stored(id);
+      expect(r.fetched).toEqual([JOB_BOARD]);
+      expect(r.ai.extract).toHaveBeenCalledTimes(2);
+      expect(task).toMatchObject({
+        status: 'COMPLETED',
+        captured: { text: '' },
+        extractedData: {
+          title: 'Data Analyst',
+          company: 'Acme',
+          location: 'Pune',
+          description: 'Card text for the role.',
+        },
+      });
+      expect(r.events).toContainEqual({ taskId: id, stage: 'LINK_NOT_READ', outcome: expectedCode });
+    },
+  );
+
   it('fails with NOTHING_EXTRACTED and keeps the text when Gemini says the post is no job', async () => {
     const id = await newCapturedTask(captured(), null);
     const r = rig({ aiResult: answer({}, { pageKind: 'NO_JOB' }) });
