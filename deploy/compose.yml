@@ -29,7 +29,7 @@ services:
     build:
       context: ../client
       additional_contexts: { extension-source: ../extension }
-      args: { SITE_ADDRESS: "${SITE_ADDRESS:-localhost}" }
+      args: { SITE_ADDRESS: "${SITE_ADDRESS:-localhost}", WEBSITE_URL: "${WEBSITE_URL:-}" }
     image: jobvault-web:${APP_VERSION:-latest}
     ports: ["80:80", "443:443"]
     environment:

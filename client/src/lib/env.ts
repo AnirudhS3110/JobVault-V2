@@ -12,10 +12,19 @@ const envSchema = z.object({
       'must be a path starting with a single "/" (for example /api) or an http(s) URL',
     )
     .default('/api'),
+  // The public website (landing/). Signing out goes there; without it, to /login.
+  VITE_WEBSITE_URL: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^https?:\/\/[^\s/]+/.test(value), 'must be an http(s) URL')
+    .transform((value) => (value === '' ? null : value))
+    .nullable()
+    .default(null),
 })
 
 export interface AppEnv {
   apiBaseUrl: string
+  websiteUrl: string | null
 }
 
 export function parseEnv(raw: Record<string, unknown>): AppEnv {
@@ -26,7 +35,7 @@ export function parseEnv(raw: Record<string, unknown>): AppEnv {
       .join('; ')
     throw new Error(`Invalid frontend environment configuration. ${problems}`)
   }
-  return { apiBaseUrl: result.data.VITE_API_BASE_URL }
+  return { apiBaseUrl: result.data.VITE_API_BASE_URL, websiteUrl: result.data.VITE_WEBSITE_URL }
 }
 
 export const env: AppEnv = Object.freeze(parseEnv(import.meta.env))

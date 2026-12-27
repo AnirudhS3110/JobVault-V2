@@ -3,7 +3,7 @@ import { parseEnv } from '@/lib/env'
 
 describe('parseEnv', () => {
   it('defaults VITE_API_BASE_URL to /api', () => {
-    expect(parseEnv({})).toEqual({ apiBaseUrl: '/api' })
+    expect(parseEnv({})).toEqual({ apiBaseUrl: '/api', websiteUrl: null })
   })
 
   it('treats an empty value as unset', () => {
@@ -16,6 +16,12 @@ describe('parseEnv', () => {
       expect(parseEnv({ VITE_API_BASE_URL: value }).apiBaseUrl).toBe(value)
     },
   )
+
+  it('reads the website address and treats an empty one as unset', () => {
+    expect(parseEnv({ VITE_WEBSITE_URL: 'https://jobs.example.com' }).websiteUrl).toBe('https://jobs.example.com')
+    expect(parseEnv({ VITE_WEBSITE_URL: '' }).websiteUrl).toBeNull()
+    expect(() => parseEnv({ VITE_WEBSITE_URL: 'javascript:alert(1)' })).toThrowError(/VITE_WEBSITE_URL/)
+  })
 
   it('removes a trailing slash', () => {
     expect(parseEnv({ VITE_API_BASE_URL: 'https://api.example.com/api/' }).apiBaseUrl).toBe(

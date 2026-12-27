@@ -6,7 +6,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+# The public website, where signing out goes. Empty: to /login.
+ARG WEBSITE_URL=
+RUN VITE_WEBSITE_URL="$WEBSITE_URL" npm run build
 
 # The browser extension people download from the site. It talks to one address only, so it is built for
 # this site's.

@@ -1536,3 +1536,7 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 ### AL2. A briefcase and a share sign
 - **Source:** User, who made the logo with ChatGPT. The briefcase stands for jobs, the share sign for sharing them with communities.
 - **Detail:** redrawn as a vector from the picture; replaces the vault door. Dark brown on light pages, cream on dark ones (`client/src/layouts/logo-mark.tsx`). The browser tab and the PNG icons of the website and the extension show it in cream on a copper tile and are made from `client/public/favicon.svg`. The name is still JobVault.
+
+## AM. Signing out goes to the public website (2026-12-28)
+- **Source:** User. Before, it went to `/login`.
+- **Detail:** `VITE_WEBSITE_URL` (`WEBSITE_URL` in `deploy/.env`) holds the website's address. Without it, signing out still goes to `/login`. An expired session also goes to `/login`, as before, so that the person can continue where they were.
