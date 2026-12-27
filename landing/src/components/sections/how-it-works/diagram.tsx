@@ -26,7 +26,7 @@ function Node({ node, path }: { node: DiagramNode; path: Path }) {
       ))}
       {node.inner?.map((box) => (
         <g key={box.text}>
-          <rect x={x} y={box.y} width={228} height={34} rx={6} className="fill-[#1c1917] stroke-night-rule stroke-[1.5]" />
+          <rect x={x} y={box.y} width={228} height={34} rx={6} className="fill-night-inner stroke-night-rule stroke-[1.5]" />
           <text x={x + 12} y={box.y + 22} className="fill-night-muted text-[13px]">{box.text}</text>
         </g>
       ))}
@@ -92,7 +92,7 @@ export function Diagram({ path, step, svgRef, hold }: DiagramProps) {
     >
       <defs>
         <marker id="how-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-          <path d="M0 0L10 5L0 10z" className="fill-[#7d6c5c]" />
+          <path d="M0 0L10 5L0 10z" className="fill-night-edge" />
         </marker>
         <marker id="how-arrow-route" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
           <path d="M0 0L10 5L0 10z" className="fill-night-copper" />
@@ -106,7 +106,7 @@ export function Diagram({ path, step, svgRef, hold }: DiagramProps) {
           data-step={edge.step?.[path]}
           d={edge.d}
           markerEnd={edge.noArrow ? undefined : edge.route ? "url(#how-arrow-route)" : "url(#how-arrow)"}
-          className={`fill-none ${edge.route ? "stroke-night-copper stroke-[2.75]" : "stroke-[#7d6c5c] stroke-[1.5]"} ${edge.dashed ? "[stroke-dasharray:6_5]" : ""} ${FADE} ${(edge.step?.[path] ?? 0) > step ? "opacity-20" : ""}`}
+          className={`fill-none ${edge.route ? "stroke-night-copper stroke-[2.75]" : "stroke-night-edge stroke-[1.5]"} ${edge.dashed ? "[stroke-dasharray:6_5]" : ""} ${FADE} ${(edge.step?.[path] ?? 0) > step ? "opacity-20" : ""}`}
         />
       ))}
 
@@ -121,7 +121,7 @@ export function Diagram({ path, step, svgRef, hold }: DiagramProps) {
       ))}
 
       {numbers(true)}
-      <circle ref={packet} r={8} aria-hidden="true" className="fill-[#fff1df] opacity-0" />
+      <circle ref={packet} r={8} aria-hidden="true" className="fill-packet opacity-0" />
       {numbers(false)}
     </svg>
   );

@@ -1,11 +1,11 @@
 import { useId } from "react";
 
-/** The JobVault logo, the same drawing as client/src/layouts/logo-mark.tsx. `dark` is for use on dark bands in both themes. */
+/** The JobVault logo, the same drawing as client/src/layouts/logo-mark.tsx. `dark` is for bands and tiles that are dark in both themes. */
 export function LogoMark({ className, dark = false }: { className?: string; dark?: boolean }) {
   const id = useId();
-  const top = dark ? "[stop-color:#fff4e4]" : "[stop-color:#964008] dark:[stop-color:#fff4e4]";
-  const bottom = dark ? "[stop-color:#f7e3c8]" : "[stop-color:#702600] dark:[stop-color:#f7e3c8]";
-  const icons = dark ? "fill-[#702600] stroke-[#702600]" : "fill-[#fff4e4] stroke-[#fff4e4] dark:fill-[#702600] dark:stroke-[#702600]";
+  const top = dark ? "[stop-color:#fff4e4]" : "[stop-color:var(--logo-top)]";
+  const bottom = dark ? "[stop-color:#f7e3c8]" : "[stop-color:var(--logo-foot)]";
+  const icons = dark ? "fill-[#702600] stroke-[#702600]" : "fill-logo-icons stroke-logo-icons";
   return (
     <svg aria-hidden="true" viewBox="246 189 820 822" className={className}>
       <defs>

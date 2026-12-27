@@ -51,4 +51,6 @@ picture, so search engines, visitors without scripts and visitors who turned mot
   changed in the app or the server.
 - **The approved design** is `docs/design/landing/copper.html`. The page differs from it where the extension had
   changed (a side panel, every website) and where a review found a mistake.
+- **Light and dark:** the button in the header switches, and the choice is remembered in the browser. Until then the
+  page follows the system. The header, the opening, "Why I built this" and "How it works" are dark in both.
 - **Copy:** the page never says that JobVault applies to jobs or adds them without review, and it has no user numbers.

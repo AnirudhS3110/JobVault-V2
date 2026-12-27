@@ -18,7 +18,7 @@ const ROLES: Role[] = ["Software Developer", "Testing"];
 
 function ExtensionIcon({ count, className }: { count: number; className: string }) {
   return (
-    <span aria-hidden="true" className={`relative grid shrink-0 place-items-center rounded-md bg-vault ${className}`}>
+    <span aria-hidden="true" className={`relative grid shrink-0 place-items-center rounded-md bg-close ${className}`}>
       <LogoMark dark className="size-5" />
       {count > 0 ? (
         <span className="absolute -right-2 -bottom-1.5 h-4.5 min-w-4.5 rounded-full border border-margin bg-ink px-1 text-center text-[0.6875rem] leading-4 font-bold text-paper">

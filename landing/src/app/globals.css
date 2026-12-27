@@ -1,37 +1,67 @@
 @import "tailwindcss";
 
 /* Colours and shapes follow the approved design (docs/design/landing/copper.html) and DESIGN.md. */
+/* Each colour is written once for light and once for dark. The theme script puts the choice on <html> as data-theme;
+   without scripts the colours follow the system. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 :root {
-  color-scheme: light dark;
-  --paper: #f5f0e8; --sheet: #fffdf9; --margin: #ede6d6; --wash: #e9dfcc;
-  --ink: #2c2825; --muted: #5f5145; --rule: #d4c9b5; --input-rule: #8c7b6b;
-  --copper: #8a4f1d; --on-copper: #ffffff;
-  --saved: #e4e9ee; --saved-text: #34495c; --saved-foot: #5b6b7a;
-  --applied: #e1ecf7; --applied-text: #1b4f82; --applied-foot: #2b6cb0;
-  --assessment: #f5edb8; --assessment-text: #5c4f00; --assessment-foot: #958000;
-  --interview: #ece6f8; --interview-text: #4b3590; --interview-foot: #6b4fb3;
-  --offer: #e0f0e1; --offer-text: #1f5e24; --offer-foot: #2f7d32;
-  --rejected: #f8e3e0; --rejected-text: #8a2a20; --rejected-foot: #b3382c;
-  --withdrawn: #e8e8e6; --withdrawn-text: #484848; --withdrawn-foot: #777770;
-  --night: #1c1917;
+  --paper: light-dark(#f5f0e8, #1c1917);
+  --sheet: light-dark(#fffdf9, #292420);
+  --margin: light-dark(#ede6d6, #362f29);
+  --wash: light-dark(#e9dfcc, #332c26);
+  --ink: light-dark(#2c2825, #f3ece1);
+  --muted: light-dark(#5f5145, #b8a896);
+  --rule: light-dark(#d4c9b5, #443b33);
+  --input-rule: light-dark(#8c7b6b, #857566);
+  --copper: light-dark(#8a4f1d, #d99a5b);
+  --on-copper: light-dark(#ffffff, #2c1c0e);
+  --saved: light-dark(#e4e9ee, #23313d);
+  --saved-text: light-dark(#34495c, #c3d2df);
+  --saved-foot: light-dark(#5b6b7a, #8ca0b3);
+  --applied: light-dark(#e1ecf7, #1b3350);
+  --applied-text: light-dark(#1b4f82, #bbd8f5);
+  --applied-foot: light-dark(#2b6cb0, #6ea8e0);
+  --assessment: light-dark(#f5edb8, #3a340b);
+  --assessment-text: light-dark(#5c4f00, #efe39b);
+  --assessment-foot: light-dark(#958000, #cdb93c);
+  --interview: light-dark(#ece6f8, #312a52);
+  --interview-text: light-dark(#4b3590, #d5cbf5);
+  --interview-foot: light-dark(#6b4fb3, #9b86e0);
+  --offer: light-dark(#e0f0e1, #1b3d20);
+  --offer-text: light-dark(#1f5e24, #bce5be);
+  --offer-foot: light-dark(#2f7d32, #6dbe72);
+  --rejected: light-dark(#f8e3e0, #4a211d);
+  --rejected-text: light-dark(#8a2a20, #f5c6c0);
+  --rejected-foot: light-dark(#b3382c, #e5776b);
+  --withdrawn: light-dark(#e8e8e6, #2e2f2e);
+  --withdrawn-text: light-dark(#484848, #d0d0cc);
+  --withdrawn-foot: light-dark(#777770, #959590);
+  /* Dark in both themes, as in the approved design: the header, the opening and "Why I built this" */
+  --vault: #2c2825;
+  --vault-ink: #f5f0e8;
+  --vault-muted: #d8ccbb;
+  --vault-rule: #6b5c4e;
+  /* Dark in both themes: "How it works" */
+  --night: light-dark(#1c1917, #14110f);
+  --night-sheet: #2c2621;
+  --night-inner: #1c1917;
+  --night-ink: #f3ece1;
+  --night-muted: #b8a896;
+  --night-rule: #4a4037;
+  --night-edge: #7d6c5c;
+  --night-copper: #d99a5b;
+  --on-night-copper: #2c1c0e;
+  --packet: #fff1df;
+  /* The logo on a surface that follows the theme */
+  --logo-top: light-dark(#964008, #fff4e4);
+  --logo-foot: light-dark(#702600, #f7e3c8);
+  --logo-icons: light-dark(#fff4e4, #702600);
   --head: 4rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #1c1917; --sheet: #292420; --margin: #362f29; --wash: #332c26;
-    --ink: #f3ece1; --muted: #b8a896; --rule: #443b33; --input-rule: #857566;
-    --copper: #d99a5b; --on-copper: #2c1c0e;
-    --saved: #23313d; --saved-text: #c3d2df; --saved-foot: #8ca0b3;
-    --applied: #1b3350; --applied-text: #bbd8f5; --applied-foot: #6ea8e0;
-    --assessment: #3a340b; --assessment-text: #efe39b; --assessment-foot: #cdb93c;
-    --interview: #312a52; --interview-text: #d5cbf5; --interview-foot: #9b86e0;
-    --offer: #1b3d20; --offer-text: #bce5be; --offer-foot: #6dbe72;
-    --rejected: #4a211d; --rejected-text: #f5c6c0; --rejected-foot: #e5776b;
-    --withdrawn: #2e2f2e; --withdrawn-text: #d0d0cc; --withdrawn-foot: #959590;
-    --night: #14110f;
-  }
-}
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --color-paper: var(--paper); --color-sheet: var(--sheet); --color-margin: var(--margin); --color-wash: var(--wash);
@@ -44,17 +74,28 @@
   --color-offer: var(--offer); --color-offer-text: var(--offer-text); --color-offer-foot: var(--offer-foot);
   --color-rejected: var(--rejected); --color-rejected-text: var(--rejected-text); --color-rejected-foot: var(--rejected-foot);
   --color-withdrawn: var(--withdrawn); --color-withdrawn-text: var(--withdrawn-text); --color-withdrawn-foot: var(--withdrawn-foot);
+  --color-vault: var(--vault);
+  --color-vault-ink: var(--vault-ink);
+  --color-vault-muted: var(--vault-muted);
+  --color-vault-rule: var(--vault-rule);
   --color-night: var(--night);
+  --color-night-sheet: var(--night-sheet);
+  --color-night-inner: var(--night-inner);
+  --color-night-ink: var(--night-ink);
+  --color-night-muted: var(--night-muted);
+  --color-night-rule: var(--night-rule);
+  --color-night-edge: var(--night-edge);
+  --color-night-copper: var(--night-copper);
+  --color-on-night-copper: var(--on-night-copper);
+  --color-packet: var(--packet);
+  --color-logo-top: var(--logo-top);
+  --color-logo-foot: var(--logo-foot);
+  --color-logo-icons: var(--logo-icons);
   --font-sans: var(--font-instrument), system-ui, sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
 }
 
 @theme {
-  /* Dark in both themes: the header, the opening and "Why I built this" */
-  --color-vault: #2c2825; --color-vault-ink: #f5f0e8; --color-vault-muted: #d8ccbb; --color-vault-rule: #6b5c4e;
-  /* Dark in both themes: "How it works" */
-  --color-night-sheet: #2c2621; --color-night-ink: #f3ece1; --color-night-muted: #b8a896; --color-night-rule: #4a4037;
-  --color-night-copper: #d99a5b; --color-on-night-copper: #2c1c0e;
   /* The closing band */
   --color-close: #8a4f1d; --color-close-muted: #f7e6d3;
   --ease-out-strong: cubic-bezier(0.16, 1, 0.3, 1);
@@ -79,5 +120,5 @@
 [data-fade] { opacity: var(--o, 1); transform: translateY(var(--y, 0)); }
 
 @utility wrap { max-width: 74rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
-/* On the dark bands the focus ring has to be light. */
+/* On the dark and copper bands the focus ring has to be white. */
 @utility on-dark { --focus: #ffffff; }

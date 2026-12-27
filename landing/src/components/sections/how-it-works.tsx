@@ -28,7 +28,7 @@ export function HowItWorks() {
         <p data-fade className="mt-4 max-w-[38rem] text-[1.15rem] text-night-muted">
           You send a link or a post. JobVault reads it and prepares a draft for you to check. It is added only after you confirm.
         </p>
-        <p data-fade className="mt-3 max-w-[38rem] text-[0.9375rem] text-night-muted/85">
+        <p data-fade className="mt-3 max-w-[38rem] text-[0.9375rem] text-night-muted">
           For the curious: the API never opens a web page. It saves a task, queues its id and answers at once. A separate worker does the slow reading.
         </p>
 
