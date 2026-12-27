@@ -1,0 +1,18 @@
+/* Transitions of the scroll demo. Without motion every part simply is what it is. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .post { transition: border-color 0.25s; }
+  .mark { transition: opacity 0.25s, transform 0.45s var(--ease-out-strong); }
+  .row { transition: opacity 0.2s, transform 0.4s var(--ease-out-strong); }
+  .box { transition: background-color 0.2s, border-color 0.2s; }
+  .row:nth-child(2) .box { transition-delay: 0.12s; }
+  .row:nth-child(3) .box { transition-delay: 0.24s; }
+  .swap { transition: opacity 0.3s, visibility 0.3s, transform 0.45s var(--ease-out-strong); }
+}
+/* The panel that is not being shown in the dock. */
+.away { visibility: hidden; opacity: 0; transform: translateY(0.75rem); }
+.fly {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+  padding: 0.35rem 0.8rem; border-radius: 0.5rem 0.5rem 2px 2px;
+  background: var(--copper); color: var(--on-copper);
+  font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
+}
