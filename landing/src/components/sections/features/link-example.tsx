@@ -4,7 +4,7 @@ import { Check, Link2 } from "lucide-react";
 import { useRef } from "react";
 import { part } from "@/lib/motion/math";
 import { useSceneProgress, useSceneStep } from "@/lib/motion/use-scene";
-import { icon, inputBox, pillSolid } from "./example-ui";
+import { icon, inputBox, pillSolid, stage as stageBox } from "./example-ui";
 import motion from "./motion.module.css";
 
 const STAGES = ["Waiting in line", "Checking the address", "Opening the page", "Reading the job details"];
@@ -28,20 +28,20 @@ export function LinkExample() {
   const running = step % 10 === 1;
 
   return (
-    <div ref={ref} className="mt-5 text-[0.9375rem]">
-      <div className="flex flex-wrap gap-2">
-        <span className={`${inputBox} flex min-h-11! max-w-full min-w-0 flex-[1_1_14rem] items-center gap-2 overflow-hidden bg-sheet whitespace-nowrap`}>
+    <div ref={ref} className={stageBox}>
+      <div className="flex flex-wrap gap-3">
+        <span className={`${inputBox} flex min-h-11! max-w-full min-w-0 flex-[1_1_14rem] items-center gap-2 overflow-hidden px-3! whitespace-nowrap`}>
           <Link2 aria-hidden="true" className={icon} />
-          <span ref={url}>https://careers.tilegrid.example/jobs/142</span>
+          <span ref={url}>careers.tilegrid.example/jobs/142</span>
         </span>
         <span className={`${pillSolid} ${step >= 100 ? motion.tap : ""}`}>Read the posting</span>
       </div>
-      <ul className="mt-[0.9rem] flex flex-wrap gap-x-5 gap-y-[0.35rem] text-sm text-muted">
+      <ul className="mt-7 grid gap-3.5 text-muted">
         {STAGES.map((stage, i) => {
           const ok = i < done;
           const now = i === done && running;
           return (
-            <li key={stage} className={`flex items-center gap-[0.35rem] moving:transition-[color,opacity] ${now ? "text-ink" : ok ? "" : "opacity-45"}`}>
+            <li key={stage} className={`flex items-center gap-3 moving:transition-[color,opacity] ${now ? "text-ink" : ok ? "" : "opacity-45"}`}>
               <Check aria-hidden="true" className={`${icon} text-copper moving:transition-[opacity,scale] moving:ease-out-strong ${ok ? "" : "scale-30 opacity-0"}`} />
               {stage}
             </li>

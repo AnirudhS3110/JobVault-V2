@@ -23,7 +23,7 @@ export function PhoneExample() {
   const ref = useRef<HTMLDivElement>(null);
   const ringed = useSceneStep(ref, stepOf) === 1;
   return (
-    <div ref={ref} aria-hidden="true" className="mt-5 flex max-w-88 items-center justify-between gap-2">
+    <div ref={ref} aria-hidden="true" className="flex max-w-88 self-start items-center justify-between gap-2">
       <span className={`${round} border-input-rule bg-sheet`}><User className="size-[1.1rem]" /></span>
       <span className="flex min-w-0 flex-1 justify-around rounded-4xl border border-rule bg-sheet px-1 py-2 text-[0.6875rem] font-medium">
         {TABS.map(({ label, icon: Icon }) => (

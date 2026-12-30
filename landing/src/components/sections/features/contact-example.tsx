@@ -15,7 +15,7 @@ export function ContactExample() {
   const ref = useRef<HTMLDivElement>(null);
   const copied = useSceneStep(ref, stepOf) === 1;
   return (
-    <div ref={ref} className={`${jobLine} mt-5 text-[0.9375rem]`}>
+    <div ref={ref} className={`${jobLine} self-start text-[0.9375rem]`}>
       <span className="min-w-0">
         <b className="block">Kavach Health</b>
         <small className="block text-muted">hiring@kavach.example</small>

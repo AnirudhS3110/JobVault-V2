@@ -8,35 +8,33 @@ import { ScoreExample } from "./features/score-example";
 import { Tracker } from "./features/tracker";
 import { VisibilityExample } from "./features/visibility-example";
 
-interface Entry {
-  title: string;
-  text: string;
-  example: ReactNode;
-  /** Takes the full width of the two columns. */
-  wide?: boolean;
-}
+interface Entry { title: string; text: string; example: ReactNode }
 
-const ENTRIES: Entry[] = [
+/** Each has a row of its own, with room around it. */
+const MAIN: Entry[] = [
   {
-    title: "Add from a link",
-    text: "Paste a job link. JobVault reads the page with your Gemini key and shows the details for you to review. You can also type a job in by hand.",
+    title: "Add a job from its link",
+    text: "Paste the link. JobVault reads the page with your Gemini key and fills in the details for you to check. You can also type a job in by hand.",
     example: <LinkExample />,
   },
   {
-    title: "Public, community or private",
-    text: "Choose for each job. Public is for every signed-in user, community for members of the communities you tick, private for you alone.",
-    example: <VisibilityExample />,
-  },
-  {
     title: "Explore public jobs",
-    text: "Search by keyword and narrow by department, work mode, experience, location, job type, salary, stipend, duration, skills, website and date posted.",
+    text: "Search by keyword, then narrow by work mode, location, pay, skills, website and more.",
     example: <FilterExample />,
-    wide: true,
   },
   {
-    title: "For you",
-    text: "Set your preferences, add a resume if you like, and JobVault scores the jobs you can see with your Gemini key. Only you see the results.",
+    title: "See which jobs suit you",
+    text: "Set your preferences and add a resume if you like. The For you page scores jobs with your Gemini key, and only you see the results.",
     example: <ScoreExample />,
+  },
+];
+
+/** The smaller ones share one row at the end. */
+const MORE: Entry[] = [
+  {
+    title: "You choose who sees a job",
+    text: "Pick one for each job you add.",
+    example: <VisibilityExample />,
   },
   {
     title: "HR contacts",
@@ -45,9 +43,8 @@ const ENTRIES: Entry[] = [
   },
   {
     title: "On your phone",
-    text: "Install JobVault from the browser menu. On Android it shows up in the Share menu, so a shared link lands on the Add job page. The extension itself is for computers.",
+    text: "Install JobVault from the browser menu. On Android, share a link to it and the Add job page opens.",
     example: <PhoneExample />,
-    wide: true,
   },
 ];
 
@@ -82,11 +79,26 @@ export function Features() {
           </p>
         </Tracker>
 
-        <div className="mt-[clamp(4rem,8vw,6rem)] grid grid-cols-[minmax(0,1fr)] gap-x-20 min-[56rem]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          {ENTRIES.map((entry) => (
-            <div key={entry.title} className={`min-w-0 border-t border-rule pt-8 pb-10 ${entry.wide ? "col-span-full" : ""}`}>
-              <h3 data-fade className="text-[1.375rem]">{entry.title}</h3>
-              <p data-fade className="mt-2 max-w-[34rem] text-muted">{entry.text}</p>
+        <div className="mt-[clamp(6rem,12vw,10rem)] grid gap-[clamp(5rem,11vw,9rem)]">
+          {MAIN.map((entry, i) => (
+            // The example changes sides from row to row; the text always comes first in reading order.
+            <div key={entry.title} className={`grid grid-cols-[minmax(0,1fr)] gap-8 min-[56rem]:items-center min-[56rem]:gap-24 ${i % 2 ? "min-[56rem]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : "min-[56rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"}`}>
+              <div className={i % 2 ? "min-[56rem]:order-last" : ""}>
+                <h3 data-fade className="text-[length:clamp(1.75rem,3vw,2.4rem)]">{entry.title}</h3>
+                <p data-fade className="mt-4 max-w-[30rem] text-muted">{entry.text}</p>
+              </div>
+              {entry.example}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-[clamp(5rem,11vw,9rem)] grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-14 border-t border-rule pt-[clamp(3rem,5vw,4rem)] min-[72rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
+          {MORE.map((entry) => (
+            <div key={entry.title} className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 min-[48rem]:max-[71.99rem]:grid-cols-2 min-[48rem]:max-[71.99rem]:gap-16">
+              <div className="min-[72rem]:min-h-28">
+                <h3 data-fade className="text-[1.375rem]">{entry.title}</h3>
+                <p data-fade className="mt-2 text-muted">{entry.text}</p>
+              </div>
               {entry.example}
             </div>
           ))}
