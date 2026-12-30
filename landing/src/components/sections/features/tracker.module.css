@@ -4,12 +4,17 @@
 .table tbody th { font-weight: 600; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 
+/* A row the picked status leaves out: it keeps its place, and screen readers skip it. */
+.table .hidden { visibility: hidden; }
+.table .hidden > * { border-color: transparent; }
+
 /* On phones each row is stacked: position and status first, the rest underneath. Company and location stay, pay and deadline go. */
 @media (max-width: 44rem) {
   .table, .table tbody, .table tr, .table th, .table td { display: block; border: 0; padding: 0; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--rule); }
   .table tbody tr:last-child { border-bottom: 0; }
+  .table tbody tr.hidden { border-color: transparent; }
   .table tbody tr > * { border-bottom: 0; padding: 0; }
   .table tbody td { color: var(--muted); font-size: 0.875rem; grid-column: 1; }
   .table tbody td.status { grid-column: 2; grid-row: 1; }
