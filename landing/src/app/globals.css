@@ -43,6 +43,9 @@
   --vault-ink: #f5f0e8;
   --vault-muted: #d8ccbb;
   --vault-rule: #6b5c4e;
+  /* The chat window in "Why I built this" */
+  --vault-chat: #56463a;
+  --vault-chat-bar: #665345;
   /* Dark in both themes: "How it works" */
   --night: light-dark(#1c1917, #14110f);
   --night-sheet: #2c2621;
@@ -78,6 +81,8 @@
   --color-vault-ink: var(--vault-ink);
   --color-vault-muted: var(--vault-muted);
   --color-vault-rule: var(--vault-rule);
+  --color-vault-chat: var(--vault-chat);
+  --color-vault-chat-bar: var(--vault-chat-bar);
   --color-night: var(--night);
   --color-night-sheet: var(--night-sheet);
   --color-night-inner: var(--night-inner);

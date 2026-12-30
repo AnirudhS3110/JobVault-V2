@@ -26,7 +26,7 @@ export function chatStep(p: number): number {
 }
 
 function bubble({ from }: Entry): string {
-  if (!from) return "justify-self-center py-[0.35rem] text-[0.8125rem] text-vault-muted";
+  if (!from) return "justify-self-center py-[0.35rem] text-[0.8125rem] text-vault-ink";
   const side = from === "You"
     ? "origin-bottom-right justify-self-end rounded-[0.9rem_0.2rem_0.9rem_0.9rem] bg-margin"
     : "origin-bottom-left rounded-[0.2rem_0.9rem_0.9rem_0.9rem] bg-sheet";
@@ -37,9 +37,9 @@ export function GroupChat({ step, ref }: { step: number; ref: Ref<HTMLElement> }
   const arrived = step % 10;
   const sunk = step >= 10;
   return (
-    <figure ref={ref} className="min-w-0">
-      <figcaption data-fade className="mb-4 text-[0.9375rem] text-vault-muted">A group chat you may recognise</figcaption>
-      <ol className="grid justify-items-start gap-[0.6rem]">
+    <figure ref={ref} className="min-w-0 overflow-hidden rounded-xl bg-vault-chat">
+      <figcaption className="bg-vault-chat-bar px-5 py-3 text-[0.9375rem] font-medium text-vault-ink">A group chat you may recognise</figcaption>
+      <ol className="grid justify-items-start gap-[0.6rem] px-5 pt-3 pb-6">
         {CHAT.map((entry, i) => {
           const state = i >= arrived ? "translate-y-[0.8rem] scale-[0.96] opacity-0" : sunk && i < 5 ? "opacity-30" : "";
           return (
