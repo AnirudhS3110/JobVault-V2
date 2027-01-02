@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/* Colours and shapes follow the approved design (docs/design/landing/copper.html) and DESIGN.md. */
+/* Each colour is written once for light and once for dark. The theme script puts the choice on <html> as data-theme;
+   without scripts the colours follow the system. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root {
+  --paper: light-dark(#f5f0e8, #1c1917);
+  --sheet: light-dark(#fffdf9, #292420);
+  --margin: light-dark(#ede6d6, #362f29);
+  --wash: light-dark(#e9dfcc, #332c26);
+  --ink: light-dark(#2c2825, #f3ece1);
+  --muted: light-dark(#5f5145, #b8a896);
+  --rule: light-dark(#d4c9b5, #443b33);
+  --input-rule: light-dark(#8c7b6b, #857566);
+  --copper: light-dark(#8a4f1d, #d99a5b);
+  --on-copper: light-dark(#ffffff, #2c1c0e);
+  --saved: light-dark(#e4e9ee, #23313d);
+  --saved-text: light-dark(#34495c, #c3d2df);
+  --saved-foot: light-dark(#5b6b7a, #8ca0b3);
+  --applied: light-dark(#e1ecf7, #1b3350);
+  --applied-text: light-dark(#1b4f82, #bbd8f5);
+  --applied-foot: light-dark(#2b6cb0, #6ea8e0);
+  --assessment: light-dark(#f5edb8, #3a340b);
+  --assessment-text: light-dark(#5c4f00, #efe39b);
+  --assessment-foot: light-dark(#958000, #cdb93c);
+  --interview: light-dark(#ece6f8, #312a52);
+  --interview-text: light-dark(#4b3590, #d5cbf5);
+  --interview-foot: light-dark(#6b4fb3, #9b86e0);
+  --offer: light-dark(#e0f0e1, #1b3d20);
+  --offer-text: light-dark(#1f5e24, #bce5be);
+  --offer-foot: light-dark(#2f7d32, #6dbe72);
+  --rejected: light-dark(#f8e3e0, #4a211d);
+  --rejected-text: light-dark(#8a2a20, #f5c6c0);
+  --rejected-foot: light-dark(#b3382c, #e5776b);
+  --withdrawn: light-dark(#e8e8e6, #2e2f2e);
+  --withdrawn-text: light-dark(#484848, #d0d0cc);
+  --withdrawn-foot: light-dark(#777770, #959590);
+  /* Dark in both themes, as in the approved design: the header, the opening and "Why I built this" */
+  --vault: #2c2825;
+  --vault-ink: #f5f0e8;
+  --vault-muted: #d8ccbb;
+  --vault-rule: #6b5c4e;
+  /* The chat window in "Why I built this" */
+  --vault-chat: #56463a;
+  --vault-chat-bar: #665345;
+  /* Dark in both themes: "How it works" */
+  --night: light-dark(#1c1917, #14110f);
+  --night-sheet: #2c2621;
+  --night-inner: #1c1917;
+  --night-ink: #f3ece1;
+  --night-muted: #b8a896;
+  --night-rule: #4a4037;
+  --night-edge: #7d6c5c;
+  --night-copper: #d99a5b;
+  --on-night-copper: #2c1c0e;
+  --packet: #fff1df;
+  /* The logo on a surface that follows the theme */
+  --logo-top: light-dark(#964008, #fff4e4);
+  --logo-foot: light-dark(#702600, #f7e3c8);
+  --logo-icons: light-dark(#fff4e4, #702600);
+  --head: 4rem;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-paper: var(--paper); --color-sheet: var(--sheet); --color-margin: var(--margin); --color-wash: var(--wash);
+  --color-ink: var(--ink); --color-muted: var(--muted); --color-rule: var(--rule); --color-input-rule: var(--input-rule);
+  --color-copper: var(--copper); --color-on-copper: var(--on-copper);
+  --color-saved: var(--saved); --color-saved-text: var(--saved-text); --color-saved-foot: var(--saved-foot);
+  --color-applied: var(--applied); --color-applied-text: var(--applied-text); --color-applied-foot: var(--applied-foot);
+  --color-assessment: var(--assessment); --color-assessment-text: var(--assessment-text); --color-assessment-foot: var(--assessment-foot);
+  --color-interview: var(--interview); --color-interview-text: var(--interview-text); --color-interview-foot: var(--interview-foot);
+  --color-offer: var(--offer); --color-offer-text: var(--offer-text); --color-offer-foot: var(--offer-foot);
+  --color-rejected: var(--rejected); --color-rejected-text: var(--rejected-text); --color-rejected-foot: var(--rejected-foot);
+  --color-withdrawn: var(--withdrawn); --color-withdrawn-text: var(--withdrawn-text); --color-withdrawn-foot: var(--withdrawn-foot);
+  --color-vault: var(--vault);
+  --color-vault-ink: var(--vault-ink);
+  --color-vault-muted: var(--vault-muted);
+  --color-vault-rule: var(--vault-rule);
+  --color-vault-chat: var(--vault-chat);
+  --color-vault-chat-bar: var(--vault-chat-bar);
+  --color-night: var(--night);
+  --color-night-sheet: var(--night-sheet);
+  --color-night-inner: var(--night-inner);
+  --color-night-ink: var(--night-ink);
+  --color-night-muted: var(--night-muted);
+  --color-night-rule: var(--night-rule);
+  --color-night-edge: var(--night-edge);
+  --color-night-copper: var(--night-copper);
+  --color-on-night-copper: var(--on-night-copper);
+  --color-packet: var(--packet);
+  --color-logo-top: var(--logo-top);
+  --color-logo-foot: var(--logo-foot);
+  --color-logo-icons: var(--logo-icons);
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-serif: var(--font-literata), Georgia, serif;
+}
+
+@theme {
+  /* The closing band */
+  --color-close: #8a4f1d; --color-close-muted: #f7e6d3;
+  --ease-out-strong: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* moving: scroll-driven motion runs. pinned: the window also has room to hold a scene still.
+   Neither matches without scripts or with reduced motion; then every part is its finished picture. */
+@custom-variant moving (@media (scripting: enabled) and (prefers-reduced-motion: no-preference));
+@custom-variant pinned (@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 44rem));
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--head); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.55; }
+  h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--copper); color: var(--on-copper); }
+  :focus-visible { outline: 3px solid var(--focus, var(--copper)); outline-offset: 3px; border-radius: 0.25rem; }
+}
+
+/* Titles and texts: MotionRoot sets --o and --y from the scroll position. Visible by default. */
+[data-fade] { opacity: var(--o, 1); transform: translateY(var(--y, 0)); }
+
+@utility wrap { max-width: 74rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+/* On the dark and copper bands the focus ring has to be white. */
+@utility on-dark { --focus: #ffffff; }

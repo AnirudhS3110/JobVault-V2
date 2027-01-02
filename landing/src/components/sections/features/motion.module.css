@@ -1,0 +1,8 @@
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* A button that has just been "pressed" */
+  .tap { animation: tap 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+  /* A status that has just changed */
+  .flip { animation: flip 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+}
+@keyframes tap { 40% { transform: scale(0.93); } }
+@keyframes flip { from { opacity: 0; transform: translateY(0.6rem); } }

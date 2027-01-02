@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JobVault landing page in copper</title>
+<meta name="claude:search" content="Mockup of the JobVault landing page. It opens on a file drawer of jobs, one folder for each application status, then shows the browser extension collecting hiring posts as you scroll. It also tells why it was built, and covers features and the system architecture.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap" rel="stylesheet">
+<script>
+/* Scroll-driven demo only when motion is welcome; otherwise the page is a complete static state. */
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('live');
+document.documentElement.classList.add('js');
+</script>
+<style>
+/* ───────── tokens (DESIGN.md) ───────── */
+:root{
+  color-scheme:light;
+  --paper:#f5f0e8; --sheet:#fffdf9; --margin:#ede6d6; --wash:#e9dfcc;
+  --ink:#2c2825; --muted:#5f5145; --rule:#d4c9b5; --input-rule:#8c7b6b;
+  --teal:#8a4f1d; --on-teal:#ffffff;
+  --vault:#2c2825; --vault-ink:#f5f0e8; --vault-muted:#d8ccbb; --vault-rule:#6b5c4e;
+  --night:#1c1917; --night-sheet:#2c2621; --night-ink:#f3ece1; --night-muted:#b8a896; --night-rule:#4a4037; --night-teal:#d99a5b; --on-night-teal:#2c1c0e;
+  --saved:#e4e9ee; --saved-t:#34495c; --saved-f:#5b6b7a;
+  --applied:#e1ecf7; --applied-t:#1b4f82; --applied-f:#2b6cb0;
+  --assess:#f5edb8; --assess-t:#5c4f00; --assess-f:#958000;
+  --interview:#ece6f8; --interview-t:#4b3590; --interview-f:#6b4fb3;
+  --offer:#e0f0e1; --offer-t:#1f5e24; --offer-f:#2f7d32;
+  --rejected:#f8e3e0; --rejected-t:#8a2a20; --rejected-f:#b3382c;
+  --withdrawn:#e8e8e6; --withdrawn-t:#484848; --withdrawn-f:#777770;
+  --serif:'Literata',Georgia,serif;
+  --sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --wrap:74rem; --gutter:clamp(1rem,4vw,2.5rem); --head:4rem;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+:root[data-mode="dark"]{
+  color-scheme:dark;
+    --paper:#1c1917; --sheet:#292420; --margin:#362f29; --wash:#332c26;
+    --ink:#f3ece1; --muted:#b8a896; --rule:#443b33; --input-rule:#857566;
+    --teal:#d99a5b; --on-teal:#2c1c0e;
+    --saved:#23313d; --saved-t:#c3d2df; --saved-f:#8ca0b3;
+    --applied:#1b3350; --applied-t:#bbd8f5; --applied-f:#6ea8e0;
+    --assess:#3a340b; --assess-t:#efe39b; --assess-f:#cdb93c;
+    --interview:#312a52; --interview-t:#d5cbf5; --interview-f:#9b86e0;
+    --offer:#1b3d20; --offer-t:#bce5be; --offer-f:#6dbe72;
+    --rejected:#4a211d; --rejected-t:#f5c6c0; --rejected-f:#e5776b;
+    --withdrawn:#2e2f2e; --withdrawn-t:#d0d0cc; --withdrawn-f:#959590;
+  }
+
+/* ───────── base ───────── */
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 var(--sans)}
+h1,h2,h3,h4{font-family:var(--serif);font-weight:600;line-height:1.1;text-wrap:balance;letter-spacing:-.015em}
+h2{font-size:clamp(2rem,4.6vw,3.25rem)}
+h3{font-size:1.375rem}
+p{text-wrap:pretty}
+a{color:var(--teal);text-underline-offset:.2em}
+ul,ol{list-style:none}
+svg{flex:none}
+.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+::selection{background:var(--teal);color:var(--on-teal)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:.25rem}
+.on-vault :focus-visible,.on-vault:focus-visible{outline-color:#fff}
+.arch :focus-visible{outline-color:var(--night-teal)}
+.wrap{max-width:var(--wrap);margin-inline:auto;padding-inline:var(--gutter)}
+.skip{position:absolute;left:-999rem}
+.skip:focus{left:.5rem;top:.5rem;z-index:100;background:var(--sheet);padding:.75rem 1rem}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:0 1.25rem;border:1px solid var(--teal);border-radius:.5rem;background:var(--teal);color:var(--on-teal);font:600 1rem var(--sans);text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn-lg{min-height:56px;padding:0 2rem;font-size:1.125rem}
+.on-vault .btn{background:#d99a5b;border-color:#d99a5b;color:#2c1c0e}
+
+/* folder tab, the recurring form */
+.tab{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:.4rem .4rem 2px 2px;border-bottom:2px solid;font:500 .8125rem/1.4 var(--sans);white-space:nowrap}
+.tab .i{width:.95rem;height:.95rem}
+.t-saved{background:var(--saved);color:var(--saved-t);border-color:var(--saved-f)}
+.t-applied{background:var(--applied);color:var(--applied-t);border-color:var(--applied-f)}
+.t-assess{background:var(--assess);color:var(--assess-t);border-color:var(--assess-f)}
+.t-interview{background:var(--interview);color:var(--interview-t);border-color:var(--interview-f)}
+.t-offer{background:var(--offer);color:var(--offer-t);border-color:var(--offer-f)}
+.t-rejected{background:var(--rejected);color:var(--rejected-t);border-color:var(--rejected-f)}
+.t-withdrawn{background:var(--withdrawn);color:var(--withdrawn-t);border-color:var(--withdrawn-f)}
+
+/* ───────── 1. header ───────── */
+.header{position:sticky;top:0;z-index:40;background:var(--vault);color:var(--vault-ink);height:var(--head)}
+.header .wrap{display:flex;align-items:center;gap:1.5rem;height:100%}
+.brand{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:inherit;text-decoration:none;font:600 1.3rem var(--serif)}
+.brand .i{width:1.4rem;height:1.4rem}
+.header nav{margin-left:auto;display:flex;gap:.25rem}
+.header nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 .75rem;color:inherit;text-decoration:none;font-weight:500;font-size:.9375rem}
+.header nav a:hover{text-decoration:underline}
+@media (max-width:40rem){.header nav{display:none}.header .btn{margin-left:auto}}
+
+.signin-note{position:fixed;z-index:60;left:50%;bottom:1rem;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);background:var(--ink);color:var(--paper);padding:.7rem 1rem;border-radius:.5rem;font-size:.9375rem}
+.signin-note:empty{display:none}
+
+/* ───────── 2. opening: the file drawer ───────── */
+.hero{background:var(--vault);color:var(--vault-ink);padding-top:clamp(1.5rem,5vh,3.5rem);overflow:hidden;display:flex;flex-direction:column;min-height:min(calc(100vh - var(--head)),46rem)}
+.hero>.wrap{flex:1;display:flex;flex-direction:column;width:100%}
+.hero h1{font-size:clamp(2.6rem,min(7.4vw,11vh),5.75rem);line-height:1.02;letter-spacing:-.03em}
+.hero h1 span{display:block}
+.hero-copy{margin-top:clamp(.75rem,2.5vh,1.5rem);display:flex;flex-wrap:wrap;align-items:center;gap:1rem 2.5rem}
+.hero-copy p{max-width:32rem;font-size:clamp(1.0625rem,1.6vw,1.25rem);color:var(--vault-muted)}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem}
+.how-link{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:600}
+@media (min-width:75rem){
+  .hero-head{display:grid;grid-template-columns:max-content minmax(0,21rem);justify-content:space-between;align-items:center;gap:3rem}
+  .hero h1{font-size:clamp(4.5rem,10vh,5.5rem)}
+  .hero h1 span{white-space:nowrap}
+  .hero-copy{margin:0;display:grid;gap:1.25rem}
+  .hero .job,.hero .mine{padding:2.75rem}
+  .hero .jt{font-size:2.625rem}
+  .hero .co{font-size:1.375rem}
+  .hero .meta dd{font-size:1.25rem}
+  .hero .note{font-size:1.5rem}
+}
+
+.drawer{--step:18px;--front:0;position:relative;isolation:isolate;margin-top:clamp(1rem,3.5vh,2.5rem);flex:1;display:flex;flex-direction:column}
+.ftabs{display:flex;align-items:flex-end;gap:.5rem;height:calc(3rem + var(--step) * 4);padding:0 2.25rem}
+.ftab{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:3rem;min-width:9.5rem;padding:0 1.1rem;border:0;border-bottom:3px solid var(--foot);border-radius:.7rem .7rem 0 0;background:var(--tint);color:var(--text);font:600 1rem var(--sans);cursor:pointer;z-index:calc(11 - var(--d) * 2);transform:translateY(calc(var(--d) * var(--step) * -1))}
+.ftab[aria-selected="true"]{font-weight:700}
+.ftab .i{width:1.1rem;height:1.1rem}
+.ftab:focus-visible,.on-vault .ftab:focus-visible{outline:3px solid currentColor;outline-offset:-7px}
+html:not(.js) .ftab{cursor:default}
+.folders{display:grid;flex:1}
+.folder{grid-area:1/1;display:flex;padding:1rem 1rem 0;background:var(--tint);border-top:2px solid var(--foot);z-index:calc(10 - var(--d) * 2);transform:translateY(calc(var(--d) * var(--step) * -1));clip-path:inset(0 calc(var(--d) * 9px) round .9rem .9rem 0 0)}
+.s-saved{--tint:var(--saved);--text:var(--saved-t);--foot:var(--saved-f)}
+.s-applied{--tint:var(--applied);--text:var(--applied-t);--foot:var(--applied-f)}
+.s-assess{--tint:var(--assess);--text:var(--assess-t);--foot:var(--assess-f)}
+.s-interview{--tint:var(--interview);--text:var(--interview-t);--foot:var(--interview-f)}
+.s-offer{--tint:var(--offer);--text:var(--offer-t);--foot:var(--offer-f)}
+.record{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);background:var(--sheet);color:var(--ink);border-radius:.5rem .5rem 0 0}
+.folder:not(.front) .record{visibility:hidden;opacity:0}
+.job{padding:clamp(1.1rem,3vw,2.25rem)}
+.jt{font-size:clamp(1.5rem,3.4vw,2.6rem);font-weight:600;line-height:1.15;letter-spacing:-.01em}
+.co{margin-top:.35rem;font-size:clamp(1rem,1.6vw,1.25rem);color:var(--muted)}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.5rem;margin-top:clamp(1rem,3.5vh,2rem);padding-top:clamp(1rem,3vh,1.5rem);border-top:1px solid var(--rule)}
+.meta dt{font-size:.8125rem;color:var(--muted);font-weight:500}
+.meta dd{font-weight:600;font-size:1.0625rem;line-height:1.35}
+.meta dd .i{vertical-align:-.18em;margin-right:.35rem;color:var(--teal)}
+.meta .see,.meta .skills{grid-column:1/-1}
+.meta .chips{margin-top:.25rem;font-weight:500}
+.mine{padding:clamp(1.1rem,3vw,2.25rem);background:var(--margin)}
+.mine-h{display:flex;align-items:center;gap:.5rem;font:600 .9375rem var(--sans)}
+.mine-h .i{color:var(--teal)}
+.note{margin-top:.8rem;font-size:clamp(1.0625rem,1.6vw,1.25rem);max-width:26rem}
+.mine small{display:block;margin-top:1rem;color:var(--muted);font-size:.875rem}
+@media (min-width:48rem){
+  .record{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  .meta{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .meta .see{grid-column:auto}
+  .mine{border-radius:0 .5rem 0 0}
+}
+@media (max-width:59.99rem){
+  .ftabs{gap:.3rem;padding:0 1.25rem}
+  .ftab{min-width:0;padding:0 .7rem}
+}
+@media (max-width:47.99rem){
+  .drawer{--step:12px}
+  .ftabs{gap:2px;padding:0 .4rem}
+  .ftab{flex:1 1 auto;flex-direction:column;gap:.1rem;min-width:44px;padding:0 .15rem;font-size:.6875rem;line-height:1.2;border-radius:.5rem .5rem 0 0}
+  .ftab .i{width:1rem;height:1rem}
+  .folder{padding:.5rem .5rem 0;clip-path:inset(0 calc(var(--d) * 4px) round .7rem .7rem 0 0)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .ftab{transition:transform .45s var(--ease)}
+  .folder{transition:transform .45s var(--ease),clip-path .45s var(--ease)}
+  .record{transition:opacity .3s,visibility .3s}
+}
+
+/* ───────── 3. extension: intro and scroll demo ───────── */
+.ext-intro{padding-top:clamp(4rem,9vw,7rem)}
+.ext-intro h2{font-size:clamp(2.6rem,6.5vw,4.75rem);letter-spacing:-.025em}
+.demo{position:relative;max-width:var(--wrap);margin:0 auto;padding-inline:var(--gutter)}
+.ext-name{display:flex;width:fit-content;align-items:center;gap:.6rem;margin-bottom:1.5rem;padding:.6rem 1.25rem .6rem 1rem;border-radius:.5rem;background:var(--teal);color:var(--on-teal);font:600 clamp(1.25rem,2.4vw,1.625rem)/1.2 var(--sans);letter-spacing:0}
+.ext-name .i{width:1.2em;height:1.2em}
+.ext-intro .lede strong{color:var(--ink)}
+.demo-note{color:var(--muted);font-size:.9375rem;padding:2rem 0 1.5rem;max-width:34rem}
+.demo-note strong{color:var(--ink)}
+
+/* the neutral feed */
+.feed{display:flex;flex-direction:column;gap:1.75rem;max-width:35rem}
+.post{position:relative;background:var(--sheet);border:1px solid var(--rule);border-radius:0 .5rem .5rem .5rem;padding:1.1rem 1.25rem 1.25rem;margin-top:1.6rem}
+.post:not([data-hiring]){margin-top:0;border-radius:.5rem}
+.who{display:flex;gap:.75rem;align-items:center;margin-bottom:.7rem}
+.avatar{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--margin);display:grid;place-items:center;font-weight:600;font-size:.9375rem;color:var(--muted);flex:none}
+.who b{display:block;font-weight:600;line-height:1.3}
+.who small{display:block;color:var(--muted);font-size:.8125rem;line-height:1.35}
+.post p+p{margin-top:.5rem}
+.post:not([data-hiring]) p{color:var(--muted)}
+.mark{position:absolute;left:-1px;bottom:100%;display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .8rem;background:var(--teal);color:var(--on-teal);border-radius:.5rem .5rem 0 0;font-size:.8125rem;font-weight:600}
+.live .post[data-hiring] .mark{opacity:0;transform:translateY(.5rem);transition:opacity .25s,transform .45s var(--ease)}
+.live .post[data-hiring]{transition:border-color .25s}
+.post[data-hiring]{border-color:var(--teal);border-width:2px}
+.live .post[data-hiring]:not(.filed){border-color:var(--rule)}
+.live .post.filed .mark{opacity:1;transform:none}
+.mark{left:-2px}
+
+/* chapters */
+.chapter{padding:4rem 0;max-width:35rem}
+.chapter h3{font-size:clamp(1.75rem,3.4vw,2.6rem)}
+.chapter>p{margin-top:.8rem;color:var(--muted);max-width:30rem;font-size:1.125rem}
+.chapter .panel{margin-top:2rem}
+#ch-send{padding-bottom:4rem}
+
+/* popup */
+.dock-inner{width:100%}
+.panel{background:var(--margin);border:1px solid var(--rule);border-radius:.75rem;padding:.625rem;width:100%;max-width:23.5rem}
+.toolbar-strip{display:flex;align-items:center;gap:.5rem;padding:.15rem .25rem .6rem;font-size:.8125rem;color:var(--muted)}
+.address{flex:1;height:1.75rem;border-radius:1rem;background:var(--sheet);border:1px solid var(--rule)}
+.ext-icon{position:relative;width:2rem;height:2rem;display:grid;place-items:center;border-radius:.4rem;background:var(--vault);color:#fff}
+.ext-icon .i{width:1.25rem;height:1.25rem}
+.badge{position:absolute;right:-.45rem;bottom:-.4rem;min-width:1.15rem;height:1.15rem;padding:0 .25rem;border-radius:.6rem;background:var(--ink);color:var(--paper);font:700 .6875rem/1.15rem var(--sans);text-align:center;border:1px solid var(--margin);line-height:1.05rem}
+.badge[data-n="0"]{display:none}
+.popup{background:var(--paper);border:1px solid var(--rule);border-radius:.6rem;padding:.75rem;font:400 .8125rem/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:.6rem}
+.p-head,.p-bar{display:flex;align-items:center;justify-content:space-between}
+.p-head b{font-size:1rem}
+.pb{display:inline-block;padding:.3rem .6rem;border:1px solid var(--rule);border-radius:.45rem;background:var(--sheet)}
+.pb.primary{background:var(--teal);border-color:var(--teal);color:var(--on-teal);text-align:center;font-weight:600}
+.count{color:var(--muted);font-variant-numeric:tabular-nums}
+.rows{display:grid;grid-template-rows:repeat(3,4.6rem);background:var(--sheet);border:1px solid var(--rule);border-radius:.5rem;position:relative}
+.row{display:flex;gap:.55rem;padding:.55rem .6rem;border-bottom:1px solid var(--rule);min-height:0;overflow:hidden}
+.row:nth-child(3){border:0}
+.box{width:.95rem;height:.95rem;margin-top:.1rem;border:1.5px solid var(--input-rule);border-radius:.2rem;flex:none;display:grid;place-items:center;color:transparent}
+.box .i{width:.75rem;height:.75rem;stroke-width:3.5}
+.ticked .box{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
+.row-text{flex:1;min-width:0}
+.row-text span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row-text small{display:block;color:var(--muted);font-size:.75rem}
+.row-x{color:var(--muted);font-size:1.05rem;line-height:1}
+.empty{position:absolute;inset:0;display:none;place-content:center;text-align:center;padding:1.5rem;color:var(--muted)}
+.rows.is-empty .empty{display:grid}
+.rows.is-empty .row{visibility:hidden}
+.live .row{transition:opacity .2s,transform .4s var(--ease)}
+.live .row.pending{opacity:0;transform:translateY(.6rem);border-color:transparent}
+.live .box{transition:background-color .2s,border-color .2s}
+.live .row:nth-child(2) .box{transition-delay:.12s}
+.live .row:nth-child(3) .box{transition-delay:.24s}
+.p-actions{display:flex;gap:.5rem}
+.p-actions .primary{flex:1}
+.p-actions .primary[aria-disabled="true"]{opacity:.55}
+.p-foot{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+
+/* review and tracker panels */
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:.6rem;padding:1rem;font-size:.875rem}
+.panel-title{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.2rem .25rem .6rem;font-weight:600;font-size:.875rem}
+.panel-title span{font-weight:400;color:var(--muted)}
+.field{display:grid;gap:.15rem;margin-bottom:.55rem}
+.field label,.flabel{font-size:.75rem;color:var(--muted);font-weight:500}
+.input{border:1px solid var(--input-rule);border-radius:.4rem;padding:.3rem .55rem;min-height:2rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem}
+.chip{padding:.15rem .55rem;border-radius:.4rem;background:var(--margin);font-size:.8125rem}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--input-rule);border-radius:.45rem;overflow:hidden;text-align:center;font-weight:500}
+.seg>span{display:flex;align-items:center;justify-content:center;gap:.3rem;padding:.45rem .5rem}
+@media (max-width:23.5rem){.seg .i{display:none}.seg>span{padding-inline:.25rem}}
+.seg>span+span{border-left:1px solid var(--input-rule)}
+.seg .on{background:var(--teal);color:var(--on-teal)}
+.fake-btn{display:block;text-align:center;border-radius:.45rem;background:var(--teal);color:var(--on-teal);padding:.55rem;font-weight:600;margin-top:.75rem}
+.ai-note{font-size:.8125rem;color:var(--muted);margin-bottom:.65rem}
+.trow{display:grid;grid-template-columns:1fr auto;gap:.4rem 1rem;align-items:center;padding:.85rem 0}
+.trow+.trow{border-top:1px solid var(--rule)}
+.trow b{font-weight:600;line-height:1.3}
+.trow small{grid-column:1/-1;color:var(--muted);font-size:.8125rem}
+
+/* dock: phone first (folder drawer at the bottom) */
+.dock{position:sticky;bottom:0;z-index:20;margin:0 calc(var(--gutter) * -1);pointer-events:none}
+.dock-inner{display:grid;justify-items:center;pointer-events:auto}
+.dock .panel{border-radius:.9rem .9rem 0 0;border-bottom:0;max-width:30rem;padding:.5rem .5rem .6rem}
+.live .dock .panel{grid-area:1/1}
+.live .fly{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--teal);color:var(--on-teal);padding:.35rem .8rem;border-radius:.5rem .5rem 2px 2px;font-size:.8125rem;font-weight:600;white-space:nowrap}
+
+@media (max-width:59.99rem){
+  .dock .toolbar-strip,.dock .p-foot,.dock .p-head{display:none}
+  .dock .popup{gap:.4rem;padding:.5rem .6rem}
+  .dock .p-bar .ext-icon{display:grid}
+  .dock .rows{grid-template-rows:4.1rem}
+  .dock .row{display:none;border:0}
+  .dock .row.latest{display:flex;grid-area:1/1}
+  .dock .rows.is-empty .row:first-child{display:flex}
+  .dock .empty{padding:.5rem 1rem}
+  .dock .p-actions{display:none}
+  .dock.sending .rows{grid-template-rows:repeat(3,4.2rem)}
+  .dock.sending .row{display:flex;grid-area:auto;border-bottom:1px solid var(--rule)}
+  .dock.sending .row:nth-child(3){border:0}
+  .dock.sending .p-actions{display:flex}
+  .dock .row-text span{-webkit-line-clamp:2}
+  .static-dock .rows,html:not(.live) .dock .rows{grid-template-rows:4.1rem}
+  html:not(.live) .dock .row.latest{display:flex}
+}
+@media (min-width:60rem){
+  .p-bar .ext-icon{display:none}
+  .demo{display:grid;grid-template-columns:minmax(0,1fr) 23.5rem;column-gap:clamp(2rem,6vw,6rem);align-items:stretch}
+  .part1{grid-column:1;grid-row:1}
+  .part2{grid-column:1;grid-row:2}
+  .dock{grid-column:2;grid-row:1/span 2;position:static;margin:0;pointer-events:auto;padding-top:1.5rem}
+  .dock-inner{position:sticky;top:calc(var(--head) + 1.25rem);display:grid;justify-items:stretch}
+  .dock .panel{border-radius:.75rem;border-bottom:1px solid var(--rule);max-width:none;padding:.625rem}
+  .live .dock .panel{align-self:start;transition:opacity .3s,visibility .3s,transform .45s var(--ease)}
+  .live .dock .panel:not(.active){opacity:0;visibility:hidden;transform:translateY(.75rem)}
+  .live .chapter{min-height:60vh;display:flex;flex-direction:column;justify-content:center}
+  .live #ch-send{min-height:44vh}
+  .live #ch-track{min-height:56vh}
+}
+.p-bar .ext-icon{width:1.6rem;height:1.6rem}
+.p-bar .left{display:flex;align-items:center;gap:.75rem}
+
+/* ───────── sections ───────── */
+section{scroll-margin-top:var(--head)}
+.section{padding:clamp(4rem,9vw,7.5rem) 0}
+.lede{margin-top:1rem;font-size:1.15rem;color:var(--muted);max-width:38rem}
+
+/* extension: start to finish */
+.ext{border-top:1px solid var(--rule);background:var(--sheet)}
+.ext-grid{display:grid;gap:3rem}
+.ext-grid h3{font-size:clamp(2rem,4.6vw,3.25rem)}
+@media (min-width:60rem){.ext-grid{grid-template-columns:5fr 7fr;gap:5rem}}
+.facts{margin-top:2rem;display:grid;gap:.8rem}
+.facts li{display:flex;gap:.7rem;align-items:flex-start}
+.facts .i{color:var(--teal);margin-top:.2em}
+.steps{counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:0 .5rem;padding:1.35rem 0;border-top:1px solid var(--rule)}
+.steps li:last-child{border-bottom:1px solid var(--rule)}
+.steps li::before{content:counter(s);font:600 2.5rem/1 var(--serif);color:var(--teal);grid-row:span 2}
+.steps h4{font-size:1.3rem}
+.steps p{color:var(--muted);margin-top:.25rem}
+.kbd{display:inline-block;padding:0 .45rem;border:1px solid var(--input-rule);border-radius:.35rem;color:var(--ink);font-weight:500;font-size:.9375rem;white-space:nowrap}
+
+/* 4. features */
+.tracker{margin-top:clamp(4rem,8vw,6rem)}
+.stagebar{display:flex;flex-wrap:wrap;gap:.35rem;align-items:flex-end;padding:0 .75rem}
+.stagebar .tab{font-size:.875rem;padding:.45rem .8rem}
+.stagebar .tab b{font-variant-numeric:tabular-nums;margin-left:.2rem}
+.table{background:var(--sheet);border:1px solid var(--rule);border-radius:.6rem}
+table{width:100%;border-collapse:collapse;font-size:.9375rem;text-align:left}
+th,td{padding:.85rem 1rem;border-bottom:1px solid var(--rule);vertical-align:middle}
+thead th{font-weight:500;color:var(--muted);font-size:.8125rem}
+tbody tr:last-child>*{border-bottom:0}
+tbody th{font-weight:600}
+.caption{margin-top:1rem;color:var(--muted);max-width:40rem}
+@media (max-width:44rem){
+  table,tbody,tr,th,td{display:block;border:0;padding:0}
+  thead{position:absolute;left:-999rem}
+  tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .75rem;padding:.9rem 1rem!important;border-bottom:1px solid var(--rule)!important}
+  tbody tr:last-child{border:0!important}
+  td{color:var(--muted);font-size:.875rem;grid-column:1}
+  td.st{grid-column:2;grid-row:1}
+  td:nth-of-type(2),td:last-child{display:none}
+}
+.communities{margin-top:clamp(4rem,8vw,6rem);display:grid;gap:2.5rem;background:var(--wash);border-radius:0 1rem 1rem 1rem;padding:clamp(1.25rem,4vw,3rem);position:relative}
+.communities::before{content:"";position:absolute;left:0;bottom:100%;width:11rem;height:1.25rem;background:var(--wash);border-radius:.75rem .75rem 0 0}
+@media (min-width:56rem){.communities{grid-template-columns:5fr 6fr;gap:4rem;align-items:center}}
+.communities h3{font-size:clamp(1.75rem,3vw,2.4rem)}
+.communities p{margin-top:.9rem;max-width:30rem}
+.cstack{display:grid;gap:.75rem;font-size:.9375rem}
+.linkline{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.6rem}
+.linkline .input{flex:1 1 13rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill-btn{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border-radius:.4rem;border:1px solid var(--input-rule);font-weight:500}
+.pill-btn.solid{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
+.person{display:flex;align-items:center;gap:.75rem}
+.person>div{flex:1;min-width:0}
+.person small{display:block;color:var(--muted)}
+.bubble{display:inline-block;min-width:1.5rem;padding:0 .4rem;border-radius:1rem;background:var(--teal);color:var(--on-teal);font-weight:700;font-size:.8125rem;text-align:center}
+
+.more{margin-top:clamp(4rem,8vw,6rem);display:grid;grid-template-columns:minmax(0,1fr);column-gap:5rem}
+.more>*,.communities>*,.ext-grid>*,.demo>*{min-width:0}
+@media (min-width:56rem){.more{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+.entry{border-top:1px solid var(--rule);padding:2rem 0 2.5rem}
+.entry>p{margin-top:.5rem;color:var(--muted);max-width:34rem}
+.frag{margin-top:1.25rem;font-size:.9375rem}
+.wide{grid-column:1/-1}
+.linkform{display:flex;flex-wrap:wrap;gap:.5rem}
+.linkform .input{flex:1 1 14rem;max-width:100%;background:var(--sheet);display:flex;align-items:center;gap:.5rem;min-height:2.75rem;min-width:0;overflow:hidden;white-space:nowrap}
+.linkform .pill-btn{justify-content:center}
+.stages{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;margin-top:.9rem;color:var(--muted);font-size:.875rem}
+.stages li{display:flex;gap:.35rem;align-items:center}
+.stages .i{color:var(--teal)}
+.filterbar{display:flex;flex-wrap:wrap;gap:.5rem}
+.filter{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .8rem;border:1px solid var(--input-rule);border-radius:.45rem;background:var(--sheet)}
+.filter.set{background:var(--wash);border-color:var(--teal);font-weight:600}
+.search{flex:1 1 14rem;display:flex;align-items:center;gap:.5rem;color:var(--muted)}
+.jobline{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem;align-items:center;margin-top:.75rem;padding:.9rem 1rem;background:var(--sheet);border:1px solid var(--rule);border-radius:.5rem}
+.jobline small{display:block;color:var(--muted)}
+.score{font:600 1.75rem var(--serif);color:var(--teal);font-variant-numeric:tabular-nums}
+.phonebar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;max-width:22rem}
+.round{width:3rem;height:3rem;border-radius:50%;display:grid;place-items:center;border:1px solid var(--input-rule);background:var(--sheet)}
+.round.solid{background:var(--teal);color:var(--on-teal);border-color:var(--teal)}
+.bar{flex:1;display:flex;justify-content:space-around;background:var(--sheet);border:1px solid var(--rule);border-radius:2rem;padding:.5rem .25rem;font-size:.6875rem;font-weight:500}
+.bar span{display:grid;justify-items:center;gap:.1rem}
+.bar .i{width:1.1rem;height:1.1rem}
+
+/* 5. architecture */
+.arch{background:#1c1917;color:var(--night-ink)}
+:root[data-mode="dark"] .arch{background:#14110f}
+.arch .lede{color:var(--night-muted)}
+.paths{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:2.5rem;border-bottom:2px solid var(--night-teal)}
+.paths button{min-height:46px;padding:0 1.1rem;border:1px solid var(--night-rule);border-bottom:0;border-radius:.6rem .6rem 0 0;background:transparent;color:var(--night-ink);font:600 .9375rem var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:.5rem}
+.paths button[aria-selected="true"]{background:var(--night-teal);border-color:var(--night-teal);color:var(--on-night-teal)}
+html:not(.js) .paths{display:none}
+.diagram{display:none;margin-top:2rem;width:100%;height:auto;overflow:visible}
+.node rect{fill:var(--night-sheet);stroke:var(--night-rule);stroke-width:1.5}
+.node text{fill:var(--night-ink);font:600 16px var(--sans)}
+.node text.sub{fill:var(--night-muted);font-weight:400;font-size:13px}
+.node .inner{fill:#1c1917}
+.edge{fill:none;stroke:#7d6c5c;stroke-width:1.5}
+.edge.route{stroke:var(--night-teal);stroke-width:2.75}
+.edge.dash{stroke-dasharray:6 5}
+.num circle{fill:var(--night-teal)}
+.num text{fill:var(--on-night-teal);font:700 13px var(--sans);text-anchor:middle}
+.elabel{fill:var(--night-muted);font:400 13px var(--sans)}
+[data-only]{transition:opacity .25s}
+.diagram[data-path="link"] [data-only="ext"],.diagram[data-path="ext"] [data-only="link"]{display:none}
+.diagram[data-path="ext"] .dim-ext rect{stroke-dasharray:6 5}
+.diagram[data-path="ext"] .dim-ext{opacity:.55}
+.diagram[data-path="link"] .dim-link{opacity:.55}
+
+.flow{margin-top:1.75rem}
+.flow li{position:relative;padding:0 0 1.5rem 3rem}
+.flow li::before{content:"";position:absolute;left:.95rem;top:2rem;bottom:0;width:2px;background:var(--night-teal)}
+.flow li:last-child::before{display:none}
+.flow .n{position:absolute;left:0;top:0;width:2rem;height:2rem;border-radius:50%;background:var(--night-teal);color:var(--on-night-teal);display:grid;place-items:center;font-weight:700;font-size:.875rem}
+.flow .nodes{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .5rem;font-weight:600;min-height:2rem;margin-bottom:.35rem}
+.nd{display:inline-block;padding:.15rem .6rem;border:1px solid var(--night-rule);border-radius:.4rem;background:var(--night-sheet);font-size:.9375rem}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.flow .v{color:var(--night-muted);font-size:.9375rem}
+.flow .v+.v{margin-top:.35rem}
+.flow .v b{color:var(--night-ink);font-weight:600}
+.js .flow[data-path="link"] [data-v="link"],.js .flow[data-path="ext"] [data-v="ext"]{color:var(--night-ink)}
+
+@media (min-width:60rem){
+  .diagram{display:block}
+  .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4rem;grid-template-rows:repeat(5,auto);grid-auto-flow:column;margin-top:3rem}
+  .flow li::before,.flow li:last-child::before{display:none}
+  .flow li{border-top:1px solid var(--night-rule);padding:1rem 0 1.1rem 3rem}
+  .flow .n{top:1rem}
+}
+.why{display:grid;gap:0 4rem;margin-top:4rem}
+@media (min-width:48rem){.why{grid-template-columns:1fr 1fr}}
+.why div{border-top:1px solid var(--night-rule);padding:1.5rem 0 2rem}
+.why h3{font-size:1.2rem}
+.why p{color:var(--night-muted);margin-top:.4rem;max-width:32rem}
+
+/* 6. close */
+.close{background:#8a4f1d;color:#fff;padding:clamp(4.5rem,10vw,8rem) 0}
+.close h2{font-size:clamp(2.5rem,7vw,5rem);max-width:14ch}
+.close p{color:var(--vault-muted);margin:1.25rem 0 2rem;max-width:34rem;font-size:1.15rem}
+footer{padding:2rem 0 2.5rem;font-size:.9375rem;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;align-items:center}
+footer .brand{color:var(--ink);font-size:1.1rem}
+.close p{color:#f7e6d3}
+.close .btn{background:#f5f0e8;border-color:#f5f0e8;color:#6d3c12}
+/* mockup only: the real page follows the visitor's light or dark setting */
+.mode-switch{position:fixed;right:1rem;top:calc(var(--head) + .75rem);z-index:70;min-height:44px;padding:0 1rem;border:1px solid var(--input-rule);border-radius:.5rem;background:var(--sheet);color:var(--ink);font:600 .875rem var(--sans);cursor:pointer}
+@media (max-width:89.99rem){.mode-switch{top:auto;bottom:1rem}}
+@media (max-width:59.99rem){.mode-switch{bottom:9rem;opacity:.95}}
+html:not(.js) .mode-switch{display:none}
+/* why I built this */
+.why-built{background:var(--vault);color:var(--vault-ink)}
+.why-grid{display:grid;gap:3rem}
+.why-grid>*{min-width:0}
+@media (min-width:60rem){.why-grid{grid-template-columns:7fr 5fr;gap:6rem;align-items:center}}
+.story p{color:var(--vault-muted);max-width:34rem;margin-top:1.1rem;font-size:1.125rem}
+.story .story-lead{color:var(--vault-ink);font:600 clamp(1.5rem,2.7vw,2.1rem)/1.3 var(--serif);letter-spacing:-.01em;max-width:24em;margin-top:1.75rem}
+.chat figcaption{color:var(--vault-muted);font-size:.9375rem;margin-bottom:1rem}
+.chat ol{display:grid;gap:.6rem;justify-items:start}
+.day{justify-self:center;color:var(--vault-muted);font-size:.8125rem;padding:.35rem 0}
+.msg{max-width:88%;padding:.65rem .95rem;border-radius:.2rem .9rem .9rem .9rem;background:var(--sheet);color:var(--ink);font-size:.9375rem;line-height:1.45;overflow-wrap:anywhere}
+.msg b{display:block;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.msg.me{justify-self:end;border-radius:.9rem .2rem .9rem .9rem;background:var(--margin)}
+.msg .lnk{display:block;margin-top:.3rem;color:var(--teal);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.opts{display:grid;gap:.5rem;margin-top:.6rem}
+.opts span{display:flex;align-items:center;gap:.6rem}
+.opts i{width:1.1rem;height:1.1rem;border:1.5px solid var(--input-rule);border-radius:50%;flex:none}
+.opts .on{font-weight:600}
+.opts .on i{border:.34rem solid var(--teal)}
+/* ───────── scroll-driven motion ─────────
+   Every state is worked out from the scroll position, so it moves as you scroll,
+   stops when you stop and runs backwards when you scroll up. All of it hangs on
+   .live (set only when motion is welcome); without it each part is its finished picture. */
+.swap{display:inline-grid;justify-items:center}
+.swap>*{grid-area:1/1;transition:opacity .2s,transform .35s var(--ease)}
+.swap>:last-child{opacity:0;transform:translateY(.5em)}
+.done .swap>:first-child{opacity:0;transform:translateY(-.5em)}
+.done .swap>:last-child{opacity:1;transform:none}
+.pill-btn .i{transition:fill .25s}
+.keep.done .i{fill:currentColor}
+.stages .last .i{display:none}
+.packet{fill:#fff1df;opacity:0}
+
+.close-grid>*{min-width:0}
+.reel{display:none}
+@media (min-width:60rem){
+  .close-grid{display:grid;grid-template-columns:7fr 5fr;gap:4rem;align-items:center}
+  .reel{display:block;height:22rem;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+}
+.strip{display:grid;gap:1.25rem;transform:translateY(-9rem)}
+.blank{border:1px solid #c08a58;border-radius:.5rem;padding:1.25rem;display:grid;gap:.7rem;height:7rem;align-content:center}
+.blank i{height:.55rem;border-radius:.3rem;background:#a8703c;width:88%}
+.blank i:nth-child(1){width:42%}.blank i:nth-child(3){width:64%}
+.reel .post{color:var(--ink);border:0;border-top-left-radius:0;margin-top:1.6rem}
+.reel .post b{display:block;font:600 1.35rem/1.3 var(--serif)}
+.reel .post small{color:var(--muted);font-size:.9375rem}
+.reel .mark{left:0;bottom:calc(100% - 1px);background:#f5f0e8;color:#6d3c12}
+
+.route-now{display:none}
+
+/* titles and texts: fade in on the way up, fade out before they leave */
+.live [data-fade]{opacity:var(--o,1);transform:translateY(var(--y,0px))}
+
+/* group chat: messages arrive, then the old ones sink */
+.live .chat li{transition:opacity .3s,transform .5s var(--ease);transform-origin:0 100%}
+.live .chat .me{transform-origin:100% 100%}
+.live .chat li.out{opacity:0;transform:translateY(.8rem) scale(.96)}
+.live .chat li.old{opacity:.3}
+
+.live .cstack>.sheet{transition:opacity .35s,transform .6s var(--ease)}
+.live .cstack>.sheet.out{opacity:0;transform:translateY(1.25rem)}
+.live .done{animation:tap .32s var(--ease)}
+@keyframes tap{40%{transform:scale(.93)}}
+
+/* tracker: one application moves along */
+.live .stagebar .tab{transition:transform .35s var(--ease)}
+.live .stagebar .tab.hit{transform:translateY(-.35rem)}
+.live .tracker tbody tr{transition:background-color .35s}
+.live .tracker tr.moving{background:var(--wash)}
+.flip{animation:flip .4s var(--ease)}
+@keyframes flip{from{opacity:0;transform:translateY(.6rem)}}
+
+.live .stages .i{transition:transform .35s var(--ease),opacity .2s}
+.live .stages .last .i{display:inline}
+.live .stages li{transition:color .25s,opacity .25s}
+.live .stages li:not(.ok) .i{opacity:0;transform:scale(.3)}
+.live .stages li:not(.now):not(.ok){opacity:.45}
+.stages li.now{color:var(--ink)}
+
+.live .seg>span,.live .filter{transition:background-color .3s,border-color .3s,color .3s}
+.live .phonebar .round.solid{transition:box-shadow .4s}
+.live .phonebar .hit{box-shadow:0 0 0 .4rem var(--wash)}
+.live .filters-job{transition:opacity .3s,transform .55s var(--ease)}
+.live .filters-job.out{opacity:0;transform:translateY(1rem)}
+
+/* how it works: the request walks its route as you scroll */
+.live .diagram [data-s],.live .diagram .num{transition:opacity .25s}
+.live .diagram [data-s]:not(.lit),.live .diagram .num:not(.lit){opacity:.2}
+.live .flow .n{transition:background-color .25s,color .25s}
+.live .flow li:not(.lit) .n{background:var(--night-sheet);color:var(--night-ink)}
+
+.live .strip{transform:translateY(var(--ty,-9rem))}
+.live .reel .mark{transition:opacity .2s,transform .45s var(--ease)}
+.live .reel .mark.out{opacity:0;transform:translateY(100%)}
+.reel .post{z-index:0}.reel .mark{z-index:-1}
+
+/* two scenes hold still while they play, where the window has room for them */
+@media (min-width:60rem) and (min-height:44rem){
+  .live .why-built{padding:0;height:calc(190vh - var(--head))}
+  .live .why-grid{position:sticky;top:var(--head);height:calc(100vh - var(--head));align-content:center}
+  .live .route-track{height:270vh;margin-top:2.5rem}
+  .live .route-pin{position:sticky;top:var(--head);height:calc(100vh - var(--head));display:flex;flex-direction:column;justify-content:center}
+  .live .route-pin .paths{margin-top:0}
+  .live .route-pin .diagram{margin-top:1.5rem;max-height:calc(100vh - var(--head) - 14rem)}
+  .live .route-now{display:block;margin-top:1.25rem;min-height:3.2rem;text-align:center;font-size:1.125rem;color:var(--night-ink)}
+  .live .route-now b{display:inline-grid;place-items:center;width:1.9rem;height:1.9rem;margin-right:.6rem;border-radius:50%;background:var(--night-teal);color:var(--on-night-teal);font-size:.9375rem}
+  .live #path-steps .flow{margin-top:0}
+}
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="vault" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="7.5" cy="7.5" r=".5"/><path d="m7.9 7.9 2.7 2.7"/><circle cx="16.500" cy="7.5" r=".5"/><path d="m13.4 10.6 2.7-2.7"/><circle cx="7.5" cy="16.5" r=".5"/><path d="m7.9 16.1 2.7-2.7"/><circle cx="16.5" cy="16.5" r=".5"/><path d="m13.4 13.4 2.7 2.7"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="puzzle" viewBox="0 0 24 24"><path d="M4 8h4.500a2.500 2.500 0 1 1 5 0H18v4.500a2.500 2.500 0 1 1 0 5V21h-4.500a2.500 2.500 0 1 0-5 0H4v-4.500a2.500 2.500 0 1 0 0-4z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.500a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="M21.9 2.1 10.9 13.1"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0z"/></symbol>
+  <symbol id="slash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 15 6-6"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- 1. header -->
+<header class="header on-vault">
+  <div class="wrap">
+    <a class="brand" href="#main"><svg class="i"><use href="#vault"/></svg>JobVault</a>
+    <nav aria-label="Sections">
+      <a href="#extension">Extension</a>
+      <a href="#why">Why</a>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <a class="btn" href="/login" data-signin>Sign in</a>
+  </div>
+</header>
+<p class="signin-note" role="status"></p>
+
+<main id="main">
+
+<!-- 2. opening: the drawer, one folder per status -->
+<section class="hero on-vault" aria-labelledby="hero-title">
+  <div class="wrap">
+    <div class="hero-head">
+      <h1 id="hero-title"><span>Not just</span> <span>a job tracker.</span></h1>
+      <div class="hero-copy">
+        <p>Save every job you find, share it with your friends, and follow your own application from Saved to an answer. All in one place.</p>
+        <div class="hero-actions">
+          <a class="btn btn-lg" href="/login" data-signin>Sign in</a>
+          <a class="how-link" href="#how">See how it works</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer">
+      <div class="ftabs" aria-label="Example jobs by status">
+        <button type="button" class="ftab s-saved" id="ftab-saved" style="--d:0"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg>Saved</button>
+        <button type="button" class="ftab s-applied" id="ftab-applied" style="--d:1"><svg class="i" aria-hidden="true"><use href="#send"/></svg>Applied</button>
+        <button type="button" class="ftab s-assess" id="ftab-assess" style="--d:2"><svg class="i" aria-hidden="true"><use href="#clip"/></svg>Assessment</button>
+        <button type="button" class="ftab s-interview" id="ftab-interview" style="--d:3"><svg class="i" aria-hidden="true"><use href="#chat"/></svg>Interview</button>
+        <button type="button" class="ftab s-offer" id="ftab-offer" style="--d:4"><svg class="i" aria-hidden="true"><use href="#trophy"/></svg>Offer</button>
+      </div>
+      <div class="folders">
+        <div class="folder s-saved front" style="--d:0">
+          <div class="record" id="rec-saved">
+            <div class="job">
+              <p class="jt">Backend Intern</p>
+              <p class="co">Tilegrid Labs · Bengaluru, hybrid</p>
+              <dl class="meta">
+                <div><dt>Pay</dt><dd>₹30,000 a month</dd></div>
+                <div><dt>Apply by</dt><dd>10 Jan 2027</dd></div>
+                <div class="see"><dt>Who can see the job</dt><dd><svg class="i" aria-hidden="true"><use href="#globe"/></svg>Public</dd></div>
+  <div class="skills"><dt>Skills</dt><dd class="chips"><span class="chip">Node.js</span><span class="chip">MongoDB</span></dd></div>
+              </dl>
+            </div>
+            <div class="mine">
+              <p class="mine-h"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Your note</p>
+              <p class="note">Mention the MongoDB project from last semester.</p>
+              <small>Your status and note are private, even when the job is shared.</small>
+            </div>
+          </div>
+        </div>
+        <div class="folder s-applied" style="--d:1">
+          <div class="record" id="rec-applied">
+            <div class="job">
+              <p class="jt">Data Analyst Intern</p>
+              <p class="co">Nimbu Analytics · Remote</p>
+              <dl class="meta">
+                <div><dt>Pay</dt><dd>₹20,000 a month</dd></div>
+                <div><dt>Apply by</dt><dd>4 Jan 2027</dd></div>
+                <div class="see"><dt>Who can see the job</dt><dd><svg class="i" aria-hidden="true"><use href="#users"/></svg>CSE batch of 2027</dd></div>
+  <div class="skills"><dt>Skills</dt><dd>Not stated</dd></div>
+              </dl>
+            </div>
+            <div class="mine">
+              <p class="mine-h"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Your note</p>
+              <p class="note">Applied on the company site. Follow up if there is no reply by Friday.</p>
+              <small>Your status and note are private, even when the job is shared.</small>
+            </div>
+          </div>
+        </div>
+        <div class="folder s-assess" style="--d:2">
+          <div class="record" id="rec-assess">
+            <div class="job">
+              <p class="jt">Frontend Developer Intern</p>
+              <p class="co">Saral Freight · Indiranagar, Bengaluru</p>
+              <dl class="meta">
+                <div><dt>Pay</dt><dd>₹25,000 a month</dd></div>
+                <div><dt>Apply by</dt><dd>31 Dec 2026</dd></div>
+                <div class="see"><dt>Who can see the job</dt><dd><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Only you</dd></div>
+  <div class="skills"><dt>Skills</dt><dd class="chips"><span class="chip">React</span><span class="chip">TypeScript</span></dd></div>
+              </dl>
+            </div>
+            <div class="mine">
+              <p class="mine-h"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Your note</p>
+              <p class="note">React coding task. Send it by 30 December.</p>
+              <small>Your status and note are private, even when the job is shared.</small>
+            </div>
+          </div>
+        </div>
+        <div class="folder s-interview" style="--d:3">
+          <div class="record" id="rec-interview">
+            <div class="job">
+              <p class="jt">Graduate Engineer Trainee</p>
+              <p class="co">Orbit Motors · Chennai</p>
+              <dl class="meta">
+                <div><dt>Pay</dt><dd>₹6 LPA</dd></div>
+                <div><dt>Apply by</dt><dd>Not stated</dd></div>
+                <div class="see"><dt>Who can see the job</dt><dd><svg class="i" aria-hidden="true"><use href="#users"/></svg>CSE batch of 2027</dd></div>
+  <div class="skills"><dt>Skills</dt><dd>Not stated</dd></div>
+              </dl>
+            </div>
+            <div class="mine">
+              <p class="mine-h"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Your note</p>
+              <p class="note">Second round is on video. Read the project report again.</p>
+              <small>Your status and note are private, even when the job is shared.</small>
+            </div>
+          </div>
+        </div>
+        <div class="folder s-offer" style="--d:4">
+          <div class="record" id="rec-offer">
+            <div class="job">
+              <p class="jt">QA Engineer</p>
+              <p class="co">Kavach Health · Pune or remote</p>
+              <dl class="meta">
+                <div><dt>Pay</dt><dd>Not stated</dd></div>
+                <div><dt>Apply by</dt><dd>Not stated</dd></div>
+                <div class="see"><dt>Who can see the job</dt><dd><svg class="i" aria-hidden="true"><use href="#globe"/></svg>Public</dd></div>
+  <div class="skills"><dt>Skills</dt><dd>Not stated</dd></div>
+              </dl>
+            </div>
+            <div class="mine">
+              <p class="mine-h"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Your note</p>
+              <p class="note">Ask about the pay and the start date before saying yes.</p>
+              <small>Your status and note are private, even when the job is shared.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. extension: the visitor's scrolling drives the demo -->
+<section id="extension" aria-labelledby="ext-title">
+<div class="wrap ext-intro">
+  <h2 id="ext-title"><span class="ext-name"><svg class="i" aria-hidden="true"><use href="#puzzle"/></svg>Browser extension</span> You scroll. It files.</h2>
+  <p class="lede"><strong>A small add-on for Chrome and Brave.</strong> While you scroll LinkedIn, it collects the job posts you pass. You tick the ones worth keeping and send them to JobVault.</p>
+</div>
+
+<div class="demo">
+  <div class="part1">
+    <p class="demo-note"><strong>Scroll and watch.</strong> A made-up LinkedIn feed. The scan is on. The copper tabs are drawn for this demonstration: the extension adds nothing to the page.</p>
+
+    <ol class="feed" aria-label="Example feed">
+      <li class="post">
+        <div class="who"><span class="avatar" aria-hidden="true">KM</span><span><b>Kabir Menon</b><small>Final year, ECE · 2h</small></span></div>
+        <p>Last semester exam done. I am going to sleep until placement season.</p>
+      </li>
+      <li class="post" data-hiring>
+        <span class="mark"><svg class="i" aria-hidden="true"><use href="#check"/></svg>Collected</span>
+        <div class="who"><span class="avatar" aria-hidden="true">MN</span><span><b>Meera Nair</b><small>Talent partner, Tilegrid Labs · 3h</small></span></div>
+        <p>We're hiring a Backend Intern in Bengaluru (hybrid). Node.js and MongoDB.</p>
+        <p>₹30,000 a month, 6 months. Apply by 10 January.</p>
+      </li>
+      <li class="post">
+        <div class="who"><span class="avatar" aria-hidden="true">SD</span><span><b>Sneha Das</b><small>Design student · 4h</small></span></div>
+        <p>Our team came second at the campus hackathon. Thank you to everyone who stayed up with us, and to whoever brought the samosas.</p>
+      </li>
+      <li class="post" data-hiring>
+        <span class="mark"><svg class="i" aria-hidden="true"><use href="#check"/></svg>Collected</span>
+        <div class="who"><span class="avatar" aria-hidden="true">FS</span><span><b>Farhan Sheikh</b><small>Engineering lead, Kavach Health · 5h</small></span></div>
+        <p>Looking for a QA Engineer, 0 to 1 years, Pune or remote. Freshers welcome.</p>
+        <p>Send your resume to hiring@kavach.example</p>
+      </li>
+      <li class="post">
+        <div class="who"><span class="avatar" aria-hidden="true">RI</span><span><b>Rohit Iyer</b><small>Software developer · 6h</small></span></div>
+        <p>Three things I wish I had known before my first code review. Number one: small changes get read properly.</p>
+      </li>
+      <li class="post" data-hiring>
+        <span class="mark"><svg class="i" aria-hidden="true"><use href="#check"/></svg>Collected</span>
+        <div class="who"><span class="avatar" aria-hidden="true">PR</span><span><b>Priya Raman</b><small>Founder, Saral Freight · 8h</small></span></div>
+        <p>Frontend Developer Intern wanted at Saral Freight, Indiranagar, Bengaluru. React and TypeScript.</p>
+        <p>₹25,000 a month. Link to apply in the comments.</p>
+      </li>
+      <li class="post">
+        <div class="who"><span class="avatar" aria-hidden="true">AK</span><span><b>Aditi Kulkarni</b><small>MBA student · 9h</small></span></div>
+        <p>Throwback to the college fest. The sound system survived, barely.</p>
+      </li>
+    </ol>
+
+    <div class="chapter" id="ch-send" data-stage="send">
+      <h3>Tick the ones you want. Press Send.</h3>
+      <p>Nothing leaves your browser until then. The posts go to your Pending posts page.</p>
+    </div>
+  </div>
+
+  <aside class="dock" aria-label="Example of the JobVault popup">
+    <div class="dock-inner">
+      <div class="panel active" data-panel="popup">
+        <div class="toolbar-strip" aria-hidden="true">
+          <span class="address"></span>
+          <span class="ext-icon"><svg class="i"><use href="#vault"/></svg><span class="badge" data-n="3">3</span></span>
+        </div>
+        <div class="popup">
+          <div class="p-head"><b>JobVault</b><span class="pb">Stop scan</span></div>
+          <div class="p-bar">
+            <span class="left"><span class="ext-icon" aria-hidden="true"><svg class="i"><use href="#vault"/></svg></span><span class="count"><span data-count>3</span> collected</span></span>
+            <span class="pb">Select all</span>
+          </div>
+          <ul class="rows">
+            <li class="row ticked"><span class="box" aria-hidden="true"><svg class="i"><use href="#check"/></svg></span><span class="row-text"><span>"We're hiring a Backend Intern in Bengaluru (hybrid). Node.js and MongoDB…"</span><small>Post by Meera Nair</small></span><span class="row-x" aria-hidden="true">×</span></li>
+            <li class="row ticked"><span class="box" aria-hidden="true"><svg class="i"><use href="#check"/></svg></span><span class="row-text"><span>"Looking for a QA Engineer, 0 to 1 years, Pune or remote. Freshers welcome…"</span><small>Post by Farhan Sheikh</small></span><span class="row-x" aria-hidden="true">×</span></li>
+            <li class="row ticked latest"><span class="box" aria-hidden="true"><svg class="i"><use href="#check"/></svg></span><span class="row-text"><span>"Frontend Developer Intern wanted at Saral Freight, Indiranagar, Bengaluru…"</span><small>Post by Priya Raman</small></span><span class="row-x" aria-hidden="true">×</span></li>
+            <li class="empty">Scanning. Scroll and job posts appear here.</li>
+          </ul>
+          <div class="p-actions"><span class="pb primary" data-send aria-disabled="false">Send 3 to JobVault</span><span class="pb">Clear list</span></div>
+          <div class="p-foot"><span class="pb">Open Pending posts</span></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="part2">
+    <div class="chapter" id="ch-review" data-stage="review">
+      <h3>Check what was read, then add it.</h3>
+      <p>JobVault reads each post with your own Gemini key. A detail the post doesn't state stays empty. Nothing is published before you add it.</p>
+      <div class="panel" data-panel="review">
+        <p class="panel-title">Pending posts <span>Sent 3. Reviewing 1 of 3</span></p>
+        <div class="sheet">
+          <p class="ai-note">AI filled in these details. Check each one.</p>
+          <div class="field"><span class="flabel">Job title</span><span class="input">Backend Intern</span></div>
+          <div class="two">
+            <div class="field"><span class="flabel">Company</span><span class="input">Tilegrid Labs</span></div>
+            <div class="field"><span class="flabel">Location</span><span class="input">Bengaluru</span></div>
+          </div>
+          <div class="two">
+            <div class="field"><span class="flabel">Stipend</span><span class="input">₹30,000/month</span></div>
+            <div class="field"><span class="flabel">Apply by</span><span class="input">10 Jan 2027</span></div>
+          </div>
+          <div class="field"><span class="flabel">Skills</span><span class="chips"><span class="chip">Node.js</span><span class="chip">MongoDB</span></span></div>
+          <div class="field"><span class="flabel">Who can see it</span>
+            <span class="seg"><span><svg class="i" aria-hidden="true"><use href="#globe"/></svg>Public</span><span><svg class="i" aria-hidden="true"><use href="#users"/></svg>Community</span><span class="on"><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Private</span></span>
+          </div>
+          <span class="fake-btn">Add job</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapter" id="ch-track" data-stage="track">
+      <h3>Save it and follow it to an answer.</h3>
+      <p>A saved job starts as Saved in your tracker. Move it along as things happen. Your status and notes are only yours.</p>
+      <div class="panel" data-panel="track">
+        <p class="panel-title">Tracker <span>Your applications</span></p>
+        <div class="sheet">
+          <div class="trow"><b>Backend Intern</b><span class="tab t-saved"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg>Saved</span><small>Tilegrid Labs · Bengaluru · deadline 10 Jan</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section ext">
+  <div class="wrap ext-grid">
+    <div>
+      <h3>The extension, start to finish</h3>
+      <p class="lede">For Chrome and Brave on a computer. You download it from JobVault and add it by hand.</p>
+      <ul class="facts">
+        <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>It doesn't click, scroll or change the page.</li>
+        <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>It collects only while the scan is on.</li>
+        <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>A post is sent only when you press Send.</li>
+        <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>Reading posts and links needs your own Gemini API key.</li>
+      </ul>
+    </div>
+    <ol class="steps">
+      <li><h4>Get the extension</h4><p>Sign in, open <span class="kbd">Get the extension</span>, download and unzip it, then choose <span class="kbd">Load unpacked</span> on your browser's extensions page.</p></li>
+      <li><h4>Start the scan</h4><p>Open the popup and press <span class="kbd">Start scan</span>. It stays on until you press <span class="kbd">Stop scan</span>.</p></li>
+      <li><h4>Scroll as you usually do</h4><p>Job posts collect in the popup. The number on the toolbar icon shows how many.</p></li>
+      <li><h4>Tick and send</h4><p>Tick the posts you want and press <span class="kbd">Send</span>. Remove any that aren't for you.</p></li>
+      <li><h4>Review in Pending posts</h4><p>Fill in anything missing, choose who can see each job, then add it.</p></li>
+    </ol>
+  </div>
+</div>
+</section>
+
+<!-- 4. why: the maker's own story -->
+<section class="section why-built on-vault" id="why" aria-labelledby="why-title">
+  <div class="wrap why-grid">
+    <div class="story">
+      <h2 id="why-title">Why I built this</h2>
+      <p class="story-lead">We'd find an internship on LinkedIn or some website, share it with friends on WhatsApp, and then forget about it.</p>
+      <p>Nothing was organised. The link sat in the chat, and the chat moved on.</p>
+      <p>I wanted tracking jobs and sharing them with friends to happen in one place. So in JobVault you make a community with your friends and share jobs there. Bookmark one you like and it goes into your own tracker.</p>
+    </div>
+    <figure class="chat" data-scene="chat">
+      <figcaption>A group chat you may recognise</figcaption>
+      <ol>
+        <li class="day">Monday</li>
+        <li class="msg key"><b>Arjun</b>Found this internship, looks good<span class="lnk">careers.tilegrid.example/jobs/142</span></li>
+        <li class="msg me"><b>You</b>Nice, I'll apply tonight</li>
+        <li class="msg"><b>Riya</b>Who has the DBMS notes?</li>
+        <li class="msg"><b>Dev</b>Match at 6?</li>
+        <li class="day">Two weeks later</li>
+        <li class="msg me"><b>You</b>Does anyone still have that internship link?</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- 5. features -->
+<section class="section" id="features" aria-labelledby="feat-title">
+  <div class="wrap">
+    <h2 id="feat-title">Share, track and find jobs</h2>
+    <p class="lede">Instead of a spreadsheet of applications and links lost in a group chat.</p>
+
+    <div class="communities">
+      <div>
+        <h3>Communities for your batch, club or friends</h3>
+        <p>Send one invite link. People ask to join and an admin or moderator approves them. A number shows what's new.</p>
+        <p>Share a job once and everyone inside can see it, search for it and save it to their own tracker.</p>
+        <p>Pick moderators to help you run it, and decide who can share: everyone, or only you and the moderators.</p>
+      </div>
+      <div class="cstack" data-scene="community">
+        <div class="sheet">
+          <b>Invite people</b>
+          <div class="linkline">
+            <span class="input">jobvault.example/invite/7Qm2xD</span>
+            <span class="pill-btn solid"><svg class="i" aria-hidden="true"><use href="#copy"/></svg><span class="swap"><span>Copy link</span><span aria-hidden="true">Copied</span></span></span>
+          </div>
+        </div>
+        <div class="sheet person">
+          <span class="avatar" aria-hidden="true">NK</span>
+          <div><b>Nikhil Kumar</b><small>Asked to join</small></div>
+          <span class="pill-btn solid"><span class="swap"><span>Approve</span><span aria-hidden="true">Approved</span></span></span>
+        </div>
+        <div class="sheet person">
+          <div><b>Backend Intern</b><small>Tilegrid Labs · shared by Arjun</small></div>
+          <span class="pill-btn keep"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg><span class="swap"><span>Save</span><span aria-hidden="true">Saved</span></span></span>
+        </div>
+        <div class="sheet">
+          <b>Who can share jobs</b>
+          <div class="opts"><span class="on"><i></i>Everyone</span><span><i></i>Only the admin and moderators</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tracker" data-scene="tracker">
+      <ul class="stagebar" aria-label="The seven statuses, with example counts">
+        <li class="tab t-saved"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg>Saved <b>2</b></li>
+        <li class="tab t-applied"><svg class="i" aria-hidden="true"><use href="#send"/></svg>Applied <b>1</b></li>
+        <li class="tab t-assess"><svg class="i" aria-hidden="true"><use href="#clip"/></svg>Assessment <b>1</b></li>
+        <li class="tab t-interview"><svg class="i" aria-hidden="true"><use href="#chat"/></svg>Interview <b>1</b></li>
+        <li class="tab t-offer"><svg class="i" aria-hidden="true"><use href="#trophy"/></svg>Offer <b>1</b></li>
+        <li class="tab t-rejected"><svg class="i" aria-hidden="true"><use href="#slash"/></svg>Rejected <b>1</b></li>
+        <li class="tab t-withdrawn"><svg class="i" aria-hidden="true"><use href="#undo"/></svg>Withdrawn <b>0</b></li>
+      </ul>
+      <div class="table">
+        <table>
+          <thead><tr><th scope="col">Job position</th><th scope="col">Company</th><th scope="col">Pay</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Deadline</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Backend Intern</th><td>Tilegrid Labs</td><td>₹30,000/month</td><td>Bengaluru</td><td class="st"><span class="tab t-saved"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg>Saved</span></td><td>10 Jan 2027</td></tr>
+            <tr><th scope="row">Data Analyst Intern</th><td>Nimbu Analytics</td><td>₹20,000/month</td><td>Remote</td><td class="st"><span class="tab t-applied"><svg class="i" aria-hidden="true"><use href="#send"/></svg>Applied</span></td><td>4 Jan 2027</td></tr>
+            <tr><th scope="row">Frontend Developer Intern</th><td>Saral Freight</td><td>₹25,000/month</td><td>Bengaluru</td><td class="st"><span class="tab t-assess"><svg class="i" aria-hidden="true"><use href="#clip"/></svg>Assessment</span></td><td>31 Dec 2026</td></tr>
+            <tr><th scope="row">Graduate Engineer Trainee</th><td>Orbit Motors</td><td>₹6 LPA</td><td>Chennai</td><td class="st"><span class="tab t-interview"><svg class="i" aria-hidden="true"><use href="#chat"/></svg>Interview</span></td><td>Not stated</td></tr>
+            <tr><th scope="row">QA Engineer</th><td>Kavach Health</td><td>Not stated</td><td>Pune</td><td class="st"><span class="tab t-offer"><svg class="i" aria-hidden="true"><use href="#trophy"/></svg>Offer</span></td><td>Not stated</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption"><strong>Tracker.</strong> Search and sort every column, filter by status, change several rows at once, and keep private notes on each application.</p>
+    </div>
+
+    <div class="more">
+      <div class="entry">
+        <h3>Add from a link</h3>
+        <p>Paste a job link. JobVault reads the page with your Gemini key and shows the details for you to review. You can also type a job in by hand.</p>
+        <div class="frag" data-scene="link">
+          <div class="linkform">
+            <span class="input"><svg class="i" aria-hidden="true"><use href="#link"/></svg><span class="url">https://careers.tilegrid.example/jobs/142</span></span>
+            <span class="pill-btn solid">Read the posting</span>
+          </div>
+          <ul class="stages">
+            <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>Waiting in line</li>
+            <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>Checking the address</li>
+            <li><svg class="i" aria-hidden="true"><use href="#check"/></svg>Opening the page</li>
+            <li class="last"><svg class="i" aria-hidden="true"><use href="#check"/></svg>Reading the job details</li>
+          </ul>
+        </div>
+      </div>
+      <div class="entry">
+        <h3>Public, community or private</h3>
+        <p>Choose for each job. Public is for every signed-in user, community for members of the communities you tick, private for you alone.</p>
+        <div class="frag" data-scene="seg"><span class="seg"><span><svg class="i" aria-hidden="true"><use href="#globe"/></svg>Public</span><span class="on"><svg class="i" aria-hidden="true"><use href="#users"/></svg>Community</span><span><svg class="i" aria-hidden="true"><use href="#lock"/></svg>Private</span></span></div>
+      </div>
+      <div class="entry wide">
+        <h3>Explore public jobs</h3>
+        <p>Search by keyword and narrow by department, work mode, experience, location, job type, salary, stipend, duration, skills and date posted.</p>
+        <div class="frag" data-scene="filters">
+          <div class="filterbar">
+            <span class="filter search"><svg class="i" aria-hidden="true"><use href="#search"/></svg>Title, company or skill</span>
+            <span class="filter set">Work mode: Hybrid <svg class="i" aria-hidden="true"><use href="#chev"/></svg></span>
+            <span class="filter set">Location: Bengaluru <svg class="i" aria-hidden="true"><use href="#chev"/></svg></span>
+            <span class="filter">Stipend <svg class="i" aria-hidden="true"><use href="#chev"/></svg></span>
+            <span class="filter">Date posted <svg class="i" aria-hidden="true"><use href="#chev"/></svg></span>
+            <span class="filter">Closing soonest <svg class="i" aria-hidden="true"><use href="#chev"/></svg></span>
+          </div>
+          <div class="jobline filters-job"><span><b>Backend Intern</b><small>Tilegrid Labs · Bengaluru · ₹30,000/month</small></span><span class="pill-btn"><svg class="i" aria-hidden="true"><use href="#bookmark"/></svg>Save</span></div>
+        </div>
+      </div>
+      <div class="entry">
+        <h3>For you</h3>
+        <p>Set your preferences, add a resume if you like, and JobVault scores the jobs you can see with your Gemini key. Only you see the results.</p>
+        <div class="frag jobline" data-scene="score"><span><b>Frontend Developer Intern</b><small>Strong match · Saral Freight</small></span><span class="score">86%</span></div>
+      </div>
+      <div class="entry">
+        <h3>HR contacts</h3>
+        <p>Emails and phone numbers written in job posts, listed by company. Tap to copy.</p>
+        <div class="frag jobline" data-scene="copy"><span><b>Kavach Health</b><small>hiring@kavach.example</small></span><span class="pill-btn"><svg class="i" aria-hidden="true"><use href="#copy"/></svg><span class="swap"><span>Copy</span><span aria-hidden="true">Copied</span></span></span></div>
+      </div>
+      <div class="entry wide">
+        <h3>On your phone</h3>
+        <p>Install JobVault from the browser menu. On Android it shows up in the Share menu, so a shared link lands on the Add job page. The extension itself is for computers.</p>
+        <div class="frag phonebar" aria-hidden="true" data-scene="phone">
+          <span class="round"><svg class="i"><use href="#user"/></svg></span>
+          <span class="bar"><span><svg class="i"><use href="#table"/></svg>Tracker</span><span><svg class="i"><use href="#compass"/></svg>Explore</span><span><svg class="i"><use href="#spark"/></svg>For you</span><span><svg class="i"><use href="#users"/></svg>Communities</span></span>
+          <span class="round solid"><svg class="i"><use href="#plus"/></svg></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. architecture -->
+<section class="section arch" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title">How it works</h2>
+    <p class="lede">The API never opens a web page. It saves a task, queues its id and answers at once. A separate worker does the slow reading, and you confirm the result.</p>
+
+    <div class="route-track">
+    <div class="route-pin">
+    <div class="paths" role="tablist" aria-label="How the job arrives">
+      <button type="button" role="tab" id="tab-link" aria-selected="true" aria-controls="path-view path-steps" data-path="link"><svg class="i" aria-hidden="true"><use href="#link"/></svg>Paste a link</button>
+      <button type="button" role="tab" id="tab-ext" aria-selected="false" aria-controls="path-view path-steps" tabindex="-1" data-path="ext"><svg class="i" aria-hidden="true"><use href="#vault"/></svg>Extension</button>
+    </div>
+
+    <div id="path-view" role="tabpanel" aria-labelledby="tab-link">
+      <svg class="diagram" data-path="link" viewBox="0 0 1040 540" role="img" aria-label="Diagram: the web app and the extension send to the API. The API saves a task in MongoDB and queues its id in Redis. A separate worker takes the id, reads the job page or the captured text, asks Gemini, and saves a draft in MongoDB.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d6c5c"/></marker>
+          <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d99a5b"/></marker>
+        </defs>
+
+        <!-- base edges -->
+        <g>
+          <path class="edge" data-only="link" marker-end="url(#a)" d="M230 90H262V190H329"/>
+          <!-- shared route -->
+          <path class="edge route" marker-end="url(#r)" d="M230 270H262V213H329" data-s="1,9"/>
+          <path class="edge route" marker-end="url(#r)" d="M420 160V101" data-s="2,2"/>
+          <path class="edge route" marker-end="url(#r)" d="M510 213H599" data-s="3,3"/>
+          <path class="edge route" marker-end="url(#r)" d="M710 252V369" data-s="4,4"/>
+          <path class="edge route" marker-end="url(#r)" d="M560 450H491" data-s="6,6"/>
+          <path class="edge route" marker-end="url(#r)" d="M820 390H852V60H511" data-s="7,7"/>
+        </g>
+        <!-- paste a link -->
+        <g data-only="link">
+          <path class="edge route dash" marker-end="url(#r)" d="M370 266V340H130V316" data-s="8,8"/>
+          <path class="edge route" marker-end="url(#r)" d="M820 440H879" data-s="5,0"/>
+        </g>
+        <!-- extension -->
+        <g data-only="ext">
+          <path class="edge route" marker-end="url(#r)" d="M230 90H262V190H329" data-s="0,1"/>
+          <path class="edge route dash" marker-end="url(#r)" d="M370 266V340H130V316" data-s="8,8"/>
+          <path class="edge" stroke-dasharray="6 5" d="M820 440H879"/>
+        </g>
+
+        <!-- nodes -->
+        <g class="node dim-link"><rect x="30" y="50" width="200" height="80" rx="8"/><text x="46" y="84">Browser extension</text><text class="sub" x="46" y="108">Chrome and Brave</text></g>
+        <g class="node"><rect x="30" y="236" width="200" height="80" rx="8"/><text x="46" y="270">Web app</text><text class="sub" x="46" y="294">React</text></g>
+        <g class="node"><rect x="330" y="160" width="180" height="106" rx="8"/><text x="346" y="200">API</text><text class="sub" x="346" y="224">Express</text><text class="sub" x="346" y="244">creates jobs</text></g>
+        <g class="node"><rect x="330" y="20" width="180" height="80" rx="8"/><text x="346" y="54">MongoDB Atlas</text><text class="sub" x="346" y="78">tasks, drafts, jobs</text></g>
+        <g class="node"><rect x="600" y="174" width="220" height="78" rx="8"/><text x="616" y="208">Redis queue</text><text class="sub" x="616" y="232">BullMQ, task ids only</text></g>
+        <g class="node"><rect x="560" y="370" width="260" height="150" rx="8"/><text x="576" y="398">Extraction worker</text><text class="sub" x="576" y="418">a separate process</text>
+          <rect class="inner" x="576" y="430" width="228" height="34" rx="6"/><text class="sub" x="588" y="452">Playwright + Chromium</text>
+          <rect class="inner" x="576" y="472" width="228" height="34" rx="6"/><text class="sub" x="588" y="494">Guarded proxy</text></g>
+        <g class="node dim-ext"><rect x="880" y="400" width="140" height="80" rx="8"/><text x="894" y="434">Job page</text><text class="sub" x="894" y="458">on the web</text></g>
+        <g class="node"><rect x="290" y="410" width="200" height="80" rx="8"/><text x="306" y="444">Gemini</text><text class="sub" x="306" y="468">with your own key</text></g>
+
+        <!-- edge labels -->
+        <text class="elabel" data-only="link" x="134" y="364">progress: Server-Sent Events</text>
+        <text class="elabel" data-only="ext" x="134" y="364">Pending posts refreshes itself</text>
+        <text class="elabel" data-only="ext" x="30" y="152">up to 10 posts a request</text>
+        <text class="elabel" x="866" y="200">draft saved</text>
+        <text class="elabel" data-only="ext" x="866" y="514">usually not opened</text>
+
+        <!-- step numbers -->
+        <g data-only="link">
+          <g class="num" data-n="1" transform="translate(296 213)"><circle r="12"/><text y="4.5">1</text></g>
+          <g class="num" data-n="5" transform="translate(866 440)"><circle r="12"/><text y="4.5">5</text></g>
+          <g class="num" data-n="8" transform="translate(250 340)"><circle r="12"/><text y="4.5">8</text></g>
+        </g>
+        <g data-only="ext">
+          <g class="num" data-n="1" transform="translate(262 140)"><circle r="12"/><text y="4.5">1</text></g>
+          <g class="num" data-n="5" transform="translate(560 370)"><circle r="12"/><text y="4.5">5</text></g>
+          <g class="num" data-n="8" transform="translate(250 340)"><circle r="12"/><text y="4.5">8</text></g>
+        </g>
+        <circle class="packet" r="8" cx="0" cy="0" aria-hidden="true"/>
+        <g class="num" data-n="9" transform="translate(262 243)"><circle r="12"/><text y="4.5">9</text></g>
+        <g class="num" data-n="2" transform="translate(420 130)"><circle r="12"/><text y="4.5">2</text></g>
+        <g class="num" data-n="3" transform="translate(552 213)"><circle r="12"/><text y="4.5">3</text></g>
+        <g class="num" data-n="4" transform="translate(710 310)"><circle r="12"/><text y="4.5">4</text></g>
+        <g class="num" data-n="6" transform="translate(525 450)"><circle r="12"/><text y="4.5">6</text></g>
+        <g class="num" data-n="7" transform="translate(852 236)"><circle r="12"/><text y="4.5">7</text></g>
+      </svg>
+      <p class="route-now" aria-hidden="true"></p>
+    </div>
+    </div>
+    </div>
+
+    <div id="path-steps">
+      <ol class="flow" data-path="link">
+        <li><span class="n" aria-hidden="true">1</span><span class="nodes"><span class="nd">Web app (React) or extension</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">API (Express)</span></span>
+          <p class="v" data-v="link"><b>Link:</b> you paste a job link in the web app.</p>
+          <p class="v" data-v="ext"><b>Extension:</b> you press Send; up to 10 posts go in one request.</p></li>
+        <li><span class="n" aria-hidden="true">2</span><span class="nodes"><span class="nd">API (Express)</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">MongoDB Atlas</span></span><p class="v">The API validates the request and saves a task.</p></li>
+        <li><span class="n" aria-hidden="true">3</span><span class="nodes"><span class="nd">API (Express)</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">Redis queue (BullMQ)</span></span><p class="v">It puts the task id in the queue and answers at once.</p></li>
+        <li><span class="n" aria-hidden="true">4</span><span class="nodes"><span class="nd">Redis queue (BullMQ)</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">Extraction worker</span></span><p class="v">The worker takes the id and checks the task again, including any address.</p></li>
+        <li><span class="n" aria-hidden="true">5</span><span class="nodes"><span class="nd">Worker</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">job page or captured text</span></span>
+          <p class="v" data-v="link"><b>Link:</b> the worker opens the page in Playwright and Chromium, through a guarded proxy.</p>
+          <p class="v" data-v="ext"><b>Extension:</b> it reads the captured text and usually opens no page.</p></li>
+        <li><span class="n" aria-hidden="true">6</span><span class="nodes"><span class="nd">Worker</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">Gemini</span></span><p class="v">Gemini reads it. Code drops any value that isn't on the page.</p></li>
+        <li><span class="n" aria-hidden="true">7</span><span class="nodes"><span class="nd">Worker</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">MongoDB Atlas</span></span><p class="v">The worker saves a draft. It never creates jobs.</p></li>
+        <li><span class="n" aria-hidden="true">8</span><span class="nodes"><span class="nd">API (Express)</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">web app</span></span>
+          <p class="v" data-v="link"><b>Link:</b> progress reaches the browser by Server-Sent Events.</p>
+          <p class="v" data-v="ext"><b>Extension:</b> Pending posts refreshes itself.</p></li>
+        <li><span class="n" aria-hidden="true">9</span><span class="nodes"><span class="nd">You</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">API (Express)</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <span class="nd">MongoDB Atlas</span></span><p class="v">You review and confirm. Only then does the API create the job.</p></li>
+      </ol>
+    </div>
+
+    <div class="why">
+      <div><h3>The worker is separate from the API</h3><p>A slow or crashing page can't hold up anyone's requests. The two only talk through Redis.</p></div>
+      <div><h3>Private addresses are blocked at every hop</h3><p>The address is checked on arrival, again in the worker and on every redirect. The proxy connects only to a public address it has checked.</p></div>
+      <div><h3>Server-Sent Events, not WebSockets</h3><p>Progress only flows from server to browser, so plain HTTP is enough and the same sign-in checks apply. If the stream drops, the page asks again.</p></div>
+      <div><h3>A shared job and your application are separate</h3><p>Many people can save one job. Your status and notes never show on it.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. closing -->
+<section class="close on-vault" aria-labelledby="close-title">
+  <div class="wrap close-grid">
+    <div>
+    <h2 id="close-title">Keep the next one you scroll past.</h2>
+    <p>Sign in with Google, then get the extension. Add a Gemini key when you want JobVault to read posts and links for you.</p>
+    <a class="btn btn-lg" href="/login" data-signin>Sign in</a>
+    </div>
+    <div class="reel" aria-hidden="true" data-scene="reel">
+      <div class="strip">
+        <div class="blank"><i></i><i></i><i></i></div>
+        <div class="blank"><i></i><i></i></div>
+        <div class="post caught"><span class="mark">Collected</span><b>Backend Intern</b><small>Tilegrid Labs · Bengaluru, hybrid</small></div>
+        <div class="blank"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<aside aria-label="Preview options"><button type="button" class="mode-switch">Preview in dark</button></aside>
+
+<footer>
+  <div class="wrap">
+    <span class="brand"><svg class="i" aria-hidden="true"><use href="#vault"/></svg>JobVault</span>
+    <span>Not affiliated with LinkedIn or WhatsApp. People, companies and posts shown here are made up.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  /* mockup only: the sign-in route does not exist in this file */
+  var note = document.querySelector('.signin-note'), noteTimer;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-signin]')) return;
+    e.preventDefault();
+    note.textContent = 'In the real site this opens the sign-in page';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { note.textContent = ''; }, 3500);
+  });
+
+  /* the drawer: the chosen folder comes to the front, the rest keep their order behind it */
+  var ftabs = [].slice.call(document.querySelectorAll('.ftab'));
+  var folders = [].slice.call(document.querySelectorAll('.folder'));
+  function open(i) {
+    ftabs.forEach(function (t, j) {
+      var depth = (j - i + ftabs.length) % ftabs.length;
+      t.style.setProperty('--d', depth);
+      folders[j].style.setProperty('--d', depth);
+      folders[j].classList.toggle('front', j === i);
+      t.setAttribute('aria-selected', j === i);
+      t.tabIndex = j === i ? 0 : -1;
+    });
+  }
+  document.querySelector('.ftabs').setAttribute('role', 'tablist');
+  ftabs.forEach(function (tab, i) {
+    var record = folders[i].querySelector('.record');
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', record.id);
+    record.setAttribute('role', 'tabpanel');
+    record.setAttribute('aria-labelledby', tab.id);
+    tab.addEventListener('click', function () { open(i); });
+    tab.addEventListener('keydown', function (e) {
+      var n = ftabs.length;
+      var to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      ftabs[to].focus(); open(to);
+    });
+  });
+  open(0);
+
+  /* mockup only: compare light and dark */
+  var mode = document.querySelector('.mode-switch');
+  mode.addEventListener('click', function () {
+    var dark = document.documentElement.getAttribute('data-mode') !== 'dark';
+    document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light');
+    mode.textContent = dark ? 'Preview in light' : 'Preview in dark';
+  });
+
+  /* architecture path tabs */
+  var tabs = [].slice.call(document.querySelectorAll('.paths [role="tab"]'));
+  function pick(tab) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+    });
+    document.querySelector('.diagram').setAttribute('data-path', tab.dataset.path);
+    document.querySelector('.flow').setAttribute('data-path', tab.dataset.path);
+    document.getElementById('path-view').setAttribute('aria-labelledby', tab.id);
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { pick(tab); });
+    tab.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      var next = tabs[(i + d + tabs.length) % tabs.length];
+      next.focus(); pick(next);
+    });
+  });
+
+  /* the scroll demo: state is derived from scroll position, so it reverses cleanly */
+  if (!document.documentElement.classList.contains('live')) return;
+
+  var wide = window.matchMedia('(min-width: 60rem)');
+  var dock = document.querySelector('.dock');
+  var dockInner = dock.querySelector('.dock-inner');
+  var popup = dock.querySelector('[data-panel="popup"]');
+  var review = document.querySelector('[data-panel="review"]');
+  var track = document.querySelector('[data-panel="track"]');
+  var posts = [].slice.call(document.querySelectorAll('[data-hiring]'));
+  var rows = [].slice.call(popup.querySelectorAll('.row'));
+  var list = popup.querySelector('.rows');
+  var send = popup.querySelector('[data-send]');
+  var badge = popup.querySelector('.badge');
+  var counts = popup.querySelectorAll('[data-count]');
+  var chSend = document.getElementById('ch-send');
+  var chReview = document.getElementById('ch-review');
+  var chTrack = document.getElementById('ch-track');
+  var filed = -1, stage = '', queued = false;
+
+  function place() {
+    if (wide.matches) { dockInner.appendChild(review); dockInner.appendChild(track); }
+    else { chReview.appendChild(review); chTrack.appendChild(track); }
+    stage = '';
+    update();
+  }
+
+  function fly(post, row) {
+    var from = post.querySelector('.mark').getBoundingClientRect();
+    var to = row.getBoundingClientRect();
+    if (from.bottom < 0 || from.top > innerHeight || !document.body.animate) return;
+    var chip = document.createElement('span');
+    chip.className = 'fly';
+    chip.setAttribute('aria-hidden', 'true');
+    chip.textContent = 'Collected';
+    document.body.appendChild(chip);
+    chip.animate([
+      { transform: 'translate(' + from.left + 'px,' + from.top + 'px)', opacity: 1 },
+      { transform: 'translate(' + (to.left + 28) + 'px,' + (to.top + 8) + 'px)', opacity: .9, offset: .85 },
+      { transform: 'translate(' + (to.left + 28) + 'px,' + (to.top + 8) + 'px)', opacity: 0 }
+    ], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = function () { chip.remove(); };
+  }
+
+  function update() {
+    queued = false;
+    var isWide = wide.matches;
+    var line = isWide ? innerHeight * .66 : innerHeight - 190;
+    var n = posts.filter(function (p) { return p.getBoundingClientRect().top + 60 < line; }).length;
+
+    var next = 'collect';
+    if (chSend.getBoundingClientRect().top < innerHeight * (isWide ? .62 : .72)) next = 'send';
+    if (chReview.getBoundingClientRect().top < innerHeight * .45) next = 'review';
+    if (chTrack.getBoundingClientRect().top < innerHeight * .45) next = 'track';
+    if (next !== 'collect') n = posts.length;
+
+    if (n === filed && next === stage) return;
+    var added = filed >= 0 && n === filed + 1;
+
+    posts.forEach(function (p, i) { p.classList.toggle('filed', i < n); });
+    rows.forEach(function (r, i) {
+      r.classList.toggle('pending', i >= n);
+      r.classList.toggle('latest', i === n - 1);
+      r.classList.toggle('ticked', next !== 'collect');
+    });
+    list.classList.toggle('is-empty', n === 0);
+    counts.forEach(function (c) { c.textContent = n; });
+    badge.textContent = n;
+    badge.setAttribute('data-n', n);
+    var ticked = next === 'collect' ? 0 : n;
+    send.textContent = 'Send ' + ticked + ' to JobVault';
+    send.setAttribute('aria-disabled', ticked === 0);
+    dock.classList.toggle('sending', next !== 'collect');
+
+    var active = isWide && next === 'review' ? review : isWide && next === 'track' ? track : popup;
+    [popup, review, track].forEach(function (panel) {
+      panel.classList.toggle('active', !isWide || panel === active);
+    });
+
+    if (added && next === 'collect') fly(posts[n - 1], isWide ? rows[n - 1] : list);
+    filed = n; stage = next;
+  }
+
+  function onScroll() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll, { passive: true });
+  wide.addEventListener('change', function () { filed = -1; place(); });
+  place();
+})();
+</script>
+<script>
+/* Scroll-driven motion: one pass per frame reads positions, then writes states. */
+(function () {
+  if (!document.documentElement.classList.contains('live')) return;
+  function all(sel, root) { return [].slice.call((root || document).querySelectorAll(sel)); }
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function part(p, a, b) { return clamp((p - a) / (b - a)); }
+  function on(el, name, yes) { el.classList.toggle(name, yes); }
+  var head = document.querySelector('.header');
+
+  /* each scene draws itself for a progress p from 0 to 1 */
+  var draw = {
+    chat: function (el) {
+      var items = all('li', el), when = [0, .06, .2, .34, .46, .66, .78];
+      return function (p) {
+        items.forEach(function (li, i) { on(li, 'out', p < when[i]); on(li, 'old', i < 5 && p > .58 && p < .95); });
+      };
+    },
+    community: function (el) {
+      var cards = all('.sheet', el), buttons = all('.pill-btn', el);
+      return function (p) {
+        cards.forEach(function (c, i) { on(c, 'out', p < .02 + i * .1); });
+        buttons.forEach(function (b, i) { on(b, 'done', p >= .5 + i * .2); });
+      };
+    },
+    tracker: function (el) {
+      var row = el.querySelector('tbody tr'), cell = row.querySelector('.st'), bar = all('.stagebar .tab', el);
+      var base = bar.map(function (b) { return +b.querySelector('b').textContent; }), shown = 0;
+      return function (p) {
+        var to = Math.min(3, Math.floor(p * 4.4));
+        on(row, 'moving', p > .08 && p < .97);
+        bar.forEach(function (b, i) { on(b, 'hit', to > 0 && i === to && p < .97); });
+        if (to === shown) return;
+        shown = to;
+        bar.forEach(function (b, i) { b.querySelector('b').textContent = base[i] - (i === 0) + (i === to); });
+        var chip = bar[to].cloneNode(true), span = document.createElement('span');
+        chip.querySelector('b').remove(); chip.classList.remove('hit');
+        span.className = chip.className + ' flip';
+        span.innerHTML = chip.innerHTML.trim();
+        cell.replaceChildren(span);
+      };
+    },
+    link: function (el) {
+      var url = el.querySelector('.url'), button = el.querySelector('.pill-btn'), steps = all('.stages li', el);
+      return function (p) {
+        url.style.clipPath = 'inset(0 ' + 100 * (1 - part(p, 0, .4)) + '% 0 0)';
+        on(button, 'done', p > .44);
+        var n = part(p, .48, .98) * steps.length;
+        steps.forEach(function (li, i) { on(li, 'ok', n >= i + 1); on(li, 'now', n > i && n < i + 1); });
+      };
+    },
+    seg: function (el) {
+      var options = all('.seg>span', el);
+      return function (p) { var n = p < .4 ? 2 : p < .75 ? 0 : 1; options.forEach(function (s, i) { on(s, 'on', i === n); }); };
+    },
+    filters: function (el) {
+      var sets = all('.filter.set', el), job = el.querySelector('.filters-job');
+      return function (p) { sets.forEach(function (f, i) { on(f, 'set', p > .35 + i * .2); }); on(job, 'out', p < .75); };
+    },
+    score: function (el) {
+      var out = el.querySelector('.score');
+      return function (p) { out.textContent = Math.round(86 * part(p, .1, .95)) + '%'; };
+    },
+    copy: function (el) { var b = el.querySelector('.pill-btn'); return function (p) { on(b, 'done', p > .7); }; },
+    phone: function (el) { var b = el.querySelector('.round.solid'); return function (p) { on(b, 'hit', p > .6); }; },
+    reel: function (el) {
+      var strip = el.querySelector('.strip'), mark = el.querySelector('.mark');
+      return function (p) { strip.style.setProperty('--ty', (6 - 15 * part(p, 0, .85)) + 'rem'); on(mark, 'out', p < .85); };
+    }
+  };
+
+  /* how far a scene is: from entering at the bottom to resting in the middle of the window */
+  function progress(rect, vh, bar, left) {
+    var from = vh * .88, to = Math.max(bar + 24, (vh - rect.height) / 2);
+    to = Math.max(to, rect.top - left);            /* the page may end before it gets there */
+    return clamp((from - rect.top) / Math.max(1, from - to));
+  }
+  /* a held scene: starts on the way in and is finished a little before it lets go */
+  function held(track, vh, bar) {
+    var spare = track.height - (vh - bar);
+    return clamp((vh * .55 - track.top) / (vh * .55 - bar + spare * .88));
+  }
+
+  var scenes = all('[data-scene]').map(function (el) { return { el: el, draw: draw[el.dataset.scene](el), last: -1 }; });
+  var why = document.querySelector('.why-built'), whyGrid = why.querySelector('.why-grid');
+
+  /* the request on its route */
+  var svg = document.querySelector('.diagram'), packet = svg.querySelector('.packet');
+  var track = document.querySelector('.route-track'), pin = document.querySelector('.route-pin'), now = document.querySelector('.route-now');
+  var edges = all('[data-s]', svg), nums = all('.num', svg), steps = all('.flow li');
+  var routeAt = '';
+  function drawRoute(x) {
+    var path = svg.getAttribute('data-path'), col = path === 'link' ? 0 : 1, n = Math.min(9, Math.floor(x) + 1);
+    if (x <= 0) n = 0;
+    var current = edges.filter(function (e) { return +e.dataset.s.split(',')[col] === n && e.getClientRects().length; })[0];
+    if (routeAt !== path + n) {
+      routeAt = path + n;
+      edges.forEach(function (e) { on(e, 'lit', +e.dataset.s.split(',')[col] <= n); });
+      nums.forEach(function (e) { on(e, 'lit', +e.dataset.n <= n); });
+      var li = steps[Math.max(0, n - 1)], text = li.querySelector('.v[data-v="' + path + '"]') || li.querySelector('.v');
+      var words = text.cloneNode(true), label = words.querySelector('b'), badge = document.createElement('b');
+      if (label) label.remove();
+      words = words.textContent.trim(); badge.textContent = Math.max(1, n);
+      now.replaceChildren(badge, words.charAt(0).toUpperCase() + words.slice(1));
+    }
+    var moving = current && x > 0 && x < 9;
+    packet.style.opacity = moving ? 1 : 0;
+    if (moving) {
+      var pt = current.getPointAtLength(current.getTotalLength() * Math.min(1, (x % 1) / .8));
+      packet.setAttribute('cx', pt.x); packet.setAttribute('cy', pt.y);
+    }
+  }
+
+  /* titles and texts; the opening is already on screen, so it only fades out */
+  var texts = all([
+    '.hero h1', '.hero-copy p', '.ext-intro h2', '.ext-intro .lede', '.demo-note', '.chapter>h3', '.chapter>p',
+    '.ext-grid h3', '.ext-grid .lede', '.facts li', '.steps li', '.story>*', '.chat figcaption',
+    '#features .wrap>h2', '#features .wrap>.lede', '.communities h3', '.communities p', '.caption', '.entry>h3', '.entry>p',
+    '.arch .wrap>h2', '.arch .wrap>.lede', '.flow .nodes', '.flow .v', '.why h3', '.why p', '.close h2', '.close p'
+  ].join(',')).map(function (el) { el.setAttribute('data-fade', ''); return { el: el, hero: !!el.closest('.hero'), y: 0, key: '' }; });
+
+  var queued = false;
+  function frame() {
+    queued = false;
+    var vh = innerHeight, bar = head.offsetHeight;
+    var left = document.documentElement.scrollHeight - vh - scrollY;
+    /* read */
+    var whyHeld = getComputedStyle(whyGrid).position === 'sticky', pinHeld = getComputedStyle(pin).position === 'sticky';
+    var ps = scenes.map(function (s) {
+      var rect = s.el.getBoundingClientRect();
+      if (!rect.height) return s.last;
+      return s.el.dataset.scene === 'chat' && whyHeld ? held(why.getBoundingClientRect(), vh, bar) : progress(rect, vh, bar, left);
+    });
+    var wide = svg.getClientRects().length > 0;
+    var x = 9 * (pinHeld ? held(track.getBoundingClientRect(), vh, bar) : wide ? progress(svg.getBoundingClientRect(), vh, bar, left) : 0);
+    var stepsLit = steps.map(function (li) { return li.getBoundingClientRect().top < vh * .72; });
+    var fades = texts.map(function (t) {
+      var rect = t.el.getBoundingClientRect(), top = rect.top - t.y, bottom = rect.bottom - t.y;
+      var end = Math.max(vh * .8, top - left);
+      var come = t.hero ? 1 : clamp((vh * .98 - top) / Math.max(1, vh * .98 - end));
+      if (top - left >= vh * .97) come = 1;
+      var go = clamp((bottom - bar) / (vh * .13));
+      return [Math.min(come, go), (1 - come) * 28 - (1 - go) * 14];
+    });
+    /* write */
+    scenes.forEach(function (s, i) { if (ps[i] !== s.last) { s.last = ps[i]; s.draw(ps[i]); } });
+    drawRoute(x);
+    steps.forEach(function (li, i) { on(li, 'lit', stepsLit[i]); });
+    texts.forEach(function (t, i) {
+      var key = fades[i][0].toFixed(3) + '|' + fades[i][1].toFixed(1);
+      if (key === t.key) return;
+      t.key = key; t.y = +fades[i][1].toFixed(1);
+      t.el.style.setProperty('--o', fades[i][0].toFixed(3));
+      t.el.style.setProperty('--y', t.y + 'px');
+    });
+  }
+  function ask() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  addEventListener('scroll', ask, { passive: true });
+  addEventListener('resize', ask, { passive: true });
+  addEventListener('load', ask);
+  new MutationObserver(ask).observe(svg, { attributes: true, attributeFilter: ['data-path'] });
+  frame();
+})();
+</script>
+</body>
+</html>

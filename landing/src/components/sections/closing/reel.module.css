@@ -1,0 +1,5 @@
+/* Posts fade away at the top and bottom edges. */
+.window {
+  -webkit-mask: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
