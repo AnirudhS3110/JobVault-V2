@@ -1540,3 +1540,17 @@ Design: `docs/superpowers/specs/2026-12-24-browser-extension-design.md`, approve
 ## AM. Signing out goes to the public website (2026-12-28)
 - **Source:** User. Before, it went to `/login`.
 - **Detail:** `VITE_WEBSITE_URL` (`WEBSITE_URL` in `deploy/.env`) holds the website's address. Without it, signing out still goes to `/login`. An expired session also goes to `/login`, as before, so that the person can continue where they were.
+
+## AN. Hosting on an own laptop, behind a Cloudflare Tunnel (2027-01-02)
+
+How to set it up: `docs/DEPLOYMENT.md`. A server with a public address still works as before.
+
+### AN1. Cloudflare Tunnel, and no open ports
+- **Source:** User, who hosts on an old laptop and wants a tunnel to a subdomain of their own domain. Cloudflare instead of ngrok is Assistant, approved: ngrok's free plan has no custom domain.
+- **Detail:** `cloudflared` runs as the Compose service `tunnel`, only with `COMPOSE_PROFILES=tunnel`. With `CLOUDFLARE_TUNNEL_TOKEN` set, ports 80 and 443 open on the server itself only, since ports that Docker publishes pass the firewall. It uses HTTP/2 over TCP, because many networks block UDP.
+- **Consequence:** Cloudflare decrypts the traffic, as it holds the certificate visitors see.
+
+### AN2. The visitor's address comes from Cloudflare
+- **Source:** Assistant.
+- **Reason:** signed-out visitors are limited by address, and behind the tunnel all of them would share the tunnel's.
+- **Detail:** Caddy listens for the tunnel on port 8080, which is never published, and passes `Cf-Connecting-Ip` to the API there. On port 443 that header is ignored.

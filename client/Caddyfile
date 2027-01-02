@@ -2,8 +2,7 @@
 	admin off
 }
 
-# "localhost" gets a certificate from Caddy's own authority; a public name gets a trusted one.
-{$SITE_ADDRESS:localhost} {
+(site) {
 	encode zstd gzip
 
 	# Browsers remember "HTTPS only" for the whole host name, whatever the port. On localhost that would
@@ -13,7 +12,11 @@
 
 	@api path /api /api/*
 	handle @api {
-		reverse_proxy api:5000
+		reverse_proxy api:5000 {
+			# The API limits signed-out visitors by this address. Always set here, never taken from the visitor.
+			header_up X-Forwarded-For {args[0]}
+			header_up X-Forwarded-Proto https
+		}
 	}
 
 	# The commit that is online. The deployment checks it.
@@ -55,4 +58,19 @@
 			file_server
 		}
 	}
+}
+
+# "localhost" gets a certificate from Caddy's own authority; a public name gets a trusted one.
+# CADDY_TLS is "tls internal" behind a Cloudflare Tunnel, and otherwise empty.
+{$SITE_ADDRESS:localhost} {
+	{$CADDY_TLS}
+	import site {remote_host}
+}
+
+# For the Cloudflare Tunnel only: this port is never published, so only containers reach it. Every visitor
+# has the tunnel's address here; Cloudflare gives the real one, and replaces one sent by the visitor.
+http://:8080 {
+	@plain header X-Forwarded-Proto http
+	redir @plain https://{host}{uri} permanent
+	import site {header.Cf-Connecting-Ip}
 }

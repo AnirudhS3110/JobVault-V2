@@ -23,7 +23,8 @@ x-common: &common
     options: { max-size: 10m, max-file: "3" }
 
 services:
-  # The only container that can be reached from outside.
+  # The only container that can be reached from outside. With a Cloudflare Tunnel its ports open on this
+  # machine only (Docker's ports pass the firewall ufw), and visitors come in through "tunnel" below.
   web:
     <<: *common
     build:
@@ -31,14 +32,30 @@ services:
       additional_contexts: { extension-source: ../extension }
       args: { SITE_ADDRESS: "${SITE_ADDRESS:-localhost}", WEBSITE_URL: "${WEBSITE_URL:-}" }
     image: jobvault-web:${APP_VERSION:-latest}
-    ports: ["80:80", "443:443"]
+    ports:
+      - "${CLOUDFLARE_TUNNEL_TOKEN:+127.0.0.1:}80:80"
+      - "${CLOUDFLARE_TUNNEL_TOKEN:+127.0.0.1:}443:443"
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       APP_VERSION: ${APP_VERSION:-dev}
+      # Cloudflare has the public certificate then; Caddy cannot get one without open ports.
+      CADDY_TLS: ${CLOUDFLARE_TUNNEL_TOKEN:+tls internal}
     volumes:
       - caddy-data:/data
     networks: [web]
     depends_on: [api]
+
+  # Only with COMPOSE_PROFILES=tunnel. Connects out to Cloudflare, so nothing has to be open to the
+  # network. Over TCP port 7844 (http2), as many networks block the default, UDP.
+  tunnel:
+    <<: *common
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.2
+    command: [tunnel, --no-autoupdate, --protocol, http2, run]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks: [web]
+    depends_on: [web]
 
   api:
     <<: *common
